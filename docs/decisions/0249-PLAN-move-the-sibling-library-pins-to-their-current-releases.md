@@ -526,6 +526,214 @@ phase B test files copied in and `git add`ed: `go test -count=1 -run '^TestTrack
 ./internal/` exit 0. With the ellipsis put back after `/home/` at `:298`, exit 1 with the CI line above. No other home path in the
 two records or the two test files fails the guard.
 
+#### Phase B, pass 1, 2026-11-29, from e76732ba (phase A committed and pushed)
+
+1. **Re-ground.** HEAD is `e76732ba` with nothing modified; the only untracked files are another stream's 0250, 0251 and
+   0252 records. gobble `v0.12.0` peels to `c447458`. Its `go.mod` requires acp-go-sdk2 v1.36.0 (`:15`),
+   go-llmprovider-sdk v1.35.0 (`:16`) and acpext v0.6.0 (`:20`), the same as the "v1.36.0 at `4749f8f`" recorded above,
+   so no correction is needed. The installed `gobble` reports `gobble 0.12.0`, `commit: c447458…`. `OPENCODE_API_KEY` is
+   set in the environment (checked by name only).
+2. **Stop before the live capture: `make live-gobble` cannot produce the fixture as Deviation 2 orders it.**
+   `make live-gobble` (`Makefile:402-403`) runs the live suite. Its `TestLiveGobbleSession` records into a
+   `t.TempDir()` that is deleted when the test ends (`live_gobble_test.go:228-229`), so no frames survive to commit as
+   `testdata/wire/0.12.0/`. It also never sends `session/load` and has no no-credential phase. The fixture tests need
+   both: `TestFixtureCompactionIsTheStandardUpdate` wants "the live pair and the replay" (`fixture_test.go:209`), and
+   0179's P3 fixture held a second, credential-less session. The 0.4.0 fixture came instead from a scratch-only driver
+   (`zz_capture_test.go`, build tag `capture_gobble`, never committed;
+   `0179-PLAN-gobble-native-acp-provider.md:920-933`), which no longer exists. Nothing live has run and nothing is
+   spent. Held for the owner.
+
+**Deviation 8, 2026-11-29 (phase B pass 2; MADR Amendment D).** The owner's ruling, relayed by the coordinator, quoted exactly: "Commit the capture script, build-tagged (Recommended)"; its option text: "Rebuild 0179's capture as a committed test behind a `capture_gobble` build tag (never runs in CI), with a 0249 row and review; one paid capture (~37k input tokens); reusable for every future gobble release." It replaces Deviation 2's `make live-gobble` as the way the fixture is captured, and adds to phase B's scope `internal/provider/gobble/capture_gobble_test.go` (tagged) and `internal/provider/gobble/capture_tag_test.go` (untagged; MADR AR18 to AR22). The coordinator has the driver reviewed before the one paid capture. `make live-gobble` stays the live suite.
+
+#### Phase B, pass 2, 2026-11-29 (offline only; nothing live ran and nothing was spent)
+
+1. **Plant first (AR18, AR22).** On a scratch clone, the 0.4.0 fixture with its load phase removed (frames 300-311, the
+   second agent's connection), with `meta.json`'s count kept in step. `go test -run 'TestFixture|TestCommittedFixtures'
+   ./internal/provider/gobble/` exit 1, and only
+   `fixture_test.go:209: 2 compaction updates, want the live pair and the replay: …`. Caught. Restored.
+2. **The driver.** `internal/provider/gobble/capture_gobble_test.go` (363 lines, 13,407 bytes; `//go:build capture_gobble`):
+   `TestCaptureGobbleRelease`, `captureConfig`, `runSessionSteps`, `TestCaptureRefusesWithoutKeyOrDir` and
+   `TestCaptureStopsWhenTheModelSwitchIsRefused`. Beside it, the untagged `internal/provider/gobble/capture_tag_test.go`
+   (43 lines): `TestCaptureDriverNeedsItsTag`.
+3. **Offline checks.**
+
+| Check | Exit |
+| --- | --- |
+| `go vet ./...` (untagged) | 0 |
+| `go vet -tags capture_gobble ./...` | 0 |
+| `go test -run '^TestCaptureDriverNeedsItsTag$' ./internal/provider/gobble/` (untagged) | 0, PASS |
+| `go test -tags capture_gobble -run '^(TestCaptureRefusesWithoutKeyOrDir\|TestCaptureStopsWhenTheModelSwitchIsRefused)$' …`, with `MCREMOTE_WIRE_CAPTURE_DIR` unset | 0, both PASS |
+| `make pre-add-check FILES="<the two files>"` | 0 |
+| On a scratch clone with both files added intent-to-add: `make vet-tags` (now 10 tags, `capture_gobble: ok`) and `make pre-add-check` | 0, 0 |
+
+**Step 4, plants**, on a scratch clone, each caught only by its own row's test:
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| AR19 | the `//go:build capture_gobble` line dropped | `capture_tag_test.go:37: untagged, capture_gobble_test.go is compiled true and ignored false; want it left out of every untagged build` |
+| AR20 | the key check removed from `captureConfig` | `capture_gobble_test.go:309: captureConfig = "/frames", nil; want a refusal naming [OPENCODE_API_KEY]` (and `:313` for "neither") |
+| AR21 | the driver logs the refusal and goes on | `capture_gobble_test.go:358: runSessionSteps = /model: refusingSession: a prompt was sent; want errCaptureModelRefused` and `:361: 1 prompt(s) sent after the refused switch; want none` |
+
+**Step 5, stop before the paid capture**, as the coordinator directed: the driver is reviewed first.
+
+**Deviation 10, 2026-11-30 (phase B pass 3; MADR Amendment E).** The owner's ruling, relayed by the coordinator, quoted exactly: "Pass 3: all eight (Recommended)"; its option text: "In-row fixes plus the key-in-frames check, the temp home under the redacted home, and a time limit; each with a test or plant; delta review; then the one paid capture." The review of pass 2's driver found eight faults, now MADR rows AR23 to AR30: C1 (other keys and `GOBBLE_*_DIR` inherited), C2 (phase 2 on a provider with a cached auth status), I1 (rename and fork racing the prompt's write), I2 (an existing `frames.jsonl` appended to), M2 (the version note), I3 (no check for a key in the frames), M1 (phase 2's home outside the redacted home) and M3 (no overall deadline, and no close on a cut-off run). Scope: the two capture test files only. The paid capture waits for a delta review.
+
+#### Phase B, pass 3, 2026-11-30 (offline only; nothing live ran and nothing was spent)
+
+1. **Re-ground.** HEAD is `78923bf0` (0253 phase 1, after the `b7db891a` hotfix). The tree's only changes are these
+   records and the two capture files.
+2. **The driver**, `internal/provider/gobble/capture_gobble_test.go` (837 lines, 31,573 bytes). Each phase runs under
+   an allowlisted environment, `captureChildEnv` through `applyEnv` (AR23). Phase 2 runs on a fresh provider with its
+   `GOBBLE_HOME` under the scratch home (AR24, AR29). Rename and fork wait for the first chunk
+   (`midTurnRenameAndFork`, AR25). `captureConfig` refuses an existing `frames.jsonl` (AR26). The full `--version`
+   and the host tag are logged (AR27). `framesHoldCredentials` checks the frames after the run (AR28). One
+   `captureDeadline` context bounds the run, and `closeBounded` and `Shutdown` run on every exit path (AR30). The
+   untagged `capture_tag_test.go` is unchanged.
+3. **Offline checks.**
+
+| Check | Exit |
+| --- | --- |
+| `go vet ./internal/provider/gobble/`, untagged and with `-tags capture_gobble` | 0, 0 |
+| the nine offline tagged tests (`-run '^TestCapture(…)$'`, `MCREMOTE_WIRE_CAPTURE_DIR` unset) | 0, all PASS |
+| `TestCaptureDriverNeedsItsTag` (untagged) | 0, PASS |
+| `make pre-add-check` on the two files, in the tree and in a scratch clone with them added intent-to-add | 0, 0 |
+| `make vet-tags` in that clone (`capture_gobble: ok`) | 0 |
+
+**Step 4, plants**, on a scratch clone, each one change to the driver, each caught by its own row's test alone. A first
+AR23 plant did not compile, and was replaced. AR23's first compiling run was also caught by
+`TestCaptureNoCredentialPhaseUsesAFreshProvider`, whose no-key assertion duplicated AR23's; that assertion was removed
+from it, and the plants were run again:
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| AR23 | every parent variable kept | `TestCaptureChildEnvironmentIsAllowlisted`: `capture_gobble_test.go:607: withKey true: the environment holds [ANTHROPIC_API_KEY GEMINI_API_KEY GOBBLE_CACHE_DIR …]` (names only) |
+| AR24 | phase 2 on `r.first` | `TestCaptureNoCredentialPhaseUsesAFreshProvider`: `:672: phaseTwo: start with no credential = phase 1's provider was used` |
+| AR25 | no wait for the first chunk | `TestCaptureMidTurnWaitsForTheFirstChunk`: `:751: rename ran with 3 and fork with 3 of the turn's 3 events unread; want 2 each` |
+| AR26 | the existing-capture check disabled | `TestCaptureRefusesAnExistingCapture`: `:563: captureConfig over an earlier capture = "/frames", nil; want a refusal` |
+| AR27 | the first line only | `TestCaptureGobbleVersionNote`: `:775: gobbleVersionNote = "gobble 0.12.0"; want "gobble 0.12.0, commit: c447458…"` |
+| AR28 | no variable named | `TestCaptureFindsCredentialValuesInFrames`: `:789: framesHoldCredentials = []; want [HF_TOKEN OPENCODE_API_KEY]` |
+| AR29 | phase 2's home under the system temp directory | `TestCaptureNoCredentialPhaseUsesAFreshProvider`: `:683: phase 2's GOBBLE_HOME = "<temp>/gobble-home-no-credential"; want "<scratch home>/…"` |
+| AR30 | the session closed with the cut-off context | `TestCaptureClosesWithAFreshContextWhenCut`: `:816: the session was closed 1 time(s), with a live context false` |
+
+**Step 5, the review's open question: can macOS `/private/var/...` paths escape redaction?**
+
+* **The probe.** A scratch-only test, never kept, in a clone's `internal/wirecap/`. With `HOME` a `t.TempDir()` (it
+  resolves to a different path, under `/private`), `redact` turns the unresolved form into
+  `/home/user/work/notes.txt` and the resolved form into `/private/home/user/work/notes.txt`.
+* **Why.** `wirecap.redact` (`wirecap.go:206-220`) replaces the home as written and also its root-stripped form, and
+  the resolved path contains that form.
+* **So no account name or temp folder escapes.** What can remain is a non-canonical `/private/home/user` spelling.
+  gobble v0.12.0 does resolve symlinks in places (`internal/fsx/workspace.go:176`, `permission/trust.go:261`), so
+  such a spelling may appear. The 0.4.0 fixture holds no `/private/` or `/var/folders` path.
+* **What catches a real leak.** `TestCommittedFixturesCarryNoIdentifiers` and the PLAN's redaction scan (0179 P3
+  step 3) still run on the new capture. Resolving the scratch home before use is recorded as a follow-up, not built.
+
+**Step 6, stop before the paid capture**, as the coordinator directed: the driver gets a delta review first.
+
+**Deviation 11, 2026-11-30 (phase B pass 4; MADR Amendment F).** The owner's ruling, relayed by the coordinator, quoted exactly: "Pass 4: all three plus the proxy scan (Recommended)"; its option text: "Scan on every exit path and quarantine on a hit; turn retries off in the capture's settings; stop on any errored turn; include proxy variables in the scan. Each with an offline test and plant; delta review; then the one paid capture." The pass-3 delta review found three faults and asked for the proxy scan, now MADR rows AR31 to AR34. F1: a failed run returned before the frames scan. F2: the capture's settings left gobble's retries on. F3: a turn that ended in error did not stop the run. The proxy: the scan left out proxy values. Scope: the capture driver only. A fifth pass needs the owner.
+
+#### Phase B, pass 4, 2026-11-30 (offline only; nothing live ran and nothing was spent)
+
+1. **The driver**, `internal/provider/gobble/capture_gobble_test.go` (1,016 lines, 39,172 bytes):
+   * `withFramesScan` runs both phases and scans in a `defer`, so the scan runs on an error, an early return or a
+     panic. `quarantineLeaks` removes a `frames.jsonl` that holds a credential value and returns the names only
+     (AR31).
+   * `captureSettings` writes `retry: enabled: false, maxRetries: 0, retryAfterCut: false, offlineWaitMs: 0`, and
+     `readTurn` stops on a retry notice (AR32).
+   * `readTurn` stops on an error event, or on a turn ending with stop reason `error` (AR33).
+   * `ALL_PROXY` and `all_proxy` join the allowlist, which passes a proxy only when the parent sets one. The scan
+     treats `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, in any case, as credentials (AR34).
+   * The fake session now scripts whole events, so a turn can carry a stop reason, a notice's text or an error kind.
+2. **Offline checks.**
+
+| Check | Exit |
+| --- | --- |
+| `go vet ./internal/provider/gobble/`, untagged and with `-tags capture_gobble` | 0, 0 |
+| the 14 offline tagged tests (`MCREMOTE_WIRE_CAPTURE_DIR` unset); their log holds no planted or decoy value | 0, 14 PASS |
+| `TestCaptureDriverNeedsItsTag` (untagged) | 0 |
+| `make pre-add-check` on the two files, in the tree and in a scratch clone with them added intent-to-add | 0, 0 |
+| `make vet-tags` in that clone | 0 |
+
+**Step 3, plants**, on a scratch clone, each caught by its own row's test alone:
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| AR31 | scan only when the run succeeds | `TestCaptureScansTheFramesOnEveryExit`: `:930: a failed run's frames named []; want [OPENCODE_API_KEY]` |
+| AR31 | no removal on a hit | the same test: `:931: <scratch>/gobble/frames.jsonl still exists after a hit; want it removed` |
+| AR32 | the retry block dropped from the settings | `TestCaptureSettingsTurnRetriesOff`: `:950: settings.yaml lacks "retry:\n  enabled: false\n …"` |
+| AR32 | the retry-notice check disabled | `TestCaptureStopsOnARetryNotice`: `:964: a turn with the notice "gobble is retrying (attempt 2 of 4) …" passed` |
+| AR33 | the stop-reason check disabled | `TestCaptureStopsOnAnErroredTurn`: `:987: stop reason error: 2 prompt(s) sent; want the failed one only` |
+| AR33 | the error-event check disabled | the same test: `:987: error event: 3 prompt(s) sent; want the failed one only` |
+| AR34 | proxy names left out of the scan | `TestCaptureHandlesProxyVariables`: `:1014: framesHoldCredentials = []; want [HTTPS_PROXY]` |
+| AR34 | `ALL_PROXY` dropped from the allowlist | the same test: `:1003: withKey true: the child lacks all_proxy, which the parent sets` |
+
+**Pass 3's plants, run again on this driver:** AR23 to AR27, AR29 and AR30 are each still caught by their own test
+alone. AR28's pass-3 plant ("no variable named") now also fails the AR31 and AR34 tests, which are built on the same
+scan. AR28's plant is narrowed to what that row alone decides, the JSON-encoded match. It is caught by
+`TestCaptureFindsCredentialValuesInFrames` alone: `:856: framesHoldCredentials = [OPENCODE_API_KEY]; want [HF_TOKEN OPENCODE_API_KEY]`.
+
+**Step 4, stop before the paid capture**, as the coordinator directed: the driver gets a delta review first.
+
+#### Phase B, the paid capture, 2026-11-30
+
+The pass-4 delta review passed with no blocker. Under the owner's pass-4 ruling ("…delta review; then the one paid
+capture"), the coordinator directed the capture, with two follow-ups recorded first (Follow-ups, below).
+
+1. **Pre-flight.** The capture's `settings.yaml`, written exactly as `captureSettings` writes it, in a scratch
+   `GOBBLE_HOME`. gobble 0.12.0's `gobble config validate --strict` ran in an environment holding only `PATH`, `HOME`
+   and `GOBBLE_HOME`, and exited 0 with no output. The check was confirmed on a copy with a second `retry:` block
+   appended: exit 1, "mapping key "retry" already defined".
+2. **The capture**, once, as the driver's header gives it, with `OPENCODE_API_KEY` used by name only and an empty
+   `MCREMOTE_WIRE_CAPTURE_DIR` in the session scratch area: `go test -tags capture_gobble … -run
+   '^TestCaptureGobbleRelease$'`, exit 1, after 0.52 s.
+   * gobble version: `gobble 0.12.0, commit: c447458…, go 1.27.4 darwin/arm64`. The capture host tag matches the
+     0.4.0 fixture's.
+   * Steps that passed: the model switch, thinking `low`, `/model`, `/thinking`.
+   * The first model call, the tool turn, failed. The driver stopped there by AD27, "tool turn: the turn ended with
+     stop reason error; no further prompt is sent".
+   * gobble's answer to that prompt (frame 17, id 8), by structural fields only: JSON-RPC error -32603, data `kind`
+     `quota`, `limit` `credits`, `httpStatus` 402, `provider` `opencode-zen`, `retryable` false. The OpenCode Zen
+     account has no credits left.
+   * No model call completed, so nothing was spent. The deferred scan found no credential value in the 18 frames
+     written. Those frames stay in the scratch area as a partial capture and are not testdata.
+3. **Not rerun**, as directed. Steps 1 to 3 of phase B (the fixture, the minimum, release prep and the gates) wait.
+   Held for the owner.
+
+**Deviation 12, 2026-11-30 (capture-driver pass 5; MADR Amendment G).** The owner's ruling, relayed by the coordinator, quoted exactly: "Use the free model instead"; its option text: "One-constant change to `deepseek-v4.1-flash-free`, with review; 0179's earlier run hit a free-usage 429 on that model, so it may fail the same way." Scope: `captureModel` and the test that asserts the settings' `defaultModel`. A free-usage 429 is a stop, with no rerun.
+
+#### Capture-driver pass 5, 2026-11-30 (offline only)
+
+1. **Change.** `captureModel` is `opencode-zen/deepseek-v4.1-flash-free`, with its comment, and
+   `TestCaptureSettingsTurnRetriesOff` expects `defaultModel: deepseek-v4.1-flash-free`. Nothing else changed.
+2. **The id, offline.** gobble 0.12.0's own model option, in the scratch partial capture's frames 7 to 9, lists
+   `opencode-zen/deepseek-v4.1-flash-free`. gobble's source at `v0.12.0` and go-llmprovider-sdk `v1.35.0` do not name
+   it; the paid id appears there only in records. OpenCode Zen's list is fetched live.
+3. **Checks.**
+   * The settings, with the free `defaultModel`, under gobble 0.12.0's `config validate --strict` with no credential
+     in the environment: exit 0.
+   * `go vet`, untagged and tagged: 0, 0.
+   * The 14 offline tagged tests: all PASS. The untagged guard: PASS.
+   * `pre-add-check`, in the tree and in a scratch clone with the files intent-to-add: 0, 0. `make vet-tags`: 0.
+4. **Plant (AR35)**, on a scratch clone: the paid id restored. Only `TestCaptureSettingsTurnRetriesOff` fails, with
+   `:951: settings.yaml lacks "defaultModel: deepseek-v4.1-flash-free\n"`.
+5. **Stop before the capture**, for a short delta review.
+
+#### Phase B, the free-model capture, 2026-11-30
+
+The coordinator checked the pass-5 delta and directed one run, under the same rules.
+
+1. **The capture**, once, as the driver's header gives it, with `OPENCODE_API_KEY` used by name only and a new, empty
+   scratch `MCREMOTE_WIRE_CAPTURE_DIR`: exit 1, after 0.71 s.
+   * gobble 0.12.0 at `c447458`.
+   * Steps that passed: the switch to the free model (the session's model option then shows
+     `opencode-zen/deepseek-v4.1-flash-free` as current), thinking `low`, `/model`, `/thinking`.
+   * The tool turn, the first model call, ended with stop reason `error`, and the driver stopped by AD27.
+   * gobble's answer (frame 17, id 8), by structural fields only: JSON-RPC -32603, data `kind` `quota`, `code`
+     `FreeUsageLimitError`, `limit` `free_tier`, `httpStatus` 429, `provider` `opencode-zen`, `retryable` false. A
+     `resetAt` and a `retryAfterMs` are present; their values are not recorded here.
+   * Nothing was spent. The deferred scan found no credential value in the 18 frames, which stay in scratch.
+2. **Not rerun**, by AD29: a free-usage 429 is a stop. Phase B's steps 4 to 6 wait. Held for the owner.
+
 ## Follow-ups
 
 Found during phase A and outside its rows; recorded, not built.
@@ -534,3 +742,11 @@ Found during phase A and outside its rows; recorded, not built.
 * `internal/provider/grok/live_plan_test.go:17` and `live_subagentsessions_test.go:16` still call the plan capability and subagent sessions unstable; ACP schema 1.35.0 made them stable. Outside AD5's named sites. Found 2026-11-29.
 * `internal/preflightorder_test.go`'s `isMakeBinary` names `make`, `gmake` and `*-make` only. Widen it to `gnumake`, `make-N.N` (such as `make-4.4`) and `bmake`, which today fail only through the generic "want `true`" arm. Found 2026-11-29 (pass-5 review).
 * `internal/preflightorder_test.go`: `minSubMakes` is a floor (`>=`), so a ninth sub-make can land while the comment's list of eight goes stale. `subMakeCommands` uses `strings.Cut`, so it reads only the first `--no-print-directory` on a line. Found 2026-11-29 (pass-5 review).
+* `internal/provider/gobble/capture_gobble_test.go`: resolve the scratch home with `filepath.EvalSymlinks` before use, so
+  gobble and `wirecap` see one spelling of it, and a macOS capture never holds a `/private/home/user` path. Found
+  2026-11-30 (phase B pass 3, the review's open question).
+* `internal/provider/gobble/capture_gobble_test.go:198`: on a panic, the deferred scan removes a `frames.jsonl` that
+  holds a credential, but the panic skips `:561`, which names the variable, and no test covers the panic path. Found
+  2026-11-30 (pass-4 delta review).
+* The capture's deferred scan does not run when the test process is ended by SIGINT or killed by hand, so such a run
+  can leave unscanned frames in `MCREMOTE_WIRE_CAPTURE_DIR`. Found 2026-11-30 (pass-4 delta review).
