@@ -21,3 +21,4 @@ run_id	job_name	commit_sha	first_attempt_result	retry_result	failing_test	timest
 40113049697	Go (windows/amd64)	7d2a3ecfd8a97ebc4ab41ae73d3896119e28f736	fail	pass	TestPromptFailsAfterDisconnectAutoClose	2026-10-24T16:50:10Z
 40890754513	Go (windows/amd64)	d4f22efcf764322886550f3e9aaf4865679cc882	fail	fail	TestReadTextFileMissingIsResourceNotFound	2026-10-29T14:27:04Z
 42442989254	Go (linux/arm64)	60ca928c0a3d156bf5964346fb3f6fa107130fa3	fail	pass	TestResumeReturnsOwnedSessionBounds	2026-11-08T03:31:58Z
+46344923424	Go (linux/arm64)	e76732ba6309a29711171e462999f9c937bfd46c	fail	fail	TestTrackedFilesUseOnlyPlaceholderHomes	2026-11-30T03:08:58Z
