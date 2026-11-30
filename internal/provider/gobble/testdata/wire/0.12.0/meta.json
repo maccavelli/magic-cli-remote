@@ -1,0 +1,11 @@
+{
+  "provider": "gobble",
+  "version": "0.12.0",
+  "kind": "acp",
+  "source": "MCREMOTE_WIRE_CAPTURE_DIR (internal/wirecap), `gobble acp` driven by acpagent with the gobble package's Spec, through TestCaptureGobbleRelease (MADR 0249 Amendment D)",
+  "captured_at": "2026-11-30",
+  "capture_host": "06e8a1e84e90cc8b6d6c1b30fe70fd82f7a6ae3456012f61cf9576cad628c0ba",
+  "frames": 223,
+  "redacted": "the isolated home -> /home/user (wirecap); nothing else was found to redact: no account name, host name, email address or other absolute path",
+  "note": "what gobble 0.12.0 (gobble 0.12.0, commit c447458422da2549abd885407c0e02b732d96dae, go 1.27.4 darwin/arm64; its go.mod requires acp-go-sdk2 v1.36.0, go-llmprovider-sdk v1.35.0 and acpext v0.6.0) sent, in three phases of one capture by TestCaptureGobbleRelease (capture_gobble_test.go, -tags capture_gobble; MADR 0249 Amendments D to H). The upstream is claude, model claude/claude-haiku-5-5, with ANTHROPIC_API_KEY alone in an allowlisted environment: a different provider than the 0.4.0 fixture's (opencode-zen), whose paid account had no credits and whose free model was at its usage limit (MADR 0249 AD30). First: an isolated HOME and GOBBLE_HOME whose settings.yaml set defaultProvider claude, defaultModel claude-haiku-5-5, compaction.keepRecentTokens 1000 and every retry off; the model set by session/set_config_option, thought_level low; /model and /thinking; a turn reading notes.txt with gobble's read tool; rename and fork idle, then each refused mid-turn after the turn's first chunk; three prose turns; /compact (the compaction_update pair); a close. Second: session/load on a new agent process (the compaction replayed). Third: no credential and an empty GOBBLE_HOME under the scratch home, which fails before authenticate, so only initialize's answer. No retry occurred, and no permission was asked. Prompt results reported 49928 input tokens (40367 of them cache reads, 9539 cache writes) and 2331 output."
+}

@@ -9,8 +9,14 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [v0.27.0] - 2026-11-30
+
 ### Changed
 
+- gobble 0.12.0 is now the supported minimum, and the version the gobble provider was checked against, by a new
+  capture of its wire. Another gobble still starts, with a warning; an older one may not be read fully: before 0.7.0
+  its error and retry kinds are spelled differently, and before 0.4.0 it shows no compaction progress. See
+  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
 - An engine that exits while the daemon is starting it is now reported with how it ended, for example "kilo server
   exited during startup (exit status 1)", where the message gave no status. The daemon now logs a warning if its admin
   socket ends with an error during shutdown, and mcrelay if its HTTP server does; and a failed close of a receipt file
@@ -184,5 +190,6 @@ This file starts at v0.26.0. For earlier releases, see this repository's
 [tags](https://github.com/maccavelli/magic-cli-remote/tags), and its records, indexed in
 [docs/README.md](docs/README.md).
 
-[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.27.0...HEAD
+[v0.27.0]: https://github.com/maccavelli/magic-cli-remote/compare/v0.26.0...v0.27.0
 [v0.26.0]: https://github.com/maccavelli/magic-cli-remote/releases/tag/v0.26.0

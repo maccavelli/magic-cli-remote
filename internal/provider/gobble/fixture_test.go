@@ -19,7 +19,9 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider/acpagent/acptest"
 )
 
-// The release fixture, captured from gobble 0.4.0 (MADR 0179 D12, PLAN P3). It
+// The release fixture, named for KnownGoodVersion: captured from gobble 0.4.0
+// (MADR 0179 D12, PLAN P3), then from gobble 0.12.0 by TestCaptureGobbleRelease
+// (MADR 0249 R7, Amendments D to H). It
 // holds what gobble sent: wirecap taps the agent's output, so a frame here is
 // gobble's answer, notification or request, never one of this repository's.
 const fixture = "testdata/wire/" + KnownGoodVersion + "/frames.jsonl"

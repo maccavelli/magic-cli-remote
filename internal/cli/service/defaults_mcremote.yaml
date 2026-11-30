@@ -47,8 +47,8 @@ providers:
   # gobble, driven over ACP: each session runs `gobble acp` (MADR 0179). It
   # reads, writes and runs locally in the session's directory; the daemon
   # offers it no client files or terminals, so fs_roots does not apply.
-  # Supported minimum: gobble 0.4.0; an older gobble shows no compaction
-  # progress.
+  # Supported minimum: gobble 0.12.0; an older gobble may not be read
+  # fully (MADR 0179 D5; 0249 R7).
   gobble:
     # Register gobble. Harmless when the binary is absent: it lists as not ready.
     enabled: true
@@ -84,7 +84,7 @@ providers:
     # CLI, and `gobble auth login` on this host works too.
     auth_method_id: ""
     # MCP servers advertised to gobble, forwarded only for a transport gobble
-    # advertises (http, as of 0.4.0). Config-file only; the same shape as
+    # advertises (http, as of 0.12.0). Config-file only; the same shape as
     # grok's mcp_servers.
     mcp_servers: []
   # grok (Grok Build), driven over ACP: each session runs `grok agent stdio`.

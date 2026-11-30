@@ -734,6 +734,129 @@ The coordinator checked the pass-5 delta and directed one run, under the same ru
    * Nothing was spent. The deferred scan found no credential value in the 18 frames, which stay in scratch.
 2. **Not rerun**, by AD29: a free-usage 429 is a stop. Phase B's steps 4 to 6 wait. Held for the owner.
 
+**Deviation 13, 2026-11-30 (capture-driver pass 6; MADR Amendment H).** The owner's rulings, relayed by the coordinator, quoted exactly: "Use another provider whose key is set", then "claude / claude-haiku-5-5, ~$0.005 (Recommended)"; its option text: "First-party Anthropic API via ANTHROPIC_API_KEY; the SDK's cheap fast alias; 1M context." Scope: `captureKeyEnv`, `captureModel`, the header's key line, and the two tests that assert them. The capture script and records through pass 5 are committed as `616e2109`.
+
+#### Capture-driver pass 6, 2026-11-30 (offline only)
+
+1. **Change** (`capture_gobble_test.go`):
+   * the header's key line, `captureKeyEnv` and `captureModel`, as AD30;
+   * `TestCaptureSettingsTurnRetriesOff`'s `defaultProvider` and `defaultModel` lines;
+   * `TestCaptureChildEnvironmentIsAllowlisted`'s decoy moves from `ANTHROPIC_API_KEY` to `OPENCODE_API_KEY`, and the
+     planted key value is renamed;
+   * `TestCaptureFindsCredentialValuesInFrames` sorts its expected names. They had been written in the old key's
+     sort order, and the test failed on order alone once the key changed.
+2. **The id, offline.** gobble's cached claude catalogue (`~/.cache/gobble/catalog/claude.json`, fetched
+   2026-11-29T17:52) lists `claude-haiku-5-5` among its 13 models and in `usable`. The settings with
+   `defaultProvider: claude`, `defaultModel: claude-haiku-5-5`, validated from the scratch home's work directory with no
+   credential in the environment: `gobble config validate --strict` exit 0, no output.
+3. **Checks.**
+   * `go vet`, untagged and tagged: 0, 0.
+   * The 14 offline tagged tests: all PASS, and no planted or decoy value appears in the log.
+   * The untagged guard: PASS.
+   * `pre-add-check` in the tree: 0. In a clone of `616e2109`, where the driver is tracked: `pre-add-check` and
+     `make vet-tags`, 0, 0.
+4. **Plants**, on that clone:
+   * The old key name restored: only `TestCaptureChildEnvironmentIsAllowlisted` fails, with `:666: withKey true: the
+     environment holds [… OPENCODE_API_KEY …]`.
+   * The old model restored: only `TestCaptureSettingsTurnRetriesOff` fails, with
+     `:954: settings.yaml lacks "defaultProvider: claude\n"`.
+5. **Stop before the capture**, for a short delta check.
+
+#### Phase B, the claude capture and steps 1 and 2, 2026-11-30
+
+The coordinator checked the pass-6 delta and directed one run.
+
+1. **The capture**, once, as the driver's header gives it, with `ANTHROPIC_API_KEY` used by name only and an empty
+   scratch `MCREMOTE_WIRE_CAPTURE_DIR`: exit 0 in 28.9 s, `--- PASS: TestCaptureGobbleRelease`.
+   * Every step ran: the model switch and thinking `low`, `/model`, `/thinking`, the tool turn (`tool_call` 1,
+     `tool_call_update` 1), rename and fork idle, then both refused mid-turn after the first chunk, three prose turns,
+     `/compact` (2 compaction events, 1 notice), close, `session/load` (the compaction replayed), and the
+     no-credential phase (`ErrACPAuthRequired`).
+   * **Frames, structurally:**
+     * 223 lines: 21 results and 2 errors (the mid-turn refusals); 198 `session/update` and 2 `_gobble/personality`.
+     * Update kinds: `agent_message_chunk` 176, `usage_update` 8, `compaction_update` 3, `tool_call_update` 2,
+       `available_commands_update` 2, `current_mode_update` 2, `config_option_update` 2, `tool_call` 1,
+       `session_info_update` 1, `user_message_chunk` 1.
+   * **Tokens**, from the prompt results: 49,928 input (40,367 cache reads, 9,539 cache writes) and 2,331 output.
+     That is about $0.006 at the listed $0.10 and $0.50 per million.
+   * The deferred scan found no credential value.
+2. **Step 1, the fixture** (`internal/provider/gobble/testdata/wire/0.12.0/`):
+   * `frames.jsonl` is the capture, byte for byte. `meta.json` has the 0.4.0 fixture's keys: 223 frames, the capture
+     host tag (the same as 0.4.0's), and a note naming gobble's full version, the acp-go-sdk2 v1.36.0 its `go.mod`
+     requires, the steps, and claude `claude-haiku-5-5` as a different provider than 0.4.0's.
+   * `KnownGoodVersion` is `"0.12.0"`, with its comment, and `fixture_test.go:22`'s comment follows.
+   * The fixture tests pass against the new fixture: `TestFixtureSendsOnlyKnownMethods`,
+     `TestFixtureShapesAreAcpexts`, `TestFixtureCompactionIsTheStandardUpdate`,
+     `TestRecordedSessionSendsOnlyTheContract` and `TestFixtureIsTheKnownGoodRelease`. So do the gobble and wirecap
+     packages (`go test -count=1`, both `ok`).
+   * Scan of the frames: no `/Users/`, `/private/`, `/var/folders` or `/tmp/` path, no account name and no host name.
+     The one home path is `/home/user`.
+   * `docs/guides/config.md:117`, `:128`, `:241` name 0.12.0; `:128`'s "advertises `http` only" holds, since the
+     capture's `initialize` answer has `mcpCapabilities` `{http: true}`. The 0.4.0 fixture stays in the tree.
+3. **Step 2, release prep (AD6).**
+   * `CHANGELOG.md`: `[Unreleased]` is cut to `[v0.27.0] - 2026-11-30`, carrying 0253's `Removed` entry, with a new
+     `Changed` entry for the minimum. The compare links follow: `[Unreleased]` from `v0.27.0`, and `[v0.27.0]` ~~as a
+     release tag link, as `[v0.26.0]` is~~ *(2026-11-30, corrected under Deviation 14: a compare link,
+     `compare/v0.26.0...v0.27.0`)*.
+   * `gh secret list` shows the four `ANDROID_*` secrets, and `gh variable list` shows `ANDROID_RELEASE_CERT_SHA256`
+     (names only).
+
+**Step 3, the gates**, from the tree, one heavy run at a time per host. The copies were `selection=git`, so the
+untracked 0.12.0 fixture travelled with them.
+
+| Gate | Host | Exit |
+| --- | --- | --- |
+| `make pre-add-check FILES="gobble.go fixture_test.go capture_gobble_test.go"` (under `internal/provider/gobble/`) | this Mac | 0 |
+| On a scratch copy with the change and the fixture tracked: the home-path guard, `TestCommittedFixturesCarryNoIdentifiers`, the fixture tests, `check-records`, `markdownlint-docs`, markdownlint on the 0249 records, and the redact dry run ("would edit 0 file(s)") | this Mac | 0 each |
+| `run-heavy -- make preflight` (with `flutter pub get`, then `dart format` 0 changed, `flutter test` +1544 ~3) | this Mac | 0 |
+| `run-on-host --need linux --race -- make preflight` (lint clean, `go test -race` ok, `flutter test` +1547) | the Linux machine | 0 |
+| `run-on-host --need linux --race -- make live-supervisors` ("runit, s6, openrc; failed: none") | the Linux machine | 0 |
+| `run-on-host --need windows --race -- make ci-windows` ("ALL SELECTED CHECKS PASSED") | the Windows laptop | 0 |
+| `run-on-host --need windows --race -- go test -race -count=1 ./...` (50 packages ok, no FAIL or race) | the Windows laptop | 0 |
+
+The Mac preflight with pass 3's `flutter pub get` step closes the gap that pass 3 left. Phase B's remaining step,
+the rehearsal and then the tag, is the coordinator's and the owner's after the owner's push (AD9). This PLAN stays
+`in-progress` until then.
+
+**Deviation 14, 2026-11-30 (phase B scope amendment; MADR Amendment I).** The owner's rulings, relayed by the coordinator, quoted exactly: "Yes, fix all four in phase B (Recommended)"; its option text: "A scope amendment: the minimum and the '(http, as of …)' notes move to 0.12.0 in defaults_mcremote.yaml and the three configs/*.yaml examples, plus a test that ties the embedded default's stated minimum to KnownGoodVersion (with a plant); delta review, then my gate." And: "Delete it" (the 0.4.0 fixture). Scope added: the four shipped configs' two gobble notes, a test in ~~`internal/provider/registered/configfiles_test.go`~~ *(2026-11-30, corrected: the test is in `internal/provider/registered/gobbleminimum_test.go`)*, and the deletion of `internal/provider/gobble/testdata/wire/0.4.0/`. Also the review's in-row fix to AR12: `CHANGELOG.md`'s `[v0.27.0]` link becomes a compare link, `compare/v0.26.0...v0.27.0`.
+
+#### Phase B, the scope amendment, 2026-11-30
+
+1. **Red (AR37).** `TestShippedConfigsStateGobblesMinimum`
+   (`internal/provider/registered/gobbleminimum_test.go`, new, in the package whose tests already read the four
+   shipped configs) failed on all eight notes against the 0.4.0 text, for example
+   `gobbleminimum_test.go:37: configs/config.example.yaml: the gobble minimum note says 0.4.0; want gobble.KnownGoodVersion, 0.12.0`.
+   The test's first draft matched the minimum too lazily and read "0"; its pattern was fixed before the red run above.
+2. **Change.** In `internal/cli/service/defaults_mcremote.yaml`, `configs/config.example.yaml`,
+   `configs/config.mesh-grok.yaml` and `configs/config.prod.example.yaml`:
+   * "Supported minimum: gobble 0.12.0; an older gobble may not be read fully (MADR 0179 D5; 0249 R7)";
+   * "(http, as of 0.12.0)", which the 0.12.0 capture's `initialize` answers show (`mcpCapabilities` `{http: true}`).
+
+   Green: the test PASS, the `registered` and `internal/cli/service` packages ok (the template parity tests among
+   them).
+3. **Plant (AR37)**, on a scratch copy with everything tracked: `0.4.0` back in `configs/config.mesh-grok.yaml`'s
+   minimum note. `go test ./internal/provider/registered/` exit 1, and only `TestShippedConfigsStateGobblesMinimum`
+   fails: `:37: configs/config.mesh-grok.yaml: the gobble minimum note says 0.4.0; want gobble.KnownGoodVersion, 0.12.0`.
+4. **AR38.** `internal/provider/gobble/testdata/wire/0.4.0/` is deleted from the working tree. Nothing is staged.
+   `git grep 'wire/0.4.0'` outside `docs/decisions` and `docs/reports` finds nothing. The dated records that name
+   the path (0179, 0217, 0246 and this record's MADR `:217`) stay as history.
+5. **Other `0.4.0` mentions kept, with the reason.**
+   * `CHANGELOG.md:18` and `docs/guides/config.md:243` state what gobble before 0.4.0 lacks.
+   * `CHANGELOG.md:107` is the v0.26.0 section.
+   * `internal/agenterr/limit_test.go:9` names where its recorded error data came from.
+   * `fixture_test.go:22`, `:67` and `live_gobble_test.go:87` are capture history and a fact about 0.4.0's behaviour.
+6. **In-row fix (AR12).** `CHANGELOG.md`'s `[v0.27.0]` link is `compare/v0.26.0...v0.27.0`.
+7. **Gates.**
+   * `make pre-add-check FILES="internal/provider/registered/gobbleminimum_test.go"`: 0.
+   * On the scratch copy with every change tracked, each 0: the home-path guard,
+     `TestCommittedFixturesCarryNoIdentifiers`, the gobble package (fixture tests included), the `registered`
+     package, `check-records`, `markdownlint-docs`, markdownlint on the 0249 records, and the redact dry run ("would
+     edit 0 file(s)").
+   * `run-heavy -- make preflight` on this Mac: 0 (lint clean, `dart format` 0 changed, `flutter test` +1544).
+   * No Go package outside `internal/provider/gobble`, `internal/cli/service` and the config tests changed, so the
+     earlier Linux and Windows gates stand.
+8. **Breach.** One read-only, one-iteration shell `for` loop ran while checking an anchor. It wrote nothing.
+
 ## Follow-ups
 
 Found during phase A and outside its rows; recorded, not built.
@@ -750,3 +873,4 @@ Found during phase A and outside its rows; recorded, not built.
   2026-11-30 (pass-4 delta review).
 * The capture's deferred scan does not run when the test process is ended by SIGINT or killed by hand, so such a run
   can leave unscanned frames in `MCREMOTE_WIRE_CAPTURE_DIR`. Found 2026-11-30 (pass-4 delta review).
+* `internal/provider/gobble/fixture_test.go:181-185`: the fixture tests do not check the no-credential phase's `initialize` answer specifically, or that the mid-turn refusals are -32600 and number 2. Found 2026-11-30 (phase B code review).

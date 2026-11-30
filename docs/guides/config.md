@@ -114,7 +114,7 @@ through the provider sections.
 | `auth.require_client_key` | `true` — tokens bound to the device's enrolled TLS client key (ADR 0005); keyless legacy devices must re-pair |
 | `auth.allowed_origins` | `[]` — browser Origin allowlist for the WS upgrade; empty is the secure baseline (native clients + same-origin accepted, cross-origin rejected). Never `"*"` |
 | `providers.fake.enabled` | `false` (dev/smoke only) |
-| `providers.gobble.enabled` | `true` — harmless when the binary is absent (listed as not ready). Supported minimum: **gobble 0.4.0**; an older gobble shows no compaction progress (MADR 0179 D5). See "gobble" below |
+| `providers.gobble.enabled` | `true` — harmless when the binary is absent (listed as not ready). Supported minimum: **gobble 0.12.0**; an older gobble may not be read fully (MADR 0179 D5; 0249 R7). See "gobble" below |
 | `providers.gobble.bin` | `gobble` |
 | `providers.gobble.args` | `[]` — empty runs the built-in argv, `acp` (config-file only) |
 | `providers.gobble.always_approve` | `false` |
@@ -125,7 +125,7 @@ through the provider sections.
 | `providers.gobble.turn_stall_notice_seconds` | `120` — notice when a running turn goes silent (`0` = off) |
 | `providers.gobble.fs_roots` | `[]` — has no effect: the daemon offers gobble no client files, and gobble reads and writes locally in the session's directory (MADR 0179 D2) |
 | `providers.gobble.auth_method_id` | *(empty — the first upstream with a usable credential and no reason, in gobble's order)* — pins the upstream the handshake authenticates. One of `gemini`, `openai`, `claude`, `grok`, `opencode-zen`, `opencode-go`, `huggingface`, `kilo`, `together`; any other value fails the load |
-| `providers.gobble.mcp_servers` | `[]` — MCP servers advertised to each session (config-file only; not env/flags). gobble 0.4.0 advertises `http` only |
+| `providers.gobble.mcp_servers` | `[]` — MCP servers advertised to each session (config-file only; not env/flags). gobble 0.12.0 advertises `http` only |
 | `providers.grok.enabled` | `true` |
 | `providers.grok.bin` | `grok` |
 | `providers.grok.args` | `[]` — empty runs grok with the global flags the keys below set (`-m`, `--reasoning-effort`, `--always-approve`, `--permission-mode`, `--sandbox`, `--no-subagents`, `--disable-web-search`), then `--no-auto-update agent --no-leader stdio` (MADR 0081 P1.3). A non-empty `args` replaces all of it, `--no-auto-update` included (config-file only) |
@@ -238,8 +238,10 @@ The daemon passes it no settings of its own: gobble reads its own `settings.yaml
   reason, in gobble's order, unless `auth_method_id` pins one.
 - **`bypass` mode** appears only when gobble's own `permissions.allowBypass` is set, and the phone confirms it before
   switching.
-- **Version:** gobble 0.4.0 is the supported minimum. Another version starts, with a warning; an older gobble shows no
-  compaction progress, because it reports compaction in a notification this daemon does not read.
+- **Version:** gobble 0.12.0 is the supported minimum. Another version starts, with a warning. An older gobble may
+  not be read fully: before 0.7.0 it spells its error and retry kinds differently, so a rate-limit failure that names
+  no limit scope shows only the error's text; before 0.4.0 it shows no compaction progress, because it reports
+  compaction in a notification this daemon does not read.
 
 ### Grok's tool allow/deny lists were removed
 

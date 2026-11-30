@@ -8,7 +8,7 @@ package gobble
 // P3). It runs the installed gobble against a paid upstream and spends quota,
 // so it is behind the capture_gobble tag and runs only on the owner's word:
 //
-//	OPENCODE_API_KEY=<set in the environment; never printed>
+//	ANTHROPIC_API_KEY=<set in the environment; never printed>
 //	MCREMOTE_WIRE_CAPTURE_DIR=<an empty directory for the frames>
 //	MCREMOTE_CAPTURE_GOBBLE_BIN=<path>   optional; gobble on PATH by default
 //
@@ -41,13 +41,14 @@ import (
 const (
 	// captureKeyEnv is the one credential the capture uses, by name: gobble
 	// reads it itself. The driver tests only that it is set.
-	captureKeyEnv = "OPENCODE_API_KEY"
+	captureKeyEnv = "ANTHROPIC_API_KEY"
 	// captureBinEnv optionally names the gobble binary to capture.
 	captureBinEnv = "MCREMOTE_CAPTURE_GOBBLE_BIN"
-	// captureModel is the model the owner approved for the capture: the free
-	// one (MADR 0249 AD29), after the paid model's account ran out of credits.
-	// It is named in full so gobble's default never answers instead.
-	captureModel = "opencode-zen/deepseek-v4.1-flash-free"
+	// captureModel is the model the owner approved for the capture (MADR 0249
+	// AD30): claude's cheap fast alias, after OpenCode Zen's paid account ran
+	// out of credits and its free model hit its usage limit. It is named in
+	// full so gobble's default never answers instead.
+	captureModel = "claude/claude-haiku-5-5"
 	// captureTurnLimit bounds one turn.
 	captureTurnLimit = 4 * time.Minute
 	// captureDeadline bounds the whole run, every call and turn in it (AD24).
@@ -634,8 +635,8 @@ func TestCaptureRefusesAnExistingCapture(t *testing.T) {
 func TestCaptureChildEnvironmentIsAllowlisted(t *testing.T) {
 	parent := []string{
 		"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/parent/home", "USER=someone", "TERM=xterm",
-		captureKeyEnv + "=planted-opencode-value",
-		"KILO_API_KEY=decoy-kilo-value", "OPENAI_API_KEY=decoy-openai-value", "ANTHROPIC_API_KEY=decoy-anthropic-value",
+		captureKeyEnv + "=planted-capture-key-value",
+		"KILO_API_KEY=decoy-kilo-value", "OPENAI_API_KEY=decoy-openai-value", "OPENCODE_API_KEY=decoy-opencode-value",
 		"GEMINI_API_KEY=decoy-gemini-value", "XAI_API_KEY=decoy-xai-value", "TOGETHER_API_KEY=decoy-together-value",
 		"HF_TOKEN=decoy-hf-value",
 		"GOBBLE_CONFIG_DIR=/decoy/config", "GOBBLE_DATA_DIR=/decoy/data", "GOBBLE_STATE_DIR=/decoy/state",
@@ -717,7 +718,7 @@ func TestCaptureNoCredentialPhaseUsesAFreshProvider(t *testing.T) {
 	first := &fakeStarter{err: errors.New("phase 1's provider was used")}
 	var built []*fakeStarter
 	r := &captureRun{
-		log: t, parent: []string{"PATH=/usr/bin", captureKeyEnv + "=planted-opencode-value"}, home: home,
+		log: t, parent: []string{"PATH=/usr/bin", captureKeyEnv + "=planted-capture-key-value"}, home: home,
 		work: filepath.Join(home, "work"), setEnv: env.set, first: first,
 		newProvider: func() captureStarter {
 			f := &fakeStarter{err: fmt.Errorf("no credential: %w", acpagent.ErrACPAuthRequired)}
@@ -852,7 +853,9 @@ func TestCaptureFindsCredentialValuesInFrames(t *testing.T) {
 		"SHORT_TOKEN=abc", "PATH=/usr/bin",
 	}
 	frames := []byte(`{"a":"planted-secret-value-1","b":"/usr/bin","c":"abc","d":"pla\"nted/3value"}`)
-	if got, want := framesHoldCredentials(frames, parent), []string{"HF_TOKEN", captureKeyEnv}; !slices.Equal(got, want) {
+	want := []string{"HF_TOKEN", captureKeyEnv}
+	slices.Sort(want) // framesHoldCredentials sorts its names
+	if got := framesHoldCredentials(frames, parent); !slices.Equal(got, want) {
 		t.Errorf("framesHoldCredentials = %v; want %v", got, want)
 	}
 	if got := framesHoldCredentials([]byte(`{"clean":true}`), parent); len(got) != 0 {
@@ -944,7 +947,7 @@ func TestCaptureScansTheFramesOnEveryExit(t *testing.T) {
 func TestCaptureSettingsTurnRetriesOff(t *testing.T) {
 	s := captureSettings(captureModel)
 	for _, want := range []string{
-		"defaultProvider: opencode-zen\n", "defaultModel: deepseek-v4.1-flash-free\n", "  keepRecentTokens: 1000\n",
+		"defaultProvider: claude\n", "defaultModel: claude-haiku-5-5\n", "  keepRecentTokens: 1000\n",
 		"retry:\n  enabled: false\n  maxRetries: 0\n  retryAfterCut: false\n  offlineWaitMs: 0\n",
 	} {
 		if !strings.Contains(s, want) {

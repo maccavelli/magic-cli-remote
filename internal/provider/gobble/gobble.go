@@ -18,10 +18,11 @@ const (
 )
 
 // KnownGoodVersion is the gobble release whose wire this provider was built
-// and checked against, and the supported minimum (MADR 0179 D5, A2). Another
+// and checked against, and the supported minimum (MADR 0179 D5, A2; raised to
+// 0.12.0 by MADR 0249 R7, against the fixture testdata/wire/0.12.0). Another
 // version warns at initialize and is never refused: a development build
 // reports a prerelease, which a MinVersion would refuse.
-const KnownGoodVersion = "0.4.0"
+const KnownGoodVersion = "0.12.0"
 
 // closeTimeout bounds session/close: gobble's own wait for a cancelled turn's
 // last entries (closeWait, 5 s), plus a second for what its close does after
