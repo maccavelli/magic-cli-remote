@@ -219,7 +219,7 @@ List<Widget> _planPanels(
       else if (identified[key] case final p?)
         if (p.kind == 'items')
           WorkItemsPanel(entries: p.entries, title: identifiedPlanTitle(p))
-        else if (p.kind == 'markdown' || p.kind == 'file')
+        else if (p.kind == 'markdown')
           PlanDocumentPanel(plan: p),
   ];
 }

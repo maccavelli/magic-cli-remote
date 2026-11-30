@@ -1168,7 +1168,6 @@ SessionTranscript _applyIdentifiedPlan(SessionTranscript t, SessionEvent ev) {
     entries: List<PlanEntry>.unmodifiable(ev.plan),
     content: ev.planContent ?? '',
     truncated: ev.planTruncated,
-    uri: ev.planUri ?? '',
   );
   final prev = t.identifiedPlans[id];
   if (prev != null && _sameIdentifiedPlan(prev, next)) return t;
@@ -1182,7 +1181,6 @@ bool _sameIdentifiedPlan(IdentifiedPlan a, IdentifiedPlan b) =>
     a.kind == b.kind &&
     a.content == b.content &&
     a.truncated == b.truncated &&
-    a.uri == b.uri &&
     _samePlan(a.entries, b.entries);
 
 bool _sameSubagents(List<SubagentInfo> a, List<SubagentInfo> b) {

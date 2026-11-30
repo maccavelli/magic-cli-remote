@@ -27,9 +27,23 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   [0131-PLAN-replace-golint-with-golangci-lint.md](docs/decisions/0131-PLAN-replace-golint-with-golangci-lint.md).
 - Example addresses in `--help` output, the phone's Host field hint and the guides were replaced with placeholders. See
   [0248-PLAN-bring-the-docs-current-and-keep-them-so.md](docs/decisions/0248-PLAN-bring-the-docs-current-and-keep-them-so.md).
+- Built with the current sibling libraries: acp-go-sdk2 v1.38.0, go-llmprovider-sdk v1.35.0, go-selfupdate-lib v1.26.3
+  (and its release workflows at that tag), go-tui-lib v2.12.1 and gobble's `acpext` v0.6.0. gobble's error and retry
+  words now follow gobble 0.7.0 and later. See
+  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
+- An ACP agent's plan held in a file is no longer shown as a file path. ACP schema 1.35.0 dropped that plan shape, so
+  an agent's `file` plan is declined, and the `identified_plan` event no longer has a `file` kind or a `plan_uri`. A
+  Markdown plan is shown from its text, whether or not it names a file; one whose file path is not absolute on the
+  daemon's host is refused. The phone draws no panel for a plan kind it does not know, including a `file` plan from an
+  older daemon or in a saved history. See
+  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
 
 ### Fixed
 
+- A gobble rate-limit failure that names no limit scope again reaches the phone with gobble's provider, code, the
+  provider's own words and the reset time, instead of only what the error text says. gobble 0.7.0 and later spell the
+  kind `rate_limited`, which mcremote did not recognise. See
+  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
 - The README no longer lists `_MAX_RETRIES` among the short `MCREMOTE_TLS_ROUTE53_*` names. Only the full name
   `MCREMOTE_TLS_LETSENCRYPT_ROUTE53_MAX_RETRIES` works; the short spelling was silently ignored. See
   [0248-PLAN-bring-the-docs-current-and-keep-them-so.md](docs/decisions/0248-PLAN-bring-the-docs-current-and-keep-them-so.md).

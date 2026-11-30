@@ -146,7 +146,10 @@ func TestSubagentUpdatesStopAtTheSDK(t *testing.T) {
 		`{"sessionUpdate":"subagent_update","sessionId":"child-1"}`,
 		`{"sessionUpdate":"session_message","messageId":"m1"}`,
 		`{"sessionUpdate":"session_message_chunk","messageId":"m1","content":{"type":"text","text":"x"}}`,
-		// A barrier: once this mode update has reached Magic, the three before it
+		// 0249 Amendment A, AR14 (AD10): a tool call's session content needs the
+		// subagents capability too, so the SDK refuses the whole tool call.
+		`{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Delegate","content":[{"type":"session","sessionId":"child-1"}]}`,
+		// A barrier: once this mode update has reached Magic, the four before it
 		// have been read.
 		`{"sessionUpdate":"current_mode_update","currentModeId":"plan"}`,
 	} {
@@ -156,6 +159,9 @@ func TestSubagentUpdatesStopAtTheSDK(t *testing.T) {
 	for seen := false; !seen; {
 		select {
 		case ev := <-s.events:
+			if ev.Type == event.TypeToolCall || ev.Type == event.TypeToolUpdate {
+				t.Errorf("a tool call with session content reached Magic as %s", ev.Type)
+			}
 			seen = ev.Type == event.TypeMode
 		case <-deadline:
 			t.Fatal("the barrier update never reached Magic")
@@ -164,8 +170,8 @@ func TestSubagentUpdatesStopAtTheSDK(t *testing.T) {
 	if variants, _ := h.declined(); len(variants) != 0 {
 		t.Errorf("Magic's handler saw and declined %v; the SDK should have refused them", variants)
 	}
-	if got := s.conn.Connection().RefusedMessages() - before; got != 3 {
-		t.Errorf("the SDK refused %d message(s), want the 3 subagent updates", got)
+	if got := s.conn.Connection().RefusedMessages() - before; got != 4 {
+		t.Errorf("the SDK refused %d message(s), want the 3 subagent updates and the tool call with session content", got)
 	}
 }
 

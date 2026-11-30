@@ -42,11 +42,12 @@ SDK = "github.com/maccavelli/acp-go-sdk2."
 NOTICE = "this declaration comes from the unstable ACP schema"
 NOLINT_RE = re.compile(r"//nolint:([A-Za-z0-9_,-]+)(?:\s*//\s*(.*))?")
 PACKAGE_RE = re.compile(r"^package\s+\w+")
-# The recorded bounds (0131-PLAN, P3): nine `//nolint:staticcheck` directives, which are the seven line directives and the two
-# file directives of internal/provider/acpagent, and the 56 findings staticcheck reports ignored on each GOOS. Raising either
-# needs a record that allows it.
-BOUND_NOLINT = 9
-BOUND_IGNORED = 56
+# The recorded bounds (0131-PLAN, P3; lowered by 0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md,
+# Amendment A, AD5, when acp-go-sdk2 v1.38.0 made the plan and subagent types stable): one `//nolint:staticcheck`
+# directive, the line directive on `PromptResponse.Usage` in internal/provider/acpagent/turnusage.go, and the one finding
+# staticcheck reports ignored on each of linux, darwin and windows. Raising either needs a record that allows it.
+BOUND_NOLINT = 1
+BOUND_IGNORED = 1
 
 
 def tracked_go_files() -> list[str]:

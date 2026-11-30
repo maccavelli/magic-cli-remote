@@ -239,7 +239,7 @@ func TestRetryNoticesAndNoCompactionNotification(t *testing.T) {
 	evs := waitEvents(s, 3)
 	got := notices(evs)
 	want := []string{
-		"gobble is retrying (attempt 2 of 5) in 4s: rate-limited.",
+		"gobble is retrying (attempt 2 of 5) in 4s: rate_limited.",
 		"gobble is retrying (attempt 3): a-cause-gobble-adds-later.",
 		"gobble stopped retrying: quota exhausted",
 	}

@@ -2772,7 +2772,6 @@ class SessionEvent {
     this.planKind,
     this.planContent,
     this.planTruncated = false,
-    this.planUri,
     this.planRemoved = false,
     this.text,
     this.toolId,
@@ -2870,15 +2869,14 @@ class SessionEvent {
   final bool compactionTruncated;
 
   /// One of an agent's identified plans, on `identified_plan` events (MADR
-  /// 0192): its ID, its shape (`items`, `markdown` or `file`), a Markdown
-  /// plan's text and whether the daemon cut it, a file plan's URI (shown, never
-  /// fetched), and whether the agent removed the plan. An items plan's tasks
-  /// arrive in [plan].
+  /// 0192): its ID, its shape (`items` or `markdown`; the `file` shape left
+  /// in v0.27, MADR 0249 Amendment A), a Markdown plan's text and whether the
+  /// daemon cut it, and whether the agent removed the plan. An items plan's
+  /// tasks arrive in [plan].
   final String? planId;
   final String? planKind;
   final String? planContent;
   final bool planTruncated;
-  final String? planUri;
   final bool planRemoved;
   final String? text;
   final String? toolId;
@@ -3122,7 +3120,6 @@ class SessionEvent {
       planKind: json['plan_kind'] as String?,
       planContent: json['plan_content'] as String?,
       planTruncated: json['plan_truncated'] == true,
-      planUri: json['plan_uri'] as String?,
       planRemoved: json['plan_removed'] == true,
       text: json['text'] as String?,
       toolId: json['tool_id'] as String?,

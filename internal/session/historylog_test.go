@@ -147,3 +147,29 @@ func TestAGoodHistoryLoadsQuietly(t *testing.T) {
 		t.Errorf("a good history warned:\n%s", buf.String())
 	}
 }
+
+// TestAV026FilePlanInHistoryStillLoads is MADR 0249 Amendment A, AR5b (AD7a):
+// a history saved by v0.26 holds an identified plan of the file shape, which
+// v0.27 no longer produces. It loads as stored, without its plan_uri, the
+// events around it intact, and is replayed as stored; no migration rewrites it.
+func TestAV026FilePlanInHistoryStillLoads(t *testing.T) {
+	body := []byte(`{"events":[` +
+		`{"type":"notice","seq":1,"text":"before"},` +
+		`{"type":"identified_plan","session_id":"s","seq":2,"plan_id":"p3","plan_kind":"file","plan_uri":"file:///home/<user>/PLAN.md"},` +
+		`{"type":"notice","seq":3,"text":"after"}]}`)
+	store, buf := storeWithLog(t, "v026-1", body)
+
+	got := store.LoadHistory("v026-1")
+	if len(got) != 3 {
+		t.Fatalf("loaded %d of 3 events: %+v", len(got), got)
+	}
+	if got[0].Text != "before" || got[2].Text != "after" {
+		t.Errorf("the events around the file plan changed: %+v, %+v", got[0], got[2])
+	}
+	if p := got[1]; p.Type != event.TypeIdentifiedPlan || p.PlanID != "p3" || p.PlanKind != "file" || p.Seq != 2 {
+		t.Errorf("the v0.26 file plan loaded as %+v; want it as stored, kind file", p)
+	}
+	if strings.Contains(buf.String(), "WARN") {
+		t.Errorf("a v0.26 history warned:\n%s", buf.String())
+	}
+}

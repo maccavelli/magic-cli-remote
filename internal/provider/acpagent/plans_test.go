@@ -1,14 +1,13 @@
-//nolint:staticcheck // as the lint:file-ignore below
 package acpagent
-
-//lint:file-ignore SA1019 identified plans are the unstable ACP schema's plan_update (MADR 0192); 0207 amendment H
 
 import (
 	"encoding/json"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	acp "github.com/maccavelli/acp-go-sdk2"
@@ -84,7 +83,7 @@ func TestIdentifiedPlanUpdates(t *testing.T) {
 		if ev.PlanID != "p1" || ev.PlanKind != event.PlanKindItems || !slices.Equal(ev.Entries, want) {
 			t.Fatalf("items plan = id %q kind %q entries %+v", ev.PlanID, ev.PlanKind, ev.Entries)
 		}
-		if ev.PlanContent != "" || ev.PlanURI != "" || ev.PlanRemoved || ev.PlanTruncated {
+		if ev.PlanContent != "" || ev.PlanRemoved || ev.PlanTruncated {
 			t.Fatalf("items plan carries another shape's fields: %+v", ev)
 		}
 	})
@@ -95,19 +94,20 @@ func TestIdentifiedPlanUpdates(t *testing.T) {
 		if ev.PlanID != "p2" || ev.PlanKind != event.PlanKindMarkdown || ev.PlanContent != "# Plan\n\n1. Read\n2. Write" {
 			t.Fatalf("markdown plan = id %q kind %q content %q", ev.PlanID, ev.PlanKind, ev.PlanContent)
 		}
-		if ev.PlanTruncated || ev.Entries != nil || ev.PlanURI != "" {
+		if ev.PlanTruncated || ev.Entries != nil || ev.PlanRemoved {
 			t.Fatalf("markdown plan carries another shape's fields: %+v", ev)
 		}
 	})
-	t.Run("file", func(t *testing.T) {
-		ev := onePlan(t, planFrame(t, acp.PlanUpdateContent{File: &acp.PlanUpdateContentFile{
-			PlanId: "p3", Uri: "file:///home/<user>/project/PLAN.md",
-		}}, nil))
-		if ev.PlanID != "p3" || ev.PlanKind != event.PlanKindFile || ev.PlanURI != "file:///home/<user>/project/PLAN.md" {
-			t.Fatalf("file plan = id %q kind %q uri %q", ev.PlanID, ev.PlanKind, ev.PlanURI)
+	// 0249 Amendment A, AR3 (AD2a): a markdown plan's path is decoded and not
+	// carried; the plan is shown from its content, as one without a path.
+	t.Run("markdown with path", func(t *testing.T) {
+		ev := onePlan(t, `{"sessionUpdate":"plan_update","plan":{"type":"markdown","planId":"p4",`+
+			`"content":"# Plan\n\n1. Read","path":`+jsonString(t, hostAbsPlanPath())+`}}`)
+		if ev.PlanID != "p4" || ev.PlanKind != event.PlanKindMarkdown || ev.PlanContent != "# Plan\n\n1. Read" {
+			t.Fatalf("markdown plan with a path = id %q kind %q content %q", ev.PlanID, ev.PlanKind, ev.PlanContent)
 		}
-		if ev.PlanContent != "" || ev.Entries != nil {
-			t.Fatalf("a file plan must not be read: %+v", ev)
+		if ev.PlanTruncated || ev.Entries != nil || ev.PlanRemoved {
+			t.Fatalf("markdown plan with a path carries another shape's fields: %+v", ev)
 		}
 	})
 	t.Run("removed", func(t *testing.T) {
@@ -162,6 +162,11 @@ func TestIdentifiedPlanDeclines(t *testing.T) {
 			return planFrame(t, acp.PlanUpdateContent{Unknown: json.RawMessage(`{"type":"diagram","planId":"p"}`)}, nil)
 		}, false, "plan_update.diagram"},
 		{"removal _meta", func(t *testing.T) string { return removedFrame(t, "p", meta) }, true, "plan_removed._meta"},
+		// 0249 Amendment A, AR4 (AD3): the file plan type left the stable
+		// schema, so the SDK no longer decodes it and it is declined by name.
+		{"file plan", func(*testing.T) string {
+			return `{"sessionUpdate":"plan_update","plan":{"type":"file","planId":"p3","uri":"file:///home/<user>/project/PLAN.md"}}`
+		}, false, "plan_update.file"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, h := newUpdateSession()
@@ -174,6 +179,74 @@ func TestIdentifiedPlanDeclines(t *testing.T) {
 				t.Fatalf("declined %v, want [%s]", variants, tc.declines)
 			}
 		})
+	}
+}
+
+// hostAbsPlanPath is a plan file path this host holds absolute.
+func hostAbsPlanPath() string {
+	if runtime.GOOS == "windows" {
+		return `C:\work\PLAN.md`
+	}
+	return "/work/PLAN.md"
+}
+
+// foreignAbsPlanPath is a path absolute only on another OS.
+func foreignAbsPlanPath() string {
+	if runtime.GOOS == "windows" {
+		return "/home/<user>/PLAN.md"
+	}
+	return `C:\plan.md`
+}
+
+func jsonString(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatalf("marshal %q: %v", s, err)
+	}
+	return string(b)
+}
+
+// TestMarkdownPlanPathMustBeAbsoluteHere is 0249 Amendment A, AR3b (AD10): a
+// markdown plan whose path is relative, or absolute only on another OS, is
+// refused whole by the SDK before Magic's handler, so no identified plan is
+// shown; one whose path this host holds absolute is shown from its content.
+func TestMarkdownPlanPathMustBeAbsoluteHere(t *testing.T) {
+	s, a := newWireSession(t, "{}")
+	before := s.conn.Connection().RefusedMessages()
+	plan := func(id, path string) string {
+		return `{"sessionUpdate":"plan_update","plan":{"type":"markdown","planId":"` + id +
+			`","content":"# Plan","path":` + jsonString(t, path) + `}}`
+	}
+	for _, u := range []string{
+		plan("relative", "PLAN.md"),
+		plan("foreign", foreignAbsPlanPath()),
+		plan("here", hostAbsPlanPath()),
+		// A barrier: once this mode update has reached Magic, the three before it
+		// have been read.
+		`{"sessionUpdate":"current_mode_update","currentModeId":"plan"}`,
+	} {
+		a.sendRaw(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"agent-1","update":` + u + `}}`)
+	}
+	var shown []string
+	deadline := time.After(5 * time.Second)
+	for seen := false; !seen; {
+		select {
+		case ev := <-s.events:
+			if ev.Type == event.TypeIdentifiedPlan {
+				// The plan's content is AR3's (TestIdentifiedPlanUpdates), not this row's.
+				shown = append(shown, ev.PlanID+":"+ev.PlanKind)
+			}
+			seen = ev.Type == event.TypeMode
+		case <-deadline:
+			t.Fatal("the barrier update never reached Magic")
+		}
+	}
+	if want := []string{"here:markdown"}; !slices.Equal(shown, want) {
+		t.Errorf("identified plans shown = %q, want %q: a path this host does not hold absolute must be refused", shown, want)
+	}
+	if got := s.conn.Connection().RefusedMessages() - before; got != 2 {
+		t.Errorf("the SDK refused %d message(s), want the 2 plans whose path is not absolute here", got)
 	}
 }
 
@@ -205,23 +278,23 @@ func fieldTags(rt reflect.Type) []string {
 	return out
 }
 
-// TestPlanUpdateContentVariantsArePinned guards the unstable capability (MADR
-// 0192 D6): an SDK bump that adds, removes or renames a plan shape or one of
-// its fields fails here before it reaches the phone.
+// TestPlanUpdateContentVariantsArePinned guards the plan capability (MADR 0192
+// D6; stable since schema 1.35.0, MADR 0249 Amendment A, AD4): an SDK bump that
+// adds, removes or renames a plan shape or one of its fields fails here before
+// it reaches the phone.
 func TestPlanUpdateContentVariantsArePinned(t *testing.T) {
 	for _, tc := range []struct {
 		rt   reflect.Type
 		want []string
 	}{
-		{reflect.TypeFor[acp.PlanUpdateContent](), []string{"Items:-", "File:-", "Markdown:-", "Unknown:-"}},
+		{reflect.TypeFor[acp.PlanUpdateContent](), []string{"Items:-", "Markdown:-", "Unknown:-"}},
 		{reflect.TypeFor[acp.PlanUpdateContentItems](), []string{"Meta:_meta,omitempty", "Entries:entries", "PlanId:planId", "Type:type"}},
-		{reflect.TypeFor[acp.PlanUpdateContentMarkdown](), []string{"Meta:_meta,omitempty", "Content:content", "PlanId:planId", "Type:type"}},
-		{reflect.TypeFor[acp.PlanUpdateContentFile](), []string{"Meta:_meta,omitempty", "PlanId:planId", "Type:type", "Uri:uri"}},
+		{reflect.TypeFor[acp.PlanUpdateContentMarkdown](), []string{"Meta:_meta,omitempty", "Content:content", "Path:path,omitempty", "PlanId:planId", "Type:type"}},
 		{reflect.TypeFor[acp.SessionPlanUpdate](), []string{"Meta:_meta,omitempty", "Plan:plan", "SessionUpdate:sessionUpdate"}},
 		{reflect.TypeFor[acp.SessionUpdatePlanRemoved](), []string{"Meta:_meta,omitempty", "PlanId:planId", "SessionUpdate:sessionUpdate"}},
 	} {
 		if got := fieldTags(tc.rt); !slices.Equal(got, tc.want) {
-			t.Errorf("acp.%s fields = %v\nwant %v\nthe unstable plan schema changed: review MADR 0192 before updating this pin",
+			t.Errorf("acp.%s fields = %v\nwant %v\nthe plan schema changed: review MADR 0192 and 0249 before updating this pin",
 				tc.rt.Name(), got, tc.want)
 		}
 	}

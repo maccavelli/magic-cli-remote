@@ -1383,9 +1383,9 @@ const clientName = "mcremote"
 //     refuses it (MADR 0191 D1, D6).
 //   - plan: SessionUpdate maps plan_update and plan_removed onto
 //     identified_plan events, keyed by plan ID, which the phone draws beside
-//     the stable plan and removes one at a time. The capability is UNSTABLE
-//     in ACP; TestPlanUpdateContentVariantsArePinned fails if the SDK changes
-//     its shapes (MADR 0192 D1–D6).
+//     the stable plan and removes one at a time. The capability is stable
+//     since ACP schema 1.35.0; TestPlanUpdateContentVariantsArePinned fails if
+//     the SDK changes its shapes (MADR 0192 D1–D6; 0249 Amendment A).
 //
 // Nothing else is advertised until its behavior exists; the
 // capability-honesty test holds each Spec to that.
@@ -1399,9 +1399,8 @@ func defaultClientCapabilities() acp.ClientCapabilities {
 			Compaction:    &acp.CompactionCapabilities{},
 		},
 		Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}},
-		// UNSTABLE in ACP: may change in an SDK bump, which the plan tests pin.
-		//lint:ignore SA1019 advertises the unstable ACP schema's plan capability (MADR 0192); 0207 amendment H
-		Plan: &acp.PlanCapabilities{}, //nolint:staticcheck // as the lint:ignore above
+		// Stable since ACP schema 1.35.0; the plan tests pin its shapes.
+		Plan: &acp.PlanCapabilities{},
 	}
 }
 

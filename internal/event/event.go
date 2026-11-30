@@ -37,7 +37,7 @@ const (
 	// TypePlan carries an ACP plan update.
 	TypePlan Type = "plan"
 	// TypeIdentifiedPlan carries one of an ACP agent's identified plans
-	// (PlanID, PlanKind, and Entries, PlanContent or PlanURI), or its removal
+	// (PlanID, PlanKind, and Entries or PlanContent), or its removal
 	// (PlanRemoved). It is separate from TypePlan because a phone that does not
 	// know it must leave the stable plan alone; a plan event without entries
 	// means "clear" (MADR 0192 D1, D2, Amendment 1).
@@ -330,7 +330,6 @@ const (
 const (
 	PlanKindItems    = "items"
 	PlanKindMarkdown = "markdown"
-	PlanKindFile     = "file"
 )
 
 // Permission resolution statuses carried on permission_resolved events.
@@ -795,16 +794,16 @@ type Event struct {
 	Entries []PlanEntry `json:"entries,omitempty"`
 
 	// The Plan fields are set on identified_plan events: the agent's ID for the
-	// plan, its shape (PlanKindItems, PlanKindMarkdown or PlanKindFile), a
-	// Markdown plan's text and whether it was cut at the daemon's bound, a file
-	// plan's URI as sent (never read), and whether the agent removed the plan.
+	// plan, its shape (PlanKindItems or PlanKindMarkdown), a Markdown plan's
+	// text and whether it was cut at the daemon's bound, and whether the agent
+	// removed the plan. The file shape left with ACP schema 1.35.0 (MADR 0249
+	// Amendment A, AD7).
 	// An items plan carries Entries, replaced whole, as a plan event does
 	// (MADR 0192 D1, D2).
 	PlanID        string `json:"plan_id,omitempty"`
 	PlanKind      string `json:"plan_kind,omitempty"`
 	PlanContent   string `json:"plan_content,omitempty"`
 	PlanTruncated bool   `json:"plan_truncated,omitempty"`
-	PlanURI       string `json:"plan_uri,omitempty"`
 	PlanRemoved   bool   `json:"plan_removed,omitempty"`
 
 	// ApprovalGroupID is the stable client-side upsert key for approval_summary

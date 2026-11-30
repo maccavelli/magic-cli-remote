@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../data/chat/chat_models.dart';
@@ -7,12 +6,11 @@ import '../../data/chat/chat_models.dart';
 /// Heading for an identified plan's panel (MADR 0192 D4).
 String identifiedPlanTitle(IdentifiedPlan plan) => 'Plan: ${plan.id}';
 
-/// Panel for an identified plan that is not a task list: a Markdown plan,
-/// collapsed until opened, or a file plan, shown as its name and path with a
-/// copy action (MADR 0192 D4).
+/// Panel for a Markdown identified plan, collapsed until opened (MADR 0192 D4).
+/// The file plan's view left with ACP schema 1.35.0 (MADR 0249 Amendment A,
+/// AD7).
 ///
-/// Nothing here fetches anything. A file plan's URI points at the daemon's
-/// host and is only displayed, and a Markdown plan's images are drawn as their
+/// Nothing here fetches anything: a Markdown plan's images are drawn as their
 /// alt text rather than loaded.
 class PlanDocumentPanel extends StatelessWidget {
   const PlanDocumentPanel({super.key, required this.plan});
@@ -28,7 +26,7 @@ class PlanDocumentPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Divider(height: 1, color: scheme.outlineVariant),
-          if (plan.kind == 'file') _file(context) else _markdown(context),
+          _markdown(context),
         ],
       ),
     );
@@ -88,43 +86,5 @@ class PlanDocumentPanel extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Widget _file(BuildContext context) {
-    final path = filePlanPath(plan.uri);
-    final name = path.split('/').where((s) => s.isNotEmpty).lastOrNull ?? path;
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      leading: const Icon(Icons.insert_drive_file_outlined, size: 20),
-      title: _title(context),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          SelectableText(path, maxLines: 2),
-        ],
-      ),
-      trailing: IconButton(
-        tooltip: 'Copy path',
-        icon: const Icon(Icons.copy, size: 18),
-        onPressed: () => Clipboard.setData(ClipboardData(text: path)),
-      ),
-    );
-  }
-}
-
-/// The path a file plan's URI names, for display: a `file:` URI's decoded
-/// path, or the URI as sent for any other scheme.
-String filePlanPath(String uri) {
-  final parsed = Uri.tryParse(uri);
-  if (parsed == null || parsed.scheme != 'file') return uri;
-  try {
-    return Uri.decodeComponent(parsed.path);
-  } on ArgumentError {
-    return parsed.path;
-  } on FormatException {
-    return parsed.path;
   }
 }

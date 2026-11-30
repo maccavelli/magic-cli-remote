@@ -184,9 +184,6 @@ func TestPlanEventsEncoding(t *testing.T) {
 		{"markdown plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
 			PlanID: "p2", PlanKind: event.PlanKindMarkdown, PlanContent: "# Plan", PlanTruncated: true},
 			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p2","plan_kind":"markdown","plan_content":"# Plan","plan_truncated":true}`},
-		{"file plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
-			PlanID: "p3", PlanKind: event.PlanKindFile, PlanURI: "file:///tmp/plan.md"},
-			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p3","plan_kind":"file","plan_uri":"file:///tmp/plan.md"}`},
 		{"removed plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
 			PlanID: "p1", PlanRemoved: true},
 			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p1","plan_removed":true}`},
@@ -201,9 +198,10 @@ func TestPlanEventsEncoding(t *testing.T) {
 			}
 		})
 	}
-	if event.PlanKindItems != "items" || event.PlanKindMarkdown != "markdown" || event.PlanKindFile != "file" {
-		t.Fatalf("plan kinds = %q %q %q, want ACP's items, markdown, file",
-			event.PlanKindItems, event.PlanKindMarkdown, event.PlanKindFile)
+	// ACP schema 1.35.0 dropped the file shape (MADR 0249 Amendment A, AD7).
+	if event.PlanKindItems != "items" || event.PlanKindMarkdown != "markdown" {
+		t.Fatalf("plan kinds = %q %q, want ACP's items, markdown",
+			event.PlanKindItems, event.PlanKindMarkdown)
 	}
 }
 

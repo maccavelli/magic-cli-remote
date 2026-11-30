@@ -146,7 +146,7 @@ func Bytes(ev *Event) int {
 	n += len(ev.NoticeSeverity) + len(ev.NoticeTitle) + len(ev.NoticeDescription)
 	n += len(ev.ResultMethod)
 	n += len(ev.CompactionID) + len(ev.CompactionStatus) + len(ev.CompactionSummary) + len(ev.CompactionError)
-	n += len(ev.PlanID) + len(ev.PlanKind) + len(ev.PlanContent) + len(ev.PlanURI)
+	n += len(ev.PlanID) + len(ev.PlanKind) + len(ev.PlanContent)
 
 	for i := range ev.Options {
 		n += optionBytes + len(ev.Options[i].OptionID) + len(ev.Options[i].Name) + len(ev.Options[i].Kind)

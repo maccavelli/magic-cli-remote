@@ -100,6 +100,10 @@ Under the chosen option:
   * `items` carry `entries` as the stable plan does.
   * An `Unknown` content type is declined as `plan_update.<type>`, and `_meta` as
     `plan_update._meta`.
+  * *(2026-11-29: the `file` shape, `plan_uri`, and D4's `file` panel are removed by
+    [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md),
+    Amendment A, AD3 and AD7: ACP schema 1.35.0 dropped the file plan type, so acp-go-sdk2 v1.38.0 decodes
+    it as `Unknown` and it is declined as `plan_update.file`. The text above is kept as written.)*
 * **D2. `plan_removed` removes only the plan it names.** It becomes ~~a plan event~~ an
   `identified_plan` event with that `plan_id` and `plan_removed: true`. The stable plan is never
   cleared by it. That corrects the 2026-07-21 mapping, and

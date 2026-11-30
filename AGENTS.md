@@ -30,7 +30,7 @@ make pre-add-check FILES="a.go b.go"  # just these
 - **golangci-lint** — v2.15.0, pinned by `scripts/lint.py`, with `.golangci.yml`. Over the packages that hold the staged files, once for each of linux, darwin and windows and once with every opt-in build tag, as `make lint` does over the whole tree. Any finding fails, and a different golangci-lint version is refused. Install it with `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0`. `.golangci.yml` enables a linter in the phase of [0131-PLAN-replace-golint-with-golangci-lint.md](docs/decisions/0131-PLAN-replace-golint-with-golangci-lint.md) that fixes its findings, so the file is not yet the fleet's whole set.
 - **govulncheck** — whole module (~7s). A vulnerability fails; an unreachable vuln DB only warns. `GO_PRECHECK_SKIP_VULN=1` skips one run.
 
-**Dart:** CI runs `dart format --output=none --set-exit-if-changed .` over `apps/mobile`. Format each staged `.dart` file. `make preflight` runs the full mobile trio (`flutter analyze`, `flutter test`, `dart format`).
+**Dart:** CI runs `dart format --output=none --set-exit-if-changed .` over `apps/mobile`. Format each staged `.dart` file. `make preflight` runs the full mobile set in CI's order: `flutter pub get`, then `dart format`, `flutter analyze` and `flutter test` ([0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md), Amendment C).
 
 Silence from a hook is indistinguishable from success. Probe from this repo:
 

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/features/chat/chat_screen.dart';
@@ -56,7 +55,9 @@ SessionEvent _markdown(String id, String content, {bool truncated = false}) =>
       if (truncated) 'plan_truncated': true,
     });
 
-SessionEvent _file(String id, String uri) => SessionEvent.fromJson({
+// A file plan as a v0.26 daemon sent it. v0.27 no longer has the shape (MADR
+// 0249 Amendment A, AD7), so it stands for any plan kind the phone does not know.
+SessionEvent _v026File(String id, String uri) => SessionEvent.fromJson({
   'type': 'identified_plan',
   'session_id': 's1',
   'plan_id': id,
@@ -88,8 +89,6 @@ void main() {
       expect(ev.planContent, '# Plan');
       expect(ev.planTruncated, isTrue);
       expect(ev.planRemoved, isFalse);
-      final file = _file('p2', 'file:///tmp/PLAN.md');
-      expect(file.planUri, 'file:///tmp/PLAN.md');
       expect(_removed('p3').planRemoved, isTrue);
     });
   });
@@ -242,39 +241,24 @@ void main() {
       expect(find.textContaining('the diagram'), findsOneWidget);
     });
 
-    testWidgets('a file plan shows its name and path, and copies the path', (
+    // MADR 0249 Amendment A, AR5a (AD7a): a plan kind the phone does not know,
+    // such as a v0.26 daemon's file plan, is kept but draws no panel, and
+    // nothing throws; the plans around it are drawn as before.
+    testWidgets('a plan kind the phone does not know draws no panel', (
       tester,
     ) async {
-      final copied = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied.add((call.arguments as Map)['text'] as String);
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      await pump(tester, [
-        _file('gamma', 'file:///home/%3Cuser%3E/project/PLAN.md'),
-      ]);
-      expect(find.text('Plan: gamma'), findsOneWidget);
-      expect(find.textContaining('PLAN.md'), findsWidgets);
-      expect(
-        find.textContaining('/home/<user>/project/PLAN.md'),
-        findsOneWidget,
-      );
-      expect(find.byType(Image), findsNothing);
-
-      await tester.tap(find.byTooltip('Copy path'));
-      await tester.pump();
-      expect(copied, ['/home/<user>/project/PLAN.md']);
+      final events = [
+        _markdown('beta', '# Beta plan'),
+        _v026File('gamma', 'file:///home/%3Cuser%3E/project/PLAN.md'),
+        _items('delta', ['Read']),
+      ];
+      expect(_apply(events).identifiedPlans['gamma']!.kind, 'file');
+      await pump(tester, events);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Plan: gamma'), findsNothing);
+      expect(find.textContaining('PLAN.md'), findsNothing);
+      expect(find.text('Plan: beta'), findsOneWidget);
+      expect(find.text('Plan: delta'), findsOneWidget);
     });
   });
 }

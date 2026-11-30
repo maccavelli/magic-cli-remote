@@ -158,7 +158,7 @@ MOBILE_DIR := apps/mobile
 .PHONY: build debug build-relay build-remote install install-relay codesign-maybe test live-opencode live-codex live-codex-contract live-codex-turn live-codex-review live-grok live-grok-discrimination live-grok-rest live-kilo live-gobble live-replacefirst live-supervisors race test-all preflight apk manifest-surface \
 	verify-units verify-build-metadata profile profile-apk profile-devices run fmt lint staticcheck test-scripts vulncheck \
 	pre-add-check vet vet-tags tidy clean check-host-target check-cgo-off check-records markdownlint-docs \
-	check-libs
+	check-libs print-staticcheck-bin
 
 build: check-cgo-off
 	@mkdir -p bin
@@ -480,6 +480,9 @@ preflight:
 	@echo "==> pub advisories (OSV)"; \
 	rc=0; python3 scripts/check-pub-advisories.py || rc=$$?; \
 	if [ $$rc -eq 2 ]; then echo "(pub advisories not checked: see above)"; elif [ $$rc -ne 0 ]; then exit $$rc; fi
+# CI's order (ci.yml "Pub get", then "Format"): on a copy that has never resolved
+# its packages, dart format cannot read the project's settings (MADR 0249 Amendment C).
+	@echo "==> flutter pub get"; cd apps/mobile && flutter pub get
 	@echo "==> dart format";  cd apps/mobile && dart format --output=none --set-exit-if-changed .
 	@echo "==> flutter analyze"; cd apps/mobile && flutter analyze
 	@echo "==> flutter test";  cd apps/mobile && flutter test
@@ -639,8 +642,11 @@ STATICCHECK_VERSION ?= v0.8.2
 # The cached build is keyed on the Go that builds it too: a staticcheck built by an
 # older Go cannot load code written for a newer one, so a toolchain upgrade must
 # rebuild it (magic-cli-remote PLAN 0169, Deviation 13). A rebuild clears older builds.
+# It is keyed on the platform it is built for as well, HOST_GOOS and HOST_GOARCH (on
+# every fleet host, go env GOHOSTOS and GOHOSTARCH): a tree copied to another host
+# builds its own instead of running one it cannot execute (MADR 0249 Amendment B).
 STATICCHECK_GO := $(shell go env GOVERSION)
-STATICCHECK_STEM := bin/tools/staticcheck-$(STATICCHECK_VERSION)-$(STATICCHECK_GO)
+STATICCHECK_STEM := bin/tools/staticcheck-$(STATICCHECK_VERSION)-$(STATICCHECK_GO)-$(HOST_GOOS)-$(HOST_GOARCH)
 STATICCHECK_BIN := $(STATICCHECK_STEM)$(if $(filter windows,$(HOST_GOOS)),.exe,)
 
 $(STATICCHECK_BIN):
@@ -649,6 +655,10 @@ $(STATICCHECK_BIN):
 		go install honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION)
 	mv -f "$(STATICCHECK_STEM).d/staticcheck$(if $(filter windows,$(HOST_GOOS)),.exe,)" "$@"
 	rm -rf "$(STATICCHECK_STEM).d"
+
+# The cached staticcheck's path, for internal/toolcache_test.go (MADR 0249 Amendment B).
+print-staticcheck-bin:
+	@echo $(STATICCHECK_BIN)
 
 # Each GOOS pass is followed by the ignore-directive bound: the only ignore allowed
 # is SA1019 on acp-go-sdk2's unstable-schema names (MADR 0207 amendment H, D45).

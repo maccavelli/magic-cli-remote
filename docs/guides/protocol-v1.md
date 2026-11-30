@@ -1546,8 +1546,8 @@ replace the card detail with non-empty incoming text snapshots.
 - `compaction_id`, `compaction_status`, `compaction_summary`, `compaction_error`,
   `compaction_truncated` (MADR 0190): on `compaction` events. See
   [`compaction`](#compaction-event-an-agent-compacted-its-context).
-- `plan_id`, `plan_kind`, `plan_content`, `plan_truncated`, `plan_uri`, `plan_removed`
-  (MADR 0192): on `identified_plan` events. See
+- `plan_id`, `plan_kind`, `plan_content`, `plan_truncated`, `plan_removed`
+  (MADR 0192, 0249): on `identified_plan` events. See
   [`identified_plan`](#identified_plan-event-an-agents-identified-plans).
 
 - `native_message_id` / `native_part_id`: the agent's own identity for a
@@ -2327,7 +2327,8 @@ client replaces its stored plan with `entries` on every event.
 ### `identified_plan` event (an agent's identified plans)
 
 Carries one of an ACP agent's identified plans (ACP `plan_update`), or its
-removal (ACP `plan_removed`). Both are **unstable** in ACP. An agent may keep
+removal (ACP `plan_removed`). Both are stable since ACP schema 1.35.0 (MADR
+0249 Amendment A). An agent may keep
 several identified plans beside the `plan` event's plan, so a client keys them
 by `plan_id` and never lets one replace another (MADR 0192). The daemon
 advertises ACP's `plan` client capability to every ACP agent that uses its
@@ -2350,8 +2351,12 @@ default client capabilities, so agents know they may send them.
     `entries` key is an empty list, **not** a removal.
   - `markdown`: Markdown text in `plan_content`, capped at 32 KiB on a UTF-8
     boundary. `plan_truncated: true` means the daemon cut it.
-  - `file`: `plan_uri`, the URI the agent sent, pointing at a file on the
-    daemon's host. Neither the daemon nor a client should fetch it.
+  - A client ignores a `plan_kind` it does not know: it draws no panel for it
+    and leaves the other plans as they are. A daemon before v0.27 could send
+    `file` with a `plan_uri`; ACP schema 1.35.0 dropped that shape, so the
+    daemon no longer sends it, and an agent's `file` plan is declined (MADR
+    0249 Amendment A, AD3, AD7). A Markdown plan's file path, which the
+    schema now carries, is not sent: `plan_content` is the plan.
 - `plan_removed: true`, with `plan_id` and no `plan_kind`, removes that plan
   only. It never affects the `plan` event's plan or any other ID.
 - A client that does not know this event type ignores it, which leaves its

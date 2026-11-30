@@ -85,6 +85,23 @@ func TestErrorLimitFromRecordedFrames(t *testing.T) {
 	}
 }
 
+// 0249-MADR row R4: gobble sends the auth contract's snake_case kinds
+// (acpext v0.5.0 on, gobble v0.7.0 on), so a rate_limited failure that names
+// no limit scope is still a limit, read from its data: provider, code, the
+// provider's words and the reset.
+func TestErrorLimitReadsSnakeCaseRateLimited(t *testing.T) {
+	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
+	data := frameWith(t, "prompt-rate-over-cap.error.json", map[string]any{"kind": "rate_limited", "limit": nil})
+	l, reset, ok := errorLimitAt(rpcError(t, data), now)
+	want := agenterr.Limit{Provider: "openai", Code: "rate_limit_exceeded", ProviderMessage: "Rate limit reached for requests"}
+	if !ok || l != want {
+		t.Fatalf("limit = %+v ok %v, want %+v ok true", l, ok, want)
+	}
+	if wantReset := time.Date(2026, 11, 9, 12, 33, 39, 0, time.UTC); !reset.Equal(wantReset) {
+		t.Fatalf("reset = %v, want %v", reset, wantReset)
+	}
+}
+
 // PLAN P4 step 2: retryAfterMs when resetAt is absent; gobble's "plan" yields
 // to a window the text states; a prefix before the error object, and data
 // that is a string, are handled.

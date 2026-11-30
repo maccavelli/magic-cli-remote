@@ -1,7 +1,4 @@
-//nolint:staticcheck // as the lint:file-ignore below
 package acpagent
-
-//lint:file-ignore SA1019 identified plans are the unstable ACP schema's plan_update (MADR 0192); 0207 amendment H
 
 import (
 	"encoding/json"
@@ -23,10 +20,12 @@ const (
 // and the phone shows it collapsed (MADR 0192 D1).
 const maxPlanContent = 32 << 10
 
-// onPlanUpdate maps an identified plan (ACP plan_update, unstable) onto an
-// identified_plan event carrying its ID and shape. A file plan's URI is passed
-// on as sent and never read. An unknown shape is declined by name (MADR 0192
-// D1).
+// onPlanUpdate maps an identified plan (ACP plan_update, stable since schema
+// 1.35.0) onto an identified_plan event carrying its ID and shape. A Markdown
+// plan's path is decoded and not carried: the plan is shown from its content
+// (MADR 0249 Amendment A, AD2a). An unknown shape, the file plan type the
+// stable schema dropped among them, is declined by name (MADR 0192 D1; 0249
+// AD3).
 func (s *session) onPlanUpdate(u *acp.SessionPlanUpdate, now time.Time) {
 	ev := event.Event{Type: event.TypeIdentifiedPlan, SessionID: s.localID, Timestamp: now}
 	var meta map[string]any
@@ -37,9 +36,6 @@ func (s *session) onPlanUpdate(u *acp.SessionPlanUpdate, now time.Time) {
 	case c.Markdown != nil:
 		ev.PlanID, ev.PlanKind, meta = string(c.Markdown.PlanId), event.PlanKindMarkdown, c.Markdown.Meta
 		ev.PlanContent, ev.PlanTruncated = capPlanContent(c.Markdown.Content)
-	case c.File != nil:
-		ev.PlanID, ev.PlanKind, meta = string(c.File.PlanId), event.PlanKindFile, c.File.Meta
-		ev.PlanURI = c.File.Uri
 	default:
 		s.declineUpdate("plan_update." + unknownPlanKind(c.Unknown))
 		return

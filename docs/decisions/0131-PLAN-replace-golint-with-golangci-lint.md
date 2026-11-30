@@ -1691,3 +1691,19 @@ unchanged (Q3 A)", is superseded by this.
 | `go test -race -count=1 ./...`, Windows laptop, through `run-on-host --race` | 16:11:55 | 16:14:19 | 0 |
 | `go test -race -count=1 ./...`, Linux host, through `run-on-host --race` | 16:11:53 | 16:16:53 | 0 |
 | `make ci-windows`, Windows host, through `run-on-host` | 16:14:19 | 16:16:00 | 0 |
+
+### P5, close-out, 2026-11-19
+
+P5 is committed and pushed on `master` by the owner: the 0131 PLAN and the pointer note on 0216's PLAN as `b27be0c3`, and the change as
+`5ace3995` (58 files, 15 of them new). The coordinator's final check before handing it to the owner: only three documents differed from the
+tree the verifier read (`CHANGELOG.md`, this PLAN and `logging.md`); no identifier in the change; `make check-records` 0 and `make
+markdownlint-docs` 0; and its gate on the final tree (`make lint`, `make check-records`, `make pre-add-check` with the vulnerability check, and
+`make preflight`) all 0. The verifier's delta read: "CONFIRMED: stage phase 5 for the owner".
+
+CI on `5ace3995`, as the coordinator reported it: run 44630528642, attempt 1, succeeded: Go (test) with 24 steps; Go on darwin/arm64,
+linux/arm64 and windows/amd64 with 12 steps each; Live supervisors (runit, s6); Flutter (analyze and test); Flutter (test on windows); the APK
+and the two self-update jobs skipped, there being no tag. "Docs" succeeded.
+
+**Commit authority, as it now stands.** From 2026-11-19 the owner commits and pushes, on the coordinator's word, and the agent stages the PLAN
+only. The owner's instruction of that date, relayed by the coordinator: "you stage then let me know where and when to commit and push".
+This replaces the earlier arrangement under which the coordinator committed and pushed each phase after its own gate.

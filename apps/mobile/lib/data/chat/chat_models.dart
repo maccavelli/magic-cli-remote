@@ -584,8 +584,9 @@ class ChatItem {
 }
 
 /// One of an ACP agent's identified plans (`identified_plan`, MADR 0192 D4).
-/// [kind] is `items` (tasks in [entries]), `markdown` ([content], cut at the
-/// daemon's bound when [truncated]) or `file` ([uri], shown and never fetched).
+/// [kind] is `items` (tasks in [entries]) or `markdown` ([content], cut at the
+/// daemon's bound when [truncated]). Any other kind, such as `file` from a
+/// v0.26 daemon, is kept and drawn as no panel (MADR 0249 Amendment A, AD7a).
 class IdentifiedPlan {
   const IdentifiedPlan({
     required this.id,
@@ -593,7 +594,6 @@ class IdentifiedPlan {
     this.entries = const [],
     this.content = '',
     this.truncated = false,
-    this.uri = '',
   });
 
   final String id;
@@ -601,7 +601,6 @@ class IdentifiedPlan {
   final List<PlanEntry> entries;
   final String content;
   final bool truncated;
-  final String uri;
 }
 
 /// In-memory transcript for one session (survives chat route disposal).

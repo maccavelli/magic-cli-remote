@@ -8,11 +8,11 @@ require (
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/google/uuid v1.6.0
 	github.com/libdns/route53 v1.6.2
-	github.com/maccavelli/acp-go-sdk2 v1.36.0
-	github.com/maccavelli/go-llmprovider-sdk v1.29.0
-	github.com/maccavelli/go-selfupdate-lib v1.26.2
-	github.com/maccavelli/go-tui-lib/v2 v2.12.0
-	github.com/maccavelli/gobble-cli/acpext v0.4.0
+	github.com/maccavelli/acp-go-sdk2 v1.38.0
+	github.com/maccavelli/go-llmprovider-sdk v1.35.0
+	github.com/maccavelli/go-selfupdate-lib v1.26.3
+	github.com/maccavelli/go-tui-lib/v2 v2.12.1
+	github.com/maccavelli/gobble-cli/acpext v0.6.0
 	github.com/mdp/qrterminal/v3 v3.2.1
 	github.com/mholt/acmez/v3 v3.1.7
 	github.com/spf13/cobra v1.10.2
