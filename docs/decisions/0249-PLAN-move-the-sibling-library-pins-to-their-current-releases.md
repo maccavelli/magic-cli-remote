@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-11-29
+status: complete
+date: 2026-11-30
 associated-madr: "0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -856,6 +856,40 @@ the rehearsal and then the tag, is the coordinator's and the owner's after the o
    * No Go package outside `internal/provider/gobble`, `internal/cli/service` and the config tests changed, so the
      earlier Linux and Windows gates stand.
 8. **Breach.** One read-only, one-iteration shell `for` loop ran while checking an anchor. It wrote nothing.
+
+#### Phase B, release, 2026-11-30
+
+The facts below are as the coordinator gave them. The run, job and asset facts were also read back with `gh run view`
+and `gh release view` (read-only).
+
+* **Rehearsal (AR15, AD9).** `workflow_dispatch` run 46493147065 on `5e61a57d`: conclusion success, every job green,
+  `Android APK (release arm64)` and `Build self-update release / build` among them; the six identity jobs succeeded,
+  and `Publish` was skipped, as a rehearsal is never published. The master push run 46493120843 was cancelled by the
+  workflow's concurrency rule when the rehearsal started.
+* **Tag (AR12).** The annotated tag `v0.27.0` on `5e61a57d` (master), pushed with the owner's approval.
+* **Tag run 46499898293.**
+  * Attempt 1 failed. `Go (darwin/arm64)` was cancelled after 15 minutes of its 30-minute limit, with no job log
+    kept (a lost runner), and so the build and publish were skipped.
+  * The coordinator reran the failed jobs. Attempt 2: every job succeeded, including the six identity jobs and
+    `Publish self-update release / publish`, whose log shows `platforms-json` linux/amd64, darwin/arm64 and
+    windows/amd64.
+  * `sign` was skipped by design: go-selfupdate-lib's `sign` job runs only `if: inputs.sign`, and this repository
+    passes no `sign` input.
+* **GitHub Release v0.27.0.** `draft` false, `prerelease` false, 10 assets: `install.ps1`, `install.sh`,
+  `magic-cli-remote-v0.27.0-arm64.apk`, `mcrelay-darwin-arm64`, `mcrelay-linux-amd64`, `mcrelay-windows-amd64.exe`,
+  `mcremote-darwin-arm64`, `mcremote-linux-amd64`, `mcremote-windows-amd64.exe`, `SHA256SUMS`. There is no
+  linux-arm64 asset (v0.26.0 had 12).
+
+**Acceptance.**
+
+* `go.mod` requires the newest tag of every `github.com/maccavelli/*` module, and `ci.yml`'s go-selfupdate-lib
+  refs match it.
+* Every row of the MADR's state table is tested, met or recorded out of scope.
+* R7 is met by the 0.12.0 capture.
+* The rehearsal and the tag passed.
+* The findings outside the rows are in Follow-ups, not built.
+
+This PLAN is `complete`.
 
 ## Follow-ups
 

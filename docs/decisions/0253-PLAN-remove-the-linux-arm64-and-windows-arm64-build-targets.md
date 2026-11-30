@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-11-29
+status: complete
+date: 2026-11-30
 associated-madr: "0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -393,3 +393,24 @@ behaviour changes.
   note: `make` exits 2, not 1, when its recipe fails.
 * **Follow-ups, out of row and not built.** These are added to "Follow-ups
   from execution", below.
+
+#### Phase 2, confirmation at release, 2026-11-30
+
+The facts below are as the coordinator gave them, and were read back with `gh run view`, `gh release view` and the
+released `install.sh` (read-only).
+
+1. **The rehearsal**, `workflow_dispatch` run 46493147065 on `5e61a57d`, which includes Phase 1, all green:
+   * `build` staged exactly the 10 names in S6;
+   * six identity jobs, `mcremote` and `mcrelay` on linux/amd64, darwin/arm64 and windows/amd64, none on
+     `ubuntu-24.04-arm` (S7);
+   * two `go-native` legs, `Go (darwin/arm64)` and `Go (windows/amd64)`;
+   * the generated `install.sh`'s asset rows hold no `linux arm64`. The released `install.sh` lists only `linux amd64`
+     for Linux (S12).
+2. **After the owner tagged `v0.27.0`** on `5e61a57d`:
+   * The tag run, 46499898293 attempt 2, succeeded; attempt 1 lost its `Go (darwin/arm64)` runner and was rerun.
+   * `publish` checked the staged set against `platforms-json` (`linux/amd64`, `darwin/arm64`, `windows/amd64`),
+     which runs there for the first time (S6).
+   * `gh release view v0.27.0 --json assets` lists the 10 names: `install.ps1`, `install.sh`,
+     `magic-cli-remote-v0.27.0-arm64.apk`, `mcrelay-darwin-arm64`, `mcrelay-linux-amd64`, `mcrelay-windows-amd64.exe`,
+     `mcremote-darwin-arm64`, `mcremote-linux-amd64`, `mcremote-windows-amd64.exe` and `SHA256SUMS`.
+3. **Exit criterion met:** both runs green, the 10 names, the six identity jobs. This PLAN is `complete`.
