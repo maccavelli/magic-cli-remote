@@ -295,7 +295,7 @@ each name:
   turn-end notice of refused updates (`session.go:693-716`, `noticeRefusedUpdates`) counts it.
 * *(2026-11-29, record pass 2, added.)* v1.38.0's `PlanMarkdown.Validate` checks `path` with the host's `filepath.IsAbs`
   (`types_gen.go:11250-11262`), so a `markdown` plan whose `path` is relative, or absolute only on another OS (`C:\…`
-  on Linux or macOS, `/home/…` on Windows), fails validation and the SDK refuses the whole update.
+  on Linux or macOS, `/home/<user>/…` on Windows), fails validation and the SDK refuses the whole update.
 
 Promotion to stable drops the deprecation notice from the plan and subagent types, so eight of this tree's nine
 `//lint:ignore SA1019` and `//lint:file-ignore SA1019` directives, with their paired `//nolint:staticcheck`

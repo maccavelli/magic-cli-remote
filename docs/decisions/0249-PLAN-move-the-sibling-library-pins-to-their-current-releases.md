@@ -515,6 +515,17 @@ built there with `make build`.
 **Stop, 2026-11-29: the Linux machine's golangci-lint is v2.14.0** (`~/.local/bin`), not the pinned v2.15.0 that
 `scripts/lint.py` requires. Host state, outside this repository. Held for the owner.
 
+**Deviation 9, 2026-11-29 (hotfix after commit `e76732ba`).** CI went red on `e76732ba` in every Go job (run
+46344923424) and in Docs (run 46344922899), with
+`homepaths_test.go:231: docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md:298: home path account "…" is not a placeholder: write <user>, or, if it is not a real account, add it to placeholderHomes`.
+The MADR's record pass 2 wrote the foreign-OS example as `/home/` followed by an ellipsis, and the guard reads `…` as an account name.
+**Fix:** the example is `/home/<user>/…`, with the same meaning. **Why the local gates missed it:**
+`TestTrackedFilesUseOnlyPlaceholderHomes` reads only tracked files. The MADR was untracked in every tree and clone
+that ran the gates, until the owner's commit. **Proof:** a clone at `e76732ba` with both 0249 records and the two
+phase B test files copied in and `git add`ed: `go test -count=1 -run '^TestTrackedFilesUseOnlyPlaceholderHomes$'
+./internal/` exit 0. With the ellipsis put back after `/home/` at `:298`, exit 1 with the CI line above. No other home path in the
+two records or the two test files fails the guard.
+
 ## Follow-ups
 
 Found during phase A and outside its rows; recorded, not built.
