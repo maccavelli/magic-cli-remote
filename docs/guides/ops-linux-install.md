@@ -125,12 +125,15 @@ looks for that product's service definition:
 
 ## Supported platforms
 
-`linux/amd64` and `linux/arm64`. The release binaries are built with
+`linux/amd64`. The release binaries are built with
 `CGO_ENABLED=0`, so they are **fully static** (a local `make build` also adds
-`-tags netgo,osusergo`) — one artifact per
-architecture runs on glibc (Ubuntu, Oracle, Rocky, Debian) and musl (Alpine)
-alike. 32-bit ARM, i686 and riscv64 are not published, and the installer
-refuses them, naming the platforms the release ships.
+`-tags netgo,osusergo`) — one artifact runs on glibc (Ubuntu, Oracle, Rocky,
+Debian) and musl (Alpine) alike. `linux/arm64`, 32-bit ARM, i686 and riscv64
+are not published, and the installer refuses them, naming the platforms the
+release ships. `linux/arm64` was retired after v0.26.0: an installed
+linux/arm64 copy keeps running, but `update` fails with "unsupported
+platform" (see
+[0253-MADR](../decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md)).
 
 The same `install.sh` also installs on Apple Silicon macOS (`darwin/arm64`).
 Intel Macs are not supported; see
@@ -458,7 +461,13 @@ the daemon's own agent, which must hand off, and removes it. It needs Podman
 published release, `v0.23.0` unless `MCREMOTE_LIVE_RELEASE` names another.
 CI runs runit and s6 on every push to `master`, every tag and every pull
 request, except a change that touches only Markdown; OpenRC needs a container booted with its
-own init, so it runs here only:
+own init, so it runs locally only. Run them on a linux/amd64 host. An arm64
+image, on an Apple Silicon Mac for example, is refused after its container
+image is built, before any Go binary is cross-compiled or any test runs: so on
+a Mac the run still costs the image build (a base-image pull and the
+supervisor packages) before it stops. linux/arm64 is no release target, so a
+build under test for it would refuse every update
+([0253-MADR](../decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md)).
 
 ```sh
 make live-supervisors                  # all three

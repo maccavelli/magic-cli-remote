@@ -60,6 +60,7 @@ func runManagedCommand(t *testing.T, current string, args ...string) commandRun 
 // not.
 func runCommandContext(ctx context.Context, t *testing.T, managed bool, current string, stdin string, args ...string) commandRun {
 	t.Helper()
+	requireReleaseHost(t)
 	spec, err := releaseSpec()
 	if err != nil {
 		t.Fatal(err)

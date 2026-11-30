@@ -1,6 +1,8 @@
 package updateclient
 
 import (
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,12 +16,44 @@ import (
 )
 
 // frozenPlatforms is the release matrix: MADR 0116 D19 leaves out
-// windows/arm64, and MADR 0120 leaves out darwin/amd64.
+// windows/arm64, MADR 0120 leaves out darwin/amd64, and
+// 0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md
+// removes linux/arm64. The CI legs, the build-policy probes and the README's
+// platform table are held to it below.
 var frozenPlatforms = []selfupdate.Platform{
 	{OS: "linux", Arch: "amd64"},
-	{OS: "linux", Arch: "arm64"},
 	{OS: "darwin", Arch: "arm64"},
 	{OS: "windows", Arch: "amd64"},
+}
+
+// record0253 names the record that removed linux/arm64, for the messages of
+// the tests that hold the release targets in place.
+const record0253 = "0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md"
+
+// platformNames is ps as sorted os/arch strings, for an order-free comparison.
+func platformNames(ps []selfupdate.Platform) []string {
+	out := make([]string, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, p.OS+"/"+p.Arch)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// requireReleaseHost skips a test whose fake releases are built from
+// spec.Targets() when this host is not one of them: the update under test
+// would fail at selection for that reason alone. TestHostIsAReleaseTarget
+// fails once instead (0253 Q5).
+func requireReleaseHost(t *testing.T) {
+	t.Helper()
+	spec, err := releaseSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(spec.Targets(), hostPlatform) {
+		t.Skipf("%s/%s is not a release target (%s); TestHostIsAReleaseTarget reports it",
+			hostPlatform.OS, hostPlatform.Arch, record0253)
+	}
 }
 
 // TestReleaseSpecServesEachProduct: the embedded spec parses, names each
@@ -266,5 +300,180 @@ func TestReleaseJobsReadTheSpec(t *testing.T) {
 		if want := "${{ needs.build.outputs." + in + " }}"; publish.With[in] != want {
 			t.Errorf("publish %s = %q, want %q", in, publish.With[in], want)
 		}
+	}
+}
+
+// nativeRunners is the runner each go-native leg runs on. linux/amd64 is the
+// go job's, on ubuntu-latest, so it has no leg here (MADR 0116 D17, 0215 D1).
+var nativeRunners = map[string]string{
+	"windows/amd64": "windows-latest",
+	"darwin/arm64":  "macos-15",
+}
+
+// TestNativeCILegsMatchTheReleaseTargets: ci.yml's go-native matrix runs
+// each release target other than linux/amd64 exactly once, on its own
+// runner, and nothing else, so a CI leg and a release target cannot be added
+// or dropped alone (0253 S5).
+func TestNativeCILegsMatchTheReleaseTargets(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ci struct {
+		Jobs map[string]struct {
+			Strategy struct {
+				Matrix struct {
+					Include []struct {
+						Runner string `yaml:"runner"`
+						Label  string `yaml:"label"`
+					} `yaml:"include"`
+				} `yaml:"matrix"`
+			} `yaml:"strategy"`
+		} `yaml:"jobs"`
+	}
+	if err := yaml.Unmarshal(data, &ci); err != nil {
+		t.Fatal(err)
+	}
+	native, ok := ci.Jobs["go-native"]
+	if !ok {
+		t.Fatal("ci.yml has no go-native job")
+	}
+	want := []string{}
+	for _, name := range platformNames(frozenPlatforms) {
+		if name != "linux/amd64" {
+			want = append(want, name)
+		}
+	}
+	if got := slices.Sorted(maps.Keys(nativeRunners)); !slices.Equal(got, want) {
+		t.Errorf("nativeRunners names %v, want the release targets other than linux/amd64 %v", got, want)
+	}
+	seen := map[string]bool{}
+	for _, leg := range native.Strategy.Matrix.Include {
+		if !slices.Contains(want, leg.Label) {
+			t.Errorf("go-native leg %q (runner %q) is not a release target other than linux/amd64 %v (%s)",
+				leg.Label, leg.Runner, want, record0253)
+			continue
+		}
+		if seen[leg.Label] {
+			t.Errorf("go-native runs %s twice", leg.Label)
+		}
+		seen[leg.Label] = true
+		if leg.Runner != nativeRunners[leg.Label] {
+			t.Errorf("go-native leg %s runs on %q, want %q", leg.Label, leg.Runner, nativeRunners[leg.Label])
+		}
+	}
+	for _, name := range want {
+		if !seen[name] {
+			t.Errorf("release target %s has no go-native leg", name)
+		}
+	}
+}
+
+// TestBuildMetadataProbesMatchTheSpec: scripts/verify-build-metadata.sh
+// builds a probe for each release target and for nothing else, since a probe
+// for an unbuilt target implies that it ships (0253 S8).
+func TestBuildMetadataProbesMatchTheSpec(t *testing.T) {
+	data, err := os.ReadFile("../../scripts/verify-build-metadata.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^build_one (\S+) (\S+) `).FindAllStringSubmatch(string(data), -1) {
+		got = append(got, m[1]+"/"+m[2])
+	}
+	slices.Sort(got)
+	if want := platformNames(frozenPlatforms); !slices.Equal(got, want) {
+		t.Errorf("verify-build-metadata.sh probes %v, want the release targets %v (%s)", got, want, record0253)
+	}
+}
+
+// TestREADMEPlatformsMatchTheSpec: the Tier 1 and Tier 2 rows of README.md's
+// Supported platforms table are the release targets, so the README cannot
+// promise a target that is not built (0253 S22).
+func TestREADMEPlatformsMatchTheSpec(t *testing.T) {
+	data, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(string(data), "\n## Supported platforms\n")
+	if !ok {
+		t.Fatal("README.md has no Supported platforms section")
+	}
+	if end := strings.Index(section, "\n## "); end >= 0 {
+		section = section[:end]
+	}
+	row := regexp.MustCompile("(?m)^\\| `([a-z0-9]+/[a-z0-9]+)` \\| (?:\\*\\*)?([^|*]+?)(?:\\*\\*)? \\|")
+	var got []string
+	rows := 0
+	for _, m := range row.FindAllStringSubmatch(section, -1) {
+		rows++
+		if tier := strings.TrimSpace(m[2]); tier == "1" || tier == "2" {
+			got = append(got, m[1])
+		}
+	}
+	if rows == 0 {
+		t.Fatal("the Supported platforms table has no rows this test can read")
+	}
+	slices.Sort(got)
+	if want := platformNames(frozenPlatforms); !slices.Equal(got, want) {
+		t.Errorf("README.md's Tier 1 and 2 targets are %v, want the release targets %v (%s)", got, want, record0253)
+	}
+}
+
+// TestSelectorRefusesARemovedPlatform: the selector this package builds from
+// its embedded spec (client.go) refuses linux/arm64 and windows/arm64 as an
+// unsupported platform even when a release holds their assets, and selects
+// each release target (0253 S9).
+func TestSelectorRefusesARemovedPlatform(t *testing.T) {
+	spec, err := releaseSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selector, err := spec.AssetSelector()
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed := []selfupdate.Platform{{OS: "linux", Arch: "arm64"}, {OS: "windows", Arch: "arm64"}}
+	all := append(slices.Clone(frozenPlatforms), removed...)
+	rel := selfupdate.Release{ID: 1, Tag: "v9.9.9", Immutable: true}
+	for _, product := range []string{"mcremote", "mcrelay"} {
+		for _, p := range all {
+			rel.Assets = append(rel.Assets, selfupdate.Asset{
+				ID: int64(len(rel.Assets) + 1), Name: selfupdate.ExactAssetName(product, p),
+				State: selfupdate.AssetStateUploaded, Size: 1,
+			})
+		}
+	}
+	rel.Assets = append(rel.Assets, selfupdate.Asset{
+		ID: int64(len(rel.Assets) + 1), Name: "SHA256SUMS", State: selfupdate.AssetStateUploaded, Size: 1,
+	})
+	for _, product := range []string{"mcremote", "mcrelay"} {
+		for _, p := range removed {
+			if sel, err := selector.Select(rel, product, p); !errors.Is(err, selfupdate.ErrUnsupportedPlatform) {
+				t.Errorf("Select(%s, %s/%s) = %q, %v; want ErrUnsupportedPlatform (%s)",
+					product, p.OS, p.Arch, sel.Binary.Name, err, record0253)
+			}
+		}
+		for _, p := range frozenPlatforms {
+			sel, err := selector.Select(rel, product, p)
+			if want := selfupdate.ExactAssetName(product, p); err != nil || sel.Binary.Name != want {
+				t.Errorf("Select(%s, %s/%s) = %q, %v; want %q", product, p.OS, p.Arch, sel.Binary.Name, err, want)
+			}
+		}
+	}
+}
+
+// TestHostIsAReleaseTarget: the update tests build their fake releases from
+// spec.Targets() and run the update on this host, so on a host that is not a
+// release target they skip, and this test fails once, by name (0253 Q5).
+// After 0253 a linux/arm64 run of this package is red by design.
+func TestHostIsAReleaseTarget(t *testing.T) {
+	spec, err := releaseSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(spec.Targets(), hostPlatform) {
+		t.Fatalf("this host, %s/%s, is not a release target (%s); the release ships %v. The update tests skip here; run this package on a release target",
+			hostPlatform.OS, hostPlatform.Arch, record0253, platformNames(spec.Targets()))
 	}
 }

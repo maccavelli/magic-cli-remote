@@ -65,6 +65,9 @@ func TestLiveReplaceFirstProbeFailure(t *testing.T) {
 		t.Skipf("set %s=1, %s and %s to run it against a scratch service", replaceFirstRequireEnv,
 			replaceFirstUnitEnv, replaceFirstBinaryEnv)
 	}
+	// Before the scratch service is touched: its fake release is built from
+	// spec.Targets() below.
+	requireReleaseHost(t)
 	unit := os.Getenv(replaceFirstUnitEnv)
 	named := os.Getenv(replaceFirstBinaryEnv)
 	if unit == "" || named == "" || !filepath.IsAbs(named) {

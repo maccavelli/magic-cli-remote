@@ -201,9 +201,12 @@ jobs:
         run: bash scripts/install-binary_test.sh
 
   # ---------------------------------------------------------------------------
-  # Native execution for the non-amd64-Linux targets (MADR 0116 D17).
-  # Cross-compiling proves a target links; only running it proves it works.
-  # These runners are free for public repositories.
+  # Native execution for the release targets other than linux/amd64, which
+  # the go job runs (MADR 0116 D17). Cross-compiling proves a target links;
+  # only running it proves it works. These runners are free for public
+  # repositories. The legs are exactly the release spec's targets other than
+  # linux/amd64, each on its own runner: TestNativeCILegsMatchTheReleaseTargets
+  # (internal/updateclient/spec_test.go) holds them there.
   # ---------------------------------------------------------------------------
   go-native:
     name: Go (${{ matrix.label }})
@@ -213,14 +216,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04-arm, label: linux/arm64, shell: bash }
           - { runner: windows-latest, label: windows/amd64, shell: bash }
           # MADR 0215 D1, D3: darwin/arm64 natively, on the pinned macos-15
           # image (arm64), so an image change is a change here.
           - { runner: macos-15, label: darwin/arm64, shell: bash }
           # No windows-11-arm leg: windows/arm64 is out of scope (MADR 0116
           # D19) — not a first-class port (zosarch.go), no local acceptance
-          # host, and the most divergent runner image (no MSYS2).
+          # host, and the most divergent runner image (no MSYS2). No
+          # ubuntu-24.04-arm leg: linux/arm64 is no longer a release target
+          # (0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md).
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     # C7 / MADR D20: cgo-free everywhere, builds and tests. This is also what
@@ -262,7 +266,8 @@ jobs:
       # (cmd/go/internal/work/init.go), which C7 refuses. Race coverage is the
       # darwin gate in the plan's stability rule plus the ubuntu-latest pass.
       #
-      # Retried once (MADR 0143). These two legs produced 16 of the 27 CI
+      # Retried once (MADR 0143). The windows/amd64 leg and the linux/arm64
+      # leg (removed by 0253) produced 16 of the 27 CI
       # failures between 2026-08-19 and 2026-09-05, and all but one of those
       # were timing-sensitive tests rather than broken commits. A deterministic
       # failure still fails: it fails the retry too, which is the half of the

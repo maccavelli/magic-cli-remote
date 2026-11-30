@@ -38,6 +38,16 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   older daemon or in a saved history. See
   [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
 
+### Removed
+
+- `linux/arm64` is no longer a release target. The `mcremote-linux-arm64` and `mcrelay-linux-arm64` binaries are not
+  published, and v0.26.0 is the last release that carries them. An installed linux/arm64 copy keeps running the version
+  it has but stops updating: `update` fails with "unsupported platform" before downloading anything. The installer
+  refuses linux/arm64, naming the platforms the release ships. The native `Go (linux/arm64)` CI leg is gone, and
+  `make live-supervisors` now refuses an arm64 container, so it runs on a linux/amd64 host. windows/arm64 stays
+  unpublished, as before. See
+  [0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md](docs/decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md).
+
 ### Fixed
 
 - A gobble rate-limit failure that names no limit scope again reaches the phone with gobble's provider, code, the

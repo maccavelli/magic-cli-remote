@@ -3,6 +3,11 @@
 
 Usage: scripts/live_supervisors.py [runit] [s6] [openrc]   (default: all three)
 
+Run it on a linux/amd64 host. linux/arm64 is no release target
+(0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md): a build under test for it refuses every
+update, so an arm64 image, an Apple Silicon Mac's included, is refused once the container image is built, before
+any Go binary is cross-compiled or any test runs.
+
 For each kind it builds the image from test/supervisors/Containerfile.<kind>, then cross-compiles for the
 image's Linux architecture, once: mcremote, scripts/smoke-protocol, test/supervisors/probeagent, and the
 service package's test binary (`go test -c`). In a fresh container it copies them in and runs TestLive<Kind>
@@ -14,7 +19,7 @@ Environment:
   CONTAINER_ENGINE        podman (the default) or docker
   MCREMOTE_LIVE_RELEASE   the release to update to (the test's own default otherwise)
 
-Exit status: 1 if any kind failed or could not run.
+Exit status: 1 if any kind failed or could not run, or the image is not linux/amd64.
 """
 
 from __future__ import annotations
@@ -51,8 +56,14 @@ def engine(*args: str, check: bool = True, timeout: int = 1800) -> subprocess.Co
 
 
 def goarch(image: str) -> str:
+    """The image's Go architecture. Only amd64 is a release target the live tests can update (0253 S19)."""
     machine = engine("run", "--rm", image, "uname", "-m").stdout.strip()
-    return {"x86_64": "amd64", "aarch64": "arm64"}[machine]
+    if machine != "x86_64":
+        raise RuntimeError(
+            f"the image is {machine}, not x86_64: linux/arm64 and other non-amd64 Linux are no release target "
+            "(0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md), so the build under test "
+            "refuses every update; run make live-supervisors on a linux/amd64 host")
+    return "amd64"
 
 
 def build(arch: str, out: pathlib.Path) -> None:
@@ -109,7 +120,11 @@ def main() -> int:
         for kind in kinds:
             image = f"mcremote-live-{kind}"
             engine("build", "-t", image, "-f", str(IMAGES / f"Containerfile.{kind}"), str(IMAGES), timeout=3600)
-            arch = goarch(image)
+            try:
+                arch = goarch(image)
+            except RuntimeError as e:
+                say(f"===== {kind}: refused: {e}")
+                return 1
             if built != arch:
                 build(arch, out)
                 built = arch

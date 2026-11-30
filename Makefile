@@ -415,7 +415,12 @@ live-replacefirst:
 # from test/supervisors: install, stop and start, update from a shell and from
 # inside the service (the handoff), and remove. KINDS picks them (default all
 # three); CI runs runit and s6. Needs podman, or CONTAINER_ENGINE=docker, and
-# the network, for the images and the release the test updates to.
+# the network, for the images and the release the test updates to. Run it on a
+# linux/amd64 host: an arm64 image, an Apple Silicon Mac's included, is refused
+# once the container image is built, before any Go binary is cross-compiled or
+# any test runs, because linux/arm64 is no release target and its build refuses
+# every update
+# (0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md).
 live-supervisors:
 	python3 scripts/live_supervisors.py $(KINDS)
 

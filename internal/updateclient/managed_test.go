@@ -150,6 +150,7 @@ func newTarget(t *testing.T) string {
 // named, so the test knows the target before the update runs.
 func runUpdateAt(t *testing.T, exe string, health service.HealthOptions, body func(tag string) func(selfupdate.Platform) []byte) (string, error) {
 	t.Helper()
+	requireReleaseHost(t)
 	spec, err := releaseSpec()
 	if err != nil {
 		t.Fatal(err)

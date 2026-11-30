@@ -489,6 +489,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0248 | REPORT | Documentation defect list, 2026-11 | [0248-REPORT-documentation-defect-list.md](../docs/reports/0248-REPORT-documentation-defect-list.md) |
 | 0249 | MADR | Move the sibling library pins to their current releases | [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md) |
 | 0249 | PLAN | Implement moving the sibling library pins to their current releases | [0249-PLAN-move-the-sibling-library-pins-to-their-current-releases.md](decisions/0249-PLAN-move-the-sibling-library-pins-to-their-current-releases.md) |
+| 0253 | MADR | Remove the linux/arm64 and windows/arm64 build targets | [0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
+| 0253 | PLAN | Implement removing the linux/arm64 and windows/arm64 build targets | [0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…

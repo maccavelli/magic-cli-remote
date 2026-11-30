@@ -10,8 +10,9 @@ import (
 // releaseSpecJSON is the release spec: the products, the platforms and the
 // extras of every release, read by this updater for its asset selector and,
 // from S4 of the MADR 0054 PLAN, by the library's build and publish
-// workflows. It encodes MADR 0116 D19 (no windows/arm64) and MADR 0120 (no
-// darwin/amd64) once (MADR 0054 D8).
+// workflows. It encodes MADR 0116 D19 (no windows/arm64), MADR 0120 (no
+// darwin/amd64) and 0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md
+// (no linux/arm64) once (MADR 0054 D8).
 //
 //go:embed selfupdate-release.json
 var releaseSpecJSON []byte

@@ -34,9 +34,10 @@ Each release publishes its own `install.sh`, generated from the release by
 It works through five steps:
 
 1. **Works out what machine it is on.** It reads `uname` and picks the right
-   build for your CPU — `amd64` or `arm64`. If you are on something that has
-   no published build (32-bit ARM, for example) it stops immediately and says
-   so, rather than downloading something that cannot run.
+   build for your CPU — `amd64` on Linux, `arm64` on Apple Silicon macOS. If
+   you are on something that has no published build (Linux on arm64 or 32-bit
+   ARM, for example) it stops immediately and says so, rather than downloading
+   something that cannot run.
 2. **Downloads the two binaries** for its release, `mcremote` and `mcrelay`,
    over HTTPS only. It uses `curl`, or a `wget` that can refuse plain HTTP.
    BusyBox `wget` cannot, so it is refused: on Alpine, install `curl` first.
@@ -218,7 +219,7 @@ at logon rather than boot, and there is a durability caveat on NTFS.
 | Target | Tier | Notes |
 | --- | --- | --- |
 | `linux/amd64` | 1 | primary |
-| `linux/arm64` | 1 | |
+| `linux/arm64` | — | **retired** after v0.26.0; see [0253-MADR](docs/decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md) and below |
 | `darwin/arm64` | 1 | |
 | `darwin/amd64` | — | **retired** after v0.14.10; see [MADR 0120](docs/decisions/0120-MADR-retire-the-darwin-amd64-target.md) |
 | `windows/amd64` | **2** | built and tested in CI, not exercised by the live provider suites |
@@ -235,6 +236,15 @@ acceptance host, and its CI image is the most divergent
 ([MADR 0116](docs/decisions/0116-MADR-windows-and-linux-arm64-build-targets.md) D19).
 Windows on Arm runs the amd64 build under emulation, but the installer will
 not select it for you.
+
+`linux/arm64` is **retired**: v0.26.0 is the last release that publishes
+`mcremote-linux-arm64` and `mcrelay-linux-arm64`
+([0253-MADR](docs/decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md)).
+An installed linux/arm64 copy keeps running but can no longer update:
+`update` fails with "unsupported platform" before downloading anything. The
+installer refuses the platform, and from v0.27.0 the
+`releases/latest/download/…-linux-arm64` URLs return 404. Earlier releases'
+versioned URLs still work.
 
 ---
 
@@ -326,7 +336,7 @@ make install
 
 # optional overrides:
 make install USER_BIN_DIR=$HOME/bin
-make build GOOS=linux GOARCH=arm64   # cross-compile only (no install)
+make build GOOS=windows GOARCH=amd64 # cross-compile only (no install)
 # install refuses cross-arch targets (MADR 0060): use build alone for that
 ```
 
@@ -1506,12 +1516,12 @@ Three workflows run there
 | Job | When | What it does |
 |-----|------|--------------|
 | `go` | always | records check, markdownlint, gofmt, `go mod tidy` cleanliness, govulncheck, vet (also under every build tag), race and cgo-free tests, systemd unit validation, build-tag policy, staticcheck (linux, darwin, windows), the Python scripts' `unittest` tests (`make test-scripts`), golangci-lint (pinned; linux, darwin, windows and every opt-in build tag), and the `install-binary.sh` tests |
-| `go-native` | always | the Go tests natively on **linux/arm64**, **windows/amd64** and **darwin/arm64**, each retried once and recorded in the flake ledger |
+| `go-native` | always | the Go tests natively on **windows/amd64** and **darwin/arm64**, each retried once and recorded in the flake ledger |
 | `live-supervisors` | always | the runit and s6 service backends against live supervisors |
 | `flutter` | always | `dart format` check, Flutter analyze, Flutter test (Flutter **3.47.9** pinned) |
 | `flutter-windows` | always | Flutter test on Windows |
 | `android-apk` | tag or manual dispatch | arm64 **release** APK (signing rules in workflow + ops-android-signing); asserted by `scripts/assert-flutter-release-apk.sh`. PRs/branches: build with `make apk` locally |
-| `build` | tag or manual dispatch | go-selfupdate-lib's reusable workflow builds **mcremote** + **mcrelay** for **linux/amd64, linux/arm64, darwin/arm64, windows/amd64**, checks each binary's identity on its own platform, writes `SHA256SUMS` and the installers, and stages the APK. A dispatch is a rehearsal |
+| `build` | tag or manual dispatch | go-selfupdate-lib's reusable workflow builds **mcremote** + **mcrelay** for **linux/amd64, darwin/arm64, windows/amd64**, checks each binary's identity on its own platform, writes `SHA256SUMS` and the installers, and stages the APK. A dispatch is a rehearsal |
 | `publish` | tag only | go-selfupdate-lib's reusable workflow: validates the staged set, creates a draft release, attests every asset, publishes it, and waits for it to be immutable |
 
 **Build tags:** local `make` builds use `netgo,osusergo` on Linux (pure-Go DNS
