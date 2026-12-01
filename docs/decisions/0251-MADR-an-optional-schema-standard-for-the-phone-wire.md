@@ -1,0 +1,827 @@
+---
+status: accepted
+date: 2026-12-01
+decision-makers: Project Owner
+consulted: "0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md, read in full; this repository at 5ace3995 (master) with the uncommitted 0249 work, read-only; (Amendment A, 2026-11-29) 0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md, read in full, and the coordinator's summary of the missing-cases review (verdict NOT YET; the review's own text was not available)"
+informed: "the cross-repository coordinator, which relayed the owner's ruling"
+---
+<!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
+
+# An optional schema standard for the phone wire
+
+Associated plan: [0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md](0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md).
+Source report: [0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md](../reports/0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md)
+(cited below as "the report", by section).
+
+**Amended 2026-11-29 (Amendment A, record pass 2).** Report 0252 and five owner rulings reshape this record: the
+canonical event, a keyed state per session, per-key versions and in-band keyframes. Text below that Amendment A
+changes is struck or annotated in place, never rewritten; the amendment is at the end, under More Information.
+
+## Context and Problem Statement
+
+The owner's ruling on the report's options, by AskUserQuestion on 2026-11-29, quoted exactly with its label:
+
+> **"C: schema first"**. Option text: "Build the schema standard before any plan UX; largest change, longest wait for
+> visible improvement."
+
+Separately, for
+[0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md)
+(v0.27.0), the owner chose **"Option 1: remove 'file' end to end now"**. The `file` plan kind and `plan_uri` are
+retired there, not here. The report's option C had paired "schema first" with option 2 in 0249; that half of option C
+is set aside by the second ruling. This record therefore starts from a tree with no `file` kind.
+
+This record is the report's records M3 (one schema, extracted from Go), M4 (negotiate wire features) and M5 (keyed
+snapshots as self-verifying deltas), report §5.1. M5 depends on M2's `session.state` request (report §4.5, "heal via
+`session.state`"), so that part of M2 is in scope; the rest of M2 is Decision needed DN4.
+
+### What the wire is today [observed 2026-11-29 at 5ace3995]
+
+* **Written twice, by hand.** Go: `internal/event/event.go` (911 lines; `type Event struct` at `:652`, one flat struct
+  of 44 fields) and `internal/protocol/messages.go` (1,399 lines). Dart: `apps/mobile/lib/data/protocol/models.dart`
+  (3,208 lines; `class SessionEvent` at `:2755`, `SessionEvent.fromJson` at `:3048`). Nothing ties the two languages
+  together; `TestEventTypesAreDocumented` (`internal/protocol/doc_coverage_test.go:44`) ties Go to the guide's prose.
+* **Semantics in switches.** Delivery is `event.IsControl` (`internal/event/event.go:204`), retention is
+  `event.ClassOf` (`internal/event/retention.go:57-117`), and the phone's batchable set is a third list
+  (`transcripts_notifier.dart:56-71`, per the report §4.1). Eviction runs `ClassOf` in three hand-copied loops:
+  `internal/session/manager.go:380-394` (`enforceHistoryBudgetLocked`), `:667-675` (`trimToLocked`) and
+  `internal/session/store.go:381-391` (`boundHistoryByClass`). Each class is per *type*, so no loop can tell a
+  superseded plan snapshot from the current one (report G3).
+* **A precedent for one source read by both languages.** `internal/protocol/op_timeouts.json`, mirrored by
+  `internal/ws/op_timeout_test.go:19` and read by `apps/mobile/test/op_timeout_ladder_test.dart:18-22` from
+  `../../internal/protocol/op_timeouts.json`.
+* **A precedent for a negotiated, additive v2 surface.** `AuthPayload.CodexSurfaceVersion`
+  (`internal/protocol/messages.go:201-203`), offered also on `pair.claim` (`messages.go:316-325`), answered in
+  `Caps.CodexSurface` (`messages.go:277`); the phone sends it at `mcremote_client.dart:2040-2041` and `:2266-2267` and
+  parses it at `models.dart:113`. "Clients must tolerate unknown keys in `caps`" (`docs/guides/protocol-v2.md:110`).
+  "Resume failure is not an auth failure" (`messages.go:207-208`) is the precedent for an optional field that cannot
+  fail auth.
+* **Fan-out.** `Server.BroadcastEvent` (`internal/ws/server.go:342`) marshals one envelope and shares the bytes
+  (`writeBytes`, `server.go:3694-3697`, "marshal once, fan out"). Session events go to the owning device only; a legacy
+  empty owner fans out to all authed clients (`server.go:335-341`).
+* **History.** `SessionHistoryResultPayload` (`messages.go:657-671`) carries full events; the default page is 200
+  events (`kHistoryFetchLimit`, `chat_models.dart:75`) under a ~512 KiB budget (`docs/guides/protocol-v1.md:887-890`).
+  `history.json` is `{"events":[...]}` (`internal/session/store.go:231-234`); a shape failure is already warned by name
+  and the transcript dropped (`store.go:331-348`, MADR 0141 F3).
+* **Compression.** The daemon accepts permessage-deflate with context takeover (`internal/ws/server.go:571`). The phone's
+  default is read from the API, not measured (report §4.5).
+* **No generator, no fuzzing, no plant tool.** No Dart codegen dependency in `apps/mobile/pubspec.yaml` (no
+  `build_runner`, `json_serializable` or `freezed`). No `func Fuzz` in any Go file. `tools/` holds only `vendor-icons`;
+  `go-llmprovider-sdk` has a `tools/plant.py`.
+* **Python rules disagree on the floor.** `AGENTS.md` ("Tests of the Python scripts") puts scripts and their `unittest`
+  files in `scripts/`, run by `make test-scripts` (`Makefile:667`), written for Python 3.9. The report proposes
+  `tools/wiregen.py` at 3.12 (report §4.2). DN2 asks.
+
+### The measured case for deltas (report §4.5)
+
+* Items plan, 17 updates: full JSON 1,001 B mean raw. A positional delta frame is about 233 B raw, −77% (the measure
+  that matters for the ring, `history.json` and the 512 KiB page budget). Deflated with 40 KiB between frames, steady
+  state falls from about 395 B to about 166 B per update, −58%.
+* Markdown plan, 2,465 B, 11 updates: deflated, interleaved, from about 547 B to about 226 B per update, −59%.
+* JSON Patch costs 21% more than positional raw and 14% more deflated. CBOR is 4% larger than JSON once deflated
+  (6,994 B against 6,713 B).
+* The measurements are synthetic in shape, anchored to the measured 716 B stable-plan mean
+  (`internal/session/history_fixture_test.go:45`) and the gobble 0.4.0 capture. The PLAN re-measures on a local real
+  `history.json`, never committed (report §5.2).
+
+## Decision Drivers
+
+* The owner's ruling, "C: schema first", and the 0249 ruling, quoted above.
+* Absent means today, byte for byte (0068 U1, `docs/guides/protocol-v2.md` compatibility matrix). *(2026-11-29, Amendment C: restated: absent means today's meaning; additive keys are allowed (D8), and rows SC8 and PP10 are N1's only
+  exceptions, by rulings W7 and W10.)*
+* No backward-compatibility engineering beyond negotiation: the owner is the only user, but the APK ships only on a tag
+  (report §4.3), so a newer daemon with an older phone is a normal case (0192 Amendment 1).
+* The report's option C cost line: one record with several decisions makes a third build pass likelier. Phases must be
+  small enough to pass review in two passes.
+* ~~No byte on the wire changes until a feature is negotiated.~~ *(2026-11-29, Amendment C: restated: no meaning changes until a feature is
+  negotiated; the only unnegotiated byte changes are SC8's and PP10's additive keys.)*
+
+## Considered Options
+
+* One JSON Schema as the wire's source, extracted from today's Go types first, with run-time features negotiated on
+  `auth` and keyed snapshots sent as keyframes plus self-verifying deltas.
+* Lockstep: the daemon requires the phone's schema revision and answers `upgrade_required`.
+* Binary framing (CBOR) with a schema, no deltas.
+* Hand-kept types in both languages, with a shared golden corpus only.
+
+## Decision Outcome
+
+Chosen option (proposed): "One JSON Schema as the wire's source, extracted from today's Go types first, with run-time
+features negotiated on `auth` and keyed snapshots sent as keyframes plus self-verifying deltas", because it is the
+owner's option C, it ~~changes no byte~~ changes no meaning *(Amendment C)* for a peer that offers nothing, and it is the only option that cuts the measured
+plan bytes (report §4.5) while making the hand-kept semantic switches impossible to drift.
+
+### The decisions
+
+* **D1. One schema file is the wire's source.** `schema/mcremote-wire.schema.json`, dialect and revision scheme per
+  DN1. It describes every event type in `event.Types()`, the `event` envelope, and the request and response payloads in
+  `internal/protocol/messages.go`.
+* **D2. Semantics as `x-mcr-*` keywords** (report §4.2): `x-mcr-merge` (`replace`, `replace-by-key:<field>`,
+  `upsert:<field>`, `absent-keeps`), `x-mcr-delivery` (`control`, `droppable`), `x-mcr-retention` (`anchor`, `content`,
+  `progress`, `telemetry`, and `superseded-first` if DN4 takes it), `x-mcr-feature`, `x-mcr-bound`, `x-mcr-open` (an
+  enum that is open on receipt). `x-mcr-redact` is reserved in the generator's vocabulary and assigned to no field here
+  (DN8). *(2026-11-29, Amendment A: `x-mcr-merge` is superseded by `x-mcr-op` and `x-mcr-key`; `x-mcr-batch` is added; AD2.)*
+* **D3. Extract first.** A Go test reflects `event.Event` and the protocol payload types (JSON tags, `omitempty`, Go
+  types, doc comments) into the schema and fails when the committed schema differs. Only the `x-mcr-*` keywords are
+  hand-written. Whether Go is later generated from the schema is DN6.
+* **D4. A stdlib Python generator** (location and Python floor per DN2) emits, for Go: the semantic tables that replace
+  the bodies of `IsControl` and `ClassOf`, the validators, and the bound constants; for Dart (approach per DN3): types,
+  `fromJson`/`toJson`, validators and the same tables. It supports only the subset the wire uses (objects, `oneOf` with
+  a `const` discriminator, open and closed enums, arrays, maps, `$ref`, the `x-mcr-*` keywords) and refuses anything
+  else by schema path. It runs `gofmt` and `dart format` through argument lists. Its output is deterministic, and a gate
+  fails when committed output differs from a fresh run. *(2026-11-29, Amendment A: DN2 ruled, AD3; the Go tables go to
+  `internal/event/semantics_gen.go`, AD4; CI and formatter rules, AD5.)*
+* **D5. Dart moves class by class behind the `SessionEvent` facade**, each swap proven by the corpus to change nothing.
+* **D6. A shared golden corpus**, `testdata/wire-corpus/<case>/` (`events.jsonl`, `state.json`, `deltas.jsonl`), run by
+  a Go test and a Dart test that must agree byte for byte, after the op-timeout precedent.
+* **D7. Validation at the edges** (report §4.4). Open on receipt, closed on send: an unknown enum value or event type
+  received is kept (an `Unknown` arm), one sent is an error in tests and debug builds. Daemon outbound validation runs in
+  tests and `make debug` builds only. Phone inbound validation runs in debug and profile builds; a violation is counted
+  in diagnostics and never throws. Daemon inbound request validation is DN7. `history.json` and phone-cache loads
+  validate each event; a violating event is kept and warned once per file with its `seq` (data is never dropped for
+  shape alone; the existing whole-file warnings at `store.go:331-348` stay). *(2026-11-29, Amendment A: "and phone-cache loads
+  validate each event" is wrong: the cache holds reduced `ChatItem`s, not events; struck by AD7. Inbound per DN7's
+  ruling and debug-build behaviour, AD6.)*
+* **D8. Optional negotiation on protocol v2.** `auth` and `pair.claim` may carry
+  `wire: {"schema": "mcremote-wire", "rev": <n>, "features": [<id>...]}`. On a v2 connection `auth_ok` and `pair_ok`
+  answer `caps.wire: {"rev": <n>, "schema_sha256": "<hex>", "features": [<intersection>]}`. Features, not versions:
+  `rev` and `schema_sha256` are diagnostics. A missing, malformed or oversized offer (not an object, a non-string id,
+  more than 32 ids, an id over 64 bytes, a `schema` other than `mcremote-wire`) is treated as absent, and auth proceeds.
+  A v1 connection never gets features. The feature set is per connection, renegotiated on every auth, resume included.
+  Only a change of meaning needs a feature; an additive field does not.
+* **D9. Fan-out per feature set.** `BroadcastEvent` marshals once per distinct feature set among its recipients (one
+  set for one phone) and shares bytes within a set. *(2026-11-29, Amendment A: superseded by AD9.)*
+* **D10. A materialized `state` document** (feature `keyframe`). The daemon folds the ring with the generated merge
+  rules into the session's keyed state: plans and their order, modes, config, commands, remote commands, sub-agents,
+  goal, usage and capabilities. A new request `session.state {session_id}` returns it, with `session.history`'s owner
+  check; an unknown or never-active session returns an empty state, as history returns an empty list
+  (`messages.go:650-653`). With `keyframe` negotiated, `session.history_result` also carries `state` as of the page's
+  first event. The phone sends `session.state` only when `caps.wire.features` lists `keyframe`. *(2026-11-29, Amendment A: "folds the ring" is
+  superseded by the keyed state, AD10; delivery, atomicity and budgets by AD11, AD14, AD15.)*
+* **D11. Keyed snapshots as keyframe plus delta** (feature `delta.keyed`), for every type whose `x-mcr-merge` is
+  `replace` or `replace-by-key`: `identified_plan` and `plan` first, then `subagents`, `approval_summary`,
+  `available_commands`, `remote_commands` and `session_config`.
+  * The first frame per key on a connection, and the first after a removal or a `session.state` heal, is the full event.
+    The daemon tracks per connection the `seq` of the last frame it sent per key.
+  * Later frames are deltas: the event's own `seq`, `base_seq` (the `seq` of the last frame of that key sent on this
+    connection), the ops, and `state_hash` (the first eight hex digits of the SHA-256 of the canonical JSON of the
+    resulting snapshot; a divergence check, not a security property).
+  * *(2026-11-29, Amendment A: `base_seq` is superseded by `base_ver`, AD1 and AD11; bases by AD12; the hash by AD13; the heal by
+    AD11 and AD14.)*
+  * Item lists use positional ops; Markdown uses line splices `[at, delete, [insert...]]`. JSON Patch is not used
+    (report §4.5).
+  * The canonical JSON is a generator-owned encoder in both languages (sorted keys, no insignificant whitespace, no
+    HTML escaping, one fixed escape set), not either language's default encoder.
+  * A delta larger than its full event is sent as the full event. An unchanged snapshot is a delta with no ops. A
+    removal (`plan_removed`) is always a full event and clears the key's tracking.
+  * On an unknown `base_seq` or a `state_hash` mismatch the phone discards the delta, sends one `session.state` for that
+    session (single-flight), applies the result as a keyframe and counts the heal in diagnostics.
+* **D12. Deltas are a per-connection encoding only.** The ring and `history.json` hold full events; history pages carry
+  full events. `history.json` gains an additive `schema_rev`; an older daemon ignores it. *(2026-11-29, Amendment A: `history.json` also
+  gains the keyed state, additively, AD10.)*
+* **D13. Fuzzing.** Go fuzzes the delta law, `apply(a, diff(a, b)) == b` with a matching `state_hash`, over arbitrary
+  entry lists and Markdown (`FuzzKeyedDelta`), and fuzzes delta application on malformed ops (`FuzzDeltaApply`): no
+  panic, bounded memory, a heal signal. The Dart side replays the minimized fuzz inputs committed under `testdata/`.
+* **D14. The report's measurement script is committed** as `scripts/measure_wire.py` with tests, and the PLAN records a
+  re-measurement on a local real `history.json` that is never committed.
+
+### State table
+
+Every row's test is named; "plant" is one production change on a scratch clone, caught only by that row's test. Rows
+tied to an open decision are `open` until the owner rules.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W1 | Owner ruling, AskUserQuestion 2026-11-29: **"C: schema first"** | This record (schema, generator, negotiation, `session.state`, deltas) lands before any plan UX record | none (scope) | none |
+| W2 | Owner ruling for 0249: **"Option 1: remove 'file' end to end now"** | The base has no `PlanKindFile` or `PlanURI`; the schema's `plan_kind` is `items`, `markdown`, open | PLAN step P0.1 re-grounds; stops if either name remains in `internal/` | none |
+| S1 | Committed schema versus `event.Event` and every protocol payload type (fields, tags, `omitempty`, types), and every `event.Types()` entry has a variant | Equal; any difference fails with the field's path | `TestWireSchemaMatchesGoTypes` (new) | change one JSON tag in `internal/event/event.go` |
+| S2 | `x-mcr-delivery` per type versus `IsControl` | Equal for every type | `TestDeliveryKeywordMatchesIsControl` (new) | remove `TypeIdentifiedPlan` from `IsControl` |
+| S3 | `x-mcr-retention` per type versus `ClassOf` | Equal for every type | `TestRetentionKeywordMatchesClassOf` (new) | move `TypePlan` to `ClassTelemetry` |
+| S4 | Every event type carries exactly one `x-mcr-merge`, matching the documented rule (`plan` replace, `identified_plan` replace-by-key `plan_id`, `session_mode` absent-keeps; `docs/guides/protocol-v1.md:2322-2325`) | ~~Present and equal~~ *(2026-11-29, Amendment A: superseded by row S4a.)* | `TestMergeKeywordsMatchTheGuide` (new) | set `identified_plan` to `replace` in the schema |
+| S5 | ~~`x-mcr-bound` versus Go constants (`maxPlanContent`, `internal/provider/acpagent/plans.go`)~~ *(2026-11-29, Amendment A: location corrected, row S5a.)* | Equal | `TestBoundKeywordsMatchConstants` (new) | change `maxPlanContent` by one |
+| G1 | The generator run twice, and committed output versus a fresh run | Byte-identical | `wiregen_test.py` determinism case; the `wiregen-check` make target | hand-edit one line of the generated Go table |
+| G2 | A schema construct outside the subset (`allOf`, `patternProperties`, an unknown `x-mcr-*`) | Generator exits non-zero naming the schema path | `wiregen_test.py` refusal cases | skip unknown constructs silently |
+| G3 | `gofmt` or `dart format` missing or failing | Generator exits non-zero naming the tool | `wiregen_test.py` with the subprocess call patched | ignore the formatter's exit code |
+| G4 | `IsControl` and `ClassOf` bodies replaced by the generated tables | Same answer for every type as the switch frozen at P1 | S2, S3 (now against `testdata/wire-semantics-p1.json`), `TestClassOfIsExhaustive` (existing) | flip one entry in the generated delivery table |
+| G5 | The phone's batchable set generated from the schema | ~~Equal to today's set (`transcripts_notifier.dart:56-71`)~~ *(2026-11-29, Amendment A: superseded by row G5a.)* | `wire_tables_test.dart` (new) | drop `plan` from the generated set |
+| D1 | Every corpus frame parsed by the generated Dart parser and by today's `SessionEvent.fromJson` | Equal values, before each swap | `wire_gen_parity_test.dart` (new) | the generated parser drops one field |
+| D2 | Each corpus case folded by the Dart reducer after a swap | Equals `state.json` | `wire_corpus_test.dart` (new); existing `flutter test` unchanged | fold `identified_plan` as a merge |
+| D3 | An unknown enum value received (a `plan_kind: file` from a v0.26 `history.json`) | Kept as an open value; no panel drawn | generated open-enum test; `identified_plans_test.dart` as 0249 leaves it | generated enum parser throws on an unknown value |
+| D4 | An unknown event type received | The `Unknown` arm; ignored as today | `wire_gen_parity_test.dart` case | throw on an unknown type |
+| D5 | Each corpus frame serialized by Go and by generated Dart `toJson` | Equals the corpus frame byte for byte in both languages (so Go to Dart to Go round-trips) | `TestCorpusRoundTrip` (new); `wire_corpus_test.dart` | rename one key in a generated `toJson` |
+| D6 | The phone's WebSocket dial with no compression argument (`mcremote_client.dart:1155-1162`) | Offers `permessage-deflate` | `ws_compression_test.dart` (new; a local `HttpServer` records `Sec-WebSocket-Extensions`) | pass `CompressionOptions.compressionOff` |
+| M1 | `scripts/measure_wire.py` on its fixture | The report's §4.5 totals for the fixture | `scripts/measure_wire_test.py` (new) | off-by-one in the frame total |
+| V1 | A client request that fails its generated validator | ~~**open: DN7**~~ *(2026-11-29, Amendment A: decided, row AV1.)* | `TestInboundRequestValidation` (new) | per DN7 |
+| V2 | An outbound event that fails its validator, in a test or debug build | ~~A test failure naming the type and field~~ *(2026-11-29, Amendment A: superseded by row V2a.)* | `TestEmitValidatesAgainstSchema` (new) | `plans.go` emits `plan_kind: "Markdown"` |
+| V3 | A release build | No outbound validation runs | `TestOutboundValidationOffInRelease` (new; build-tag check) | enable it without the tag |
+| V4 | A phone inbound violation | Debug and profile: counted in diagnostics, no throw; release: not validated | `wire_validation_test.dart` (new) | throw on a violation |
+| V5 | A `history.json` event that fails its validator | Kept; one warning per file naming the first `seq` | `TestLoadHistoryKeepsInvalidEventAndWarns` (new) | drop the invalid event |
+| N1 | `auth` with no `wire` (an old phone, or any v1 client) | ~~`auth_ok` and every later frame byte-identical to today's goldens~~ *(2026-11-29, Amendment C: superseded by row N1a.)* | `TestNoWireOfferIsByteIdentical` (new, one golden per feature) | always emit `caps.wire` |
+| N2 | A new phone and an old daemon (`caps` without `wire`) | No feature on; no `session.state` sent; today's reducer path | `wire_negotiation_test.dart` (new) | the phone enables its own offer |
+| N3 | Both new | `caps.wire.features` is the intersection | `TestWireFeaturesIntersect` (new) | answer the daemon's whole list |
+| N4 | The offer names a feature the daemon lacks | Left out of the answer; no error | `TestWireFeaturesIntersect` case | echo unknown ids |
+| N5 | A malformed or oversized offer (D8's list) | Treated as absent; auth succeeds | `TestMalformedWireOfferIsAbsent` (new) | answer `bad_payload` |
+| N6 | `wire` on a connection that negotiated v1 | Ignored; no caps, no features | `TestWireOfferIgnoredOnV1` (new) | enable features on v1 |
+| N7 | `pair.claim` carrying `wire` | `pair_ok` carries the same `caps.wire` as `auth_ok` would | `TestPairClaimNegotiatesWire` (new) | ignore the offer on `pair.claim` |
+| N8 | Peers' `rev` differ | Features still intersect; `rev` and `schema_sha256` shown in diagnostics only | `TestWireFeaturesIntersect` case | disable features on a `rev` mismatch |
+| N9 | One broadcast with recipients of two feature sets (legacy empty owner) | ~~Each recipient gets its set's encoding; one marshal per set~~ *(2026-11-29, Amendment A: superseded by row X15.)* | `TestBroadcastEncodesPerFeatureSet` (new) | send the first set's bytes to all |
+| N10 | A v2 resume within the window | Features renegotiated on the new `auth`; per-key tracking starts empty | `TestResumeResetsKeyTracking` (new) | carry tracking across connections |
+| K1 | `session.state` for an owned session | ~~The generated fold of the ring, in plan order~~ *(2026-11-29, Amendment A: superseded by rows K1a and K8.)* | `TestSessionStateEqualsFold` (new) | the fold loses plan order |
+| K2 | Every corpus case folded by Go and by Dart | Byte-identical to `state.json` in both | `TestCorpusFold` (new); `wire_corpus_test.dart` | Go fold treats `session_mode` as replace |
+| K3 | `session.state` for an unknown session, or one another device owns | ~~Empty state; the same refusal `session.history` gives~~ *(2026-11-29, Amendment A: split into rows K3a and K3b.)* | `TestSessionStateUnknownAndForeign` (new) | answer for any session |
+| K4 | `session.history_result` with `keyframe` negotiated, and without | ~~With: `state` as of the page's first event. Without: no `state`, byte-identical~~ *(2026-11-29, Amendment A: superseded by rows K4a and X16.)* | `TestHistoryPageCarriesState` (new) | `state` as of the page's last event |
+| K5 | A cold open whose plan was last updated before the newest 200 events | The phone shows the current plan from `state` | `cold_open_state_test.dart` (new) | the phone ignores `state` |
+| K6 | Eviction under budget with superseded and current snapshots of one key | ~~**open: DN4.** If taken: superseded snapshots go before telemetry, the current one ranks as content, a removal stays an anchor, in all three loops~~ *(2026-11-29, Amendment A: out of scope, row O11.)* | `TestEvictSupersededFirst` (new; `manager.go:380`, `:667`, `store.go:381`) | rank the current snapshot as progress |
+| K7 | `history.json` written during a delta session, and read by an older daemon | ~~Full events only, with `schema_rev`; the older daemon loads it~~ *(2026-11-29, Amendment A: superseded by row K7a.)* | `TestHistoryFileHoldsFullEvents` (new) | write a delta into the file |
+| X1 | The first frame of a key on a connection, after a removal, or after a heal | The full event | `TestFirstFramePerKeyIsKeyframe` (new) | delta for an unsent key |
+| X2 | A later snapshot of the same key with `delta.keyed` | ~~A delta: own `seq`, `base_seq`, ops, `state_hash`~~ *(2026-11-29, Amendment A: superseded by row X2a.)* | `TestPlanDeltaShape` (new; corpus `deltas.jsonl`) | `base_seq` taken from the previous ring event of any type |
+| X3 | Items and Markdown changes | Positional ops; line splices | corpus `deltas.jsonl` in Go and Dart | off-by-one in a splice index |
+| X4 | Arbitrary entry lists and Markdown (CRLF, no trailing newline, empty, non-BMP) | `apply(a, diff(a, b)) == b`; hash matches | `FuzzKeyedDelta` (new; Dart replays the minimized inputs) | the diff drops a last line with no newline |
+| X5 | Snapshot text with `<`, `&`, U+2028, non-BMP | ~~Same `state_hash` in Go and Dart~~ *(2026-11-29, Amendment A: superseded by rows X5a and X5b.)* | corpus case `canonical-escapes` | Go hashes `encoding/json`'s default output |
+| X6 | An unknown `base_seq` or a hash mismatch at the phone | ~~Delta discarded; one `session.state`; keyframe applied; heal counted~~ *(2026-11-29, Amendment A: superseded by row X6a.)* | `delta_heal_test.dart` (new) | apply the delta anyway |
+| X7 | A delta that would be larger than its full event | The full event is sent | `TestDeltaFallsBackToFull` (new) | always send a delta |
+| X8 | An unchanged snapshot (two identical `available_commands`) | A delta with no ops | `TestUnchangedSnapshotIsEmptyDelta` (new) | send the full event |
+| X9 | `plan_removed` | Always the full event; tracking for the key cleared | `TestRemovalIsFullAndClearsKey` (new) | encode the removal as a delta |
+| X10 | A connection without `delta.keyed` | Never a delta | `TestNoDeltaWithoutFeature` (new) | send deltas to every connection |
+| X11 | The ring during a delta session | Full events only | `TestRingHoldsFullEventsUnderDeltas` (new) | store the delta in the ring |
+| X12 | Malformed delta ops (indexes out of range, negative counts, oversize inserts) | No panic, bounded memory, a heal signal | `FuzzDeltaApply` (new) | drop the bounds check |
+| X13 | An unclean daemon restart (new epoch; `seq` may regress, `protocol-v2.md` P3) | ~~Every key's first frame is a keyframe; the phone drops cached bases~~ *(2026-11-29, Amendment C: superseded by row X13a.)* | `TestEpochChangeResetsKeys` (new) | keep bases across epochs |
+| X14 | `subagents`, `approval_summary`, `available_commands`, `remote_commands`, `session_config` | Same delta law, one corpus case each | corpus cases per type in Go and Dart | positional ops applied to `session_config`'s keyed map |
+| O1 | Compact headers (report M6) | ~~Out of scope: a record of its own, only if P9's measurements justify it~~ *(2026-11-29, Amendment A: dropped, 0252 F7.)* | none | none |
+| O2 | Binary framing (CBOR) | Rejected: 4% larger deflated (report §4.5) | none | none |
+| O3 | An `events` batch frame | ~~Out of scope: 6 to 18 B a frame (report §4.5)~~ *(2026-11-29, Amendment A: follow-on record R4.)* | none | none |
+| O4 | `plan_path` and the plan UX (report M1) | ~~**open: DN8**~~ *(2026-11-29, Amendment B: `plan_path` decided, rows PP1 to PP12; the rest of M1's UX out, row O13.)* | none | none |
+| O5 | Plans in the phone cache (report G1) | ~~**open: DN4**~~ *(2026-11-29, Amendment A: follow-on record R8.)* | none | none |
+| O6 | A relative-path plan refused whole (report G4) | Out of scope: a separate ruling (report §5.2) | none | none |
+| O7 | "Open on host" | Not proposed (report §2.5) | none | none |
+| O8 | zstd | Out of scope: needs a native plugin for a gain deflate mostly gives (report §4.5) | none | none |
+| O9 | Generating Go types from the schema | ~~**open: DN6**~~ *(2026-11-29, Amendment B: decided, rows GF1 to GF6.)* | none | none |
+| O10 | The relay | No change: it splices TLS bytes opaquely (`protocol-v2.md` compatibility matrix) | existing relay tests | none |
+
+Rows: 65 (W2, S5, G5, D6, M1, V5, N10, K7, X14, O10). Open: V1, K6, O4, O5, O9. *(2026-11-29, Amendment A: 17 rows above are
+ struck and replaced; the live count and open rows are in the amendment.)*
+
+### Version skew and saved sessions
+
+| Phone | Daemon | Result | Rows |
+| --- | --- | --- | --- |
+| Old (no `wire`) | New | Today's bytes exactly | N1, X10 |
+| New | Old (no `caps.wire`) | No features; the phone never sends `session.state` | N2 |
+| New | New | Intersection; deltas only with `delta.keyed` | N3, X1-X14 |
+| v1 client | New | Unchanged v1 | N6 |
+| Any | New, after a rollback to old | Next auth gets no `caps.wire`; the phone falls back | N2 |
+
+Saved sessions: `history.json` never holds a delta or a `state` document (D12, K7), so an older daemon reads a newer file and
+a newer daemon reads an older one (no `schema_rev` reads as unknown). A v0.26 file's `file` plans decode as an open value
+the phone does not draw (D3). The phone cache's format changes only if DN4 takes G1.
+
+### Consequences
+
+* Good, because the hand-kept switches (`IsControl`, `ClassOf`, the batchable set) become generated tables that cannot
+  drift from one schema.
+* Good, because a peer that offers nothing sees no change, so the daemon and the APK can ship on their own schedules.
+  *(2026-11-29, Amendment C: no change of meaning; it sees SC8's and PP10's additive keys.)*
+* Good, because plan updates cost about 77% fewer raw bytes in the ring, `history.json` and history pages, and a
+  divergence heals in one round trip.
+* Neutral, because the visible plan improvements (report M1) wait for this record, as the owner's option text says.
+* Bad, because a generator and a corpus become maintained code in this tree.
+* Bad, because the phone gains a second state path (keyframe plus delta) beside full events, kept honest by the corpus
+  and the fuzzed law.
+
+### Confirmation
+
+The PLAN's gates per phase: the pre-add wrapper, `go test ./...` and `-race` through `run-heavy` or `run-on-host`,
+`make test-scripts`, the Flutter trio, `make check-records`, markdownlint over these records, the generator check, and
+each row's plant caught by its own test.
+
+## Pros and Cons of the Options
+
+### Schema, extracted first, with negotiated features and deltas (chosen, proposed)
+
+* Good, because no byte changes until a feature is negotiated, and extraction keeps Go the truth until DN6.
+* Good, because the measured savings are in the raw bytes the ring and pages hold.
+* Bad, because it is the largest of the report's options and needs nine phases.
+
+### Lockstep on the schema revision
+
+* Good, because there is one code path.
+* Bad, because every daemon update locks the phone out until the next APK tag (report §4.3).
+
+### CBOR with a schema
+
+* Good, because raw frames are 13% smaller.
+* Bad, because deflated frames are 4% larger, and it costs the wire-capture tools and readable goldens (report §4.5).
+
+### A shared corpus only
+
+* Good, because it is small.
+* Bad, because the switches and both type sets stay hand-kept, and nothing cuts the snapshot bytes.
+
+## More Information
+
+### Decisions needed
+
+Each has three options, recommended first. None is decided here.
+
+* **DN1. Schema dialect and revision.** (1) JSON Schema 2020-12, `$id` ending in an integer revision; the same dialect as
+  acp-go-sdk2's schema (report §4.8). (2) Draft-07 with an integer revision: wider tool support, but a second dialect in
+  the fleet. (3) 2020-12 with the revision tied to release tags: readable, but the revision moves on releases with no
+  wire change.
+* *(2026-11-29, Amendment A: ruled, row W5.)* **DN2. Where the generator lives, and its Python floor.** (1) `scripts/wiregen.py` with `scripts/wiregen_test.py`,
+  Python 3.9 as `AGENTS.md` requires, run by `make test-scripts`: no new harness. (2) `tools/wiregen.py` at 3.12 as the
+  report proposes, with its own make target: newer language, a second test harness. (3) A Go program `cmd/wiregen`: one
+  language for the daemon side, against the owner's Python-for-tooling rule.
+* **DN3. Dart code generation.** (1) The generator writes plain Dart: no new dependency, no `build_runner`. (2) The
+  generator writes annotated classes for `json_serializable` and `build_runner`: two new dev dependencies and a build
+  step in CI. (3) No Dart generation: Dart stays hand-written and only the corpus and generated conformance tests bind
+  it; smallest change, and the 73 factories stay hand-kept.
+* *(2026-11-29, Amendment A: settled by path A and DN9; dropped, see the amendment.)* **DN4. How much of report M2 joins this record.** (1) `session.state` (needed by deltas), the history `state` keyframe
+  and `superseded-first` retention (K4 to K6) join; plans in the phone cache (G1) stay in M2. (2) Only `session.state`
+  joins; K4 to K6 and G1 stay in M2. (3) All of M2 joins, the phone cache included: closes G1 to G3 at once, one more
+  phase.
+* **DN5. Plant tooling.** (1) P0 ports `go-llmprovider-sdk`'s `tools/plant.py` into this repository with its tests. (2) A
+  small record of its own adds it before P0. (3) Plants by hand on a scratch clone, each diff recorded in the PLAN; this
+  needs an exception to the program rule that names `tools/plant.py`.
+* **DN6. Generating Go types.** (1) Not in this record: Go types stay hand-written, the extraction test (S1) is the
+  drift gate, and only tables, validators and bounds are generated. (2) A final phase here flips the source and
+  replaces the flat `Event` with per-type structs: the largest churn in the tree. (3) Never: extraction stays permanent.
+* *(2026-11-29, Amendment A: ruled, row W6.)* **DN7. Daemon inbound request validation.** (1) Observe: a violation is counted and logged in release, refused in
+  tests and debug builds; a later record enforces once the count is zero. (2) Enforce now with `bad_payload`: a request
+  accepted today, such as `session.history`'s bare `session_id` fallback (`internal/ws/server.go:1914-1926`), may be
+  refused. (3) Tests only.
+* **DN8. `plan_path`.** (1) Not here: report M1 follows this record and uses `x-mcr-redact`. (2) Here, as an additive
+  field in P8, with the phone display left to M1. (3) Here with M1's phone display: against "before any plan UX".
+
+### Rollout and rollback
+
+Each phase ships in the next daemon release and the next APK tag, in any order (version skew table). P1 to P5 change no
+byte on the wire. P6 adds `caps.wire` only for an offering peer. Rollback is a revert of the phase's commit; a peer then
+sees no `caps.wire` and uses today's path, and `history.json` needs no migration either way. *(2026-11-29, Amendment
+A: these phase numbers are the PLAN's original ones; the amended phases are in the PLAN's Amendment A, where no byte
+changes before P7 and `history.json`'s additive `state` arrives in P8.)*
+
+### Amendment A, 2026-11-29 (record pass 2): canonical events, a keyed state, versions and in-band keyframes
+
+**Why.** The missing-cases review of this record returned NOT YET, with 5 Blocking and 10 Important findings. The
+review's own text was not available to this amendment; each finding is answered as the coordinator relayed it and as
+[0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md](../reports/0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md)
+(cited as "0252", by section) reads it (0252 §7.2). The owner then commissioned 0252 and ruled on it.
+
+#### The owner's rulings
+
+AskUserQuestion, 2026-11-29, quoted exactly with their labels and option text:
+
+* On 0252: **"A: canonical events, JSONL where it pays (Recommended)"**. Option text: "Amend 0251 for its five
+  blockers; then an append-only transcript log, one shared JSONL reader, batched frames, tool output as appends, and two
+  gobble records (live tool output, declared coalescing). ~8 small records in 2 repos; WebSocket/relay/deflate
+  unchanged."
+* DN9, state through eviction: **"A keyed state per session, eviction-proof (Recommended)"**. Option text: "Updated on
+  every append, never evicted, saved additively in history.json."
+* DN2, the generator: **"scripts/wiregen.py at 3.12; update AGENTS.md (Recommended)"**.
+* DN7, inbound validation: **"Observe and count first (Recommended)"**.
+* Earlier, and unchanged: **"C: schema first"** (row W1), and for 0249 **"Option 1: remove 'file' end to end now"**
+  (row W2).
+
+#### Scope: this record and the follow-on records
+
+This record is 0252's R1 (0252 §8.1): the canonical schema, the generator, validation, negotiation, the keyed state,
+in-band keyframes and keyed deltas. 0252's other records follow, each a record of its own with its own number, taken
+from `scripts/check_records.py --next` when written (gobble's from gobble-cli's own tooling). 0252's A1 (acp-go-sdk2) is
+not proposed: the ruling's option text names two repositories.
+
+| Order | 0252 id | Repository | Proposed title | Depends on |
+| --- | --- | --- | --- | --- |
+| 1 | R1 | magic-cli-remote | This record | — |
+| 2 | R3 | magic-cli-remote | One JSONL reader for every line stream | nothing; may run beside this record's P0 to P6 |
+| 2 | G1 | gobble-cli | Stream a running tool's output | nothing |
+| 2 | G2 | gobble-cli | Declare the coalescing window and set chunk message ids | nothing |
+| 2 | R7 | magic-cli-remote | Opt out of the Codex notifications Magic discards | nothing |
+| 3 | R2 | magic-cli-remote | The durable transcript as an append-only JSONL log, with lines encoded once | this record's P8 (keyed state, persisted beside the log) |
+| 4 | R4 | magic-cli-remote | Batched event frames and snapshot conflation | this record's P7 (negotiation) |
+| 5 | R5 | magic-cli-remote | Tool output as appends, end to end | this record, R4 |
+| 6 | R6 | magic-cli-remote | Gobble's native path: appends passed through, one coalescing window | R5, G1, G2 |
+| 7 | R8 | magic-cli-remote (phone) | The phone cache as lines plus the keyed state | this record, R2 |
+
+So `batch` and `tool.append` are reserved feature names here, answered by R4 and R5; the ring holding lines and
+`history.jsonl` are R2's; the phone cache is R8's.
+
+#### The amended decisions
+
+* *(2026-11-29, Amendment C: `ver` is the event's own `seq`, AD26.)* **AD1. The canonical line.** One event is one JSON line: the envelope (`seq`, `session_id`, `timestamp`, `type`), and
+  for a keyed type `key` (the key's value) and `ver` (a per-key version counted from 1 by the daemon, never reused within
+  an epoch; 0252 §5.2). The timestamp is the daemon's string, sent verbatim and never re-formatted by Dart. No float
+  takes part in anything compared or hashed across languages. Existing field names stay (0252 §5.1). The daemon holds
+  `key` and `ver` on every keyed event, but sends them only to a connection that negotiated `keyframe`; any other
+  connection, and any history page it reads, gets today's bytes (N1, K4a).
+* *(2026-11-29, Amendment C: `plan_removed` is a field, not a type, so ops take `x-mcr-op-when`, and `collaboration_mode` is
+  `upsert`, AD27.)* **AD2. Ops, keys, batching and open enums.** `x-mcr-merge` is replaced by `x-mcr-op`, one of `append`, `upsert`,
+  `replace`, `remove`, `set`, `point`, `status`, and `x-mcr-key` for the key path, assigned per 0252 §5.3's table except
+  `session_config` (DN10). The generated fold, in Go (`internal/wire`) and in Dart, is the only merge code for keyed
+  types. `x-mcr-batch` marks the types the phone batches, replacing the list in `_isBatchableEvent`
+  (`apps/mobile/lib/state/transcripts_notifier.dart:56-71`). `x-mcr-open` marks exactly the enums the daemon relays from
+  an agent: the event `type` discriminator, `plan_kind`, plan entry `status` and `priority`, tool `kind` and `status`,
+  `notice_severity` and config option `kind`. Enums the daemon defines itself (error codes, envelope `type`) are closed.
+* **AD3. The generator (DN2 ruled).** `scripts/wiregen.py` on Python 3.12, its tests `scripts/wiregen_test.py`, run by
+  `make test-scripts`. `AGENTS.md`'s "Tests of the Python scripts" names the 3.12 floor for `wiregen`.
+* **AD4. No import cycle (B5).** The delivery, retention, op and bound tables are generated into
+  `internal/event/semantics_gen.go`, in package `event`, which imports nothing of this module. Validators, the fold,
+  diff and apply, and the hash encoder are in `internal/wire`, which imports `event` and never the reverse. Tests of
+  `internal/wire` are an external package (`wire_test`).
+* **AD5. The generator in CI and on Windows (I6).** `make wiregen-check` runs in CI in the `go` job
+  (`.github/workflows/ci.yml:42`) and the `flutter` job (`:379`). `dart format --language-version` takes the lower bound
+  of `apps/mobile/pubspec.yaml`'s `environment.sdk` (`^3.12.2`, so 3.12). Output is written with LF on every host.
+  Formatters are found with `shutil.which`, which finds `dart.bat` on Windows.
+* **AD6. Validation behaviour (DN7 ruled; debug builds).** Inbound requests: release and debug daemons dispatch
+  unchanged, count each violation per type and field, and log at warn at most once a minute per type and field; a test
+  build fails. Outbound events: a test build fails; a debug build logs at error and counts, and sends the frame; a
+  release build does not validate. The phone: debug and profile builds count; release does not validate.
+* **AD7. The phone cache (I7).** The cache holds reduced `ChatItem`s, not events (`transcript_cache.dart:314-347`,
+  0252 §2.1 H4c), so D7's "phone-cache loads validate each event" is struck. The cache's format does not change in this
+  record; its existing fixtures must load and re-save byte-identical through every Dart swap (row C1).
+* **AD8. Features in this record.** `keyframe` and `delta.keyed`. `delta.keyed` requires `keyframe`: an offer of
+  `delta.keyed` without `keyframe` is answered without `delta.keyed` (N11). The test-only feature of P7 is registered
+  only under a test build tag and never exists in a release build (N12).
+* **AD9. Fan-out (B1; supersedes D9).** A full frame is encoded once and its bytes shared by every recipient that
+  receives the full frame. A delta is chosen per connection from the version that connection holds; since a delta's
+  bytes depend only on (`key`, `base_ver`, `ver`), recipients holding the same base may share it, but no connection
+  receives a delta built for a base it does not hold (X15). An event has at most three encodings, each made at most
+  once and shared: today's form (no `keyframe`), the canonical full line (`keyframe`), and a delta.
+* **AD10. The keyed state per session (B3; DN9 ruled; supersedes "folds the ring" in D10).** Beside the ring, each
+  session holds every keyed type's current snapshot with its `ver` and `seq`, updated on every append under the lock that
+  stamps `seq`, never evicted. It is saved additively in `history.json` as `state`, beside `events` and `schema_rev`. An
+  older daemon ignores `state`; a newer daemon reading a file without it rebuilds the state from `events`, as complete as
+  those events are (K7a, K8).
+* **AD11. Atomic state, in-band keyframes, no regress (B2).** `session.state` answers and history-page `state` carry
+  `as_of_seq` and, per key, `seq` and `ver`, taken atomically under the same lock as stamping and encoding. A heal
+  request is not answered with state out of band: the daemon puts the key's keyframe into that connection's ordered
+  outbound queue, so it lands in order between live frames. The phone applies a keyframe or `state` entry only when its
+  `ver` is above the one it holds, and never lowers a held `ver`. A history page never sets a delta base. `base_seq` in
+  D11 is superseded by `base_ver`.
+* **AD12. Bases (B4).** The keyed state keeps one previous version per key, the only possible delta base. A connection
+  whose held `ver` is not `ver − 1`, or a key whose previous version is gone, gets the full frame (X17). Previous versions
+  are dropped first when a session's keyed state exceeds `keyedStateBudgetBytes`, 1 MiB (X17m).
+* **AD13. `state_hash` (I1).** Kept, as the first eight hex digits of a SHA-256. Rationale: versions catch a missed or
+  reordered frame, but only a hash catches a wrong apply at the right version (a diff or apply bug, or the two folds
+  disagreeing on live data the corpus never held); 32 bits suffice because the peer is honest and the check is once per
+  delta. Input: the keyed snapshot's payload, not the envelope, with keys sorted, no insignificant whitespace, only `"`,
+  `\` and U+0000 to U+001F escaped (U+2028 and U+2029 raw); numbers and timestamps as the exact text received; invalid
+  UTF-8 replaced with U+FFFD before hashing, as Go's encoder does on send. Dart keeps a second, separate encoder for Go's
+  wire form (HTML escapes, U+2028 and U+2029 escaped, Go's RFC 3339 trimming; 0252 §4.3, §5.2) for the round trip of D5.
+* **AD14. Budgets and heal rate (I4).** `state` counts toward the history page's ~512 KiB budget. A `state` larger than
+  the budget is omitted with `state_omitted: "too_large"`, `session.state` answers `session_state_failed` with reason
+  `too_large`, and the connection's held versions are cleared so every key's next frame is full (K9). The phone keeps
+  one heal in flight per key; the daemon serves at most 8 heals per connection in 60 s, then sends only full frames on
+  that connection and logs once (X18).
+* **AD15. Errors and timeouts (I5).** K3 splits into K3a and K3b. `session_state_failed` is registered in
+  `protocol.ErrorCodes()` and documented (`TestErrorCodesAreDocumented`, `internal/protocol/doc_coverage_test.go:80`).
+  `session.state` gets an `op_timeouts.json` entry of 30000 ms, as `session.history` has (`op_timeouts.json:14`), with
+  the phone's ladder.
+* **AD16. Corpus and goldens validate (I9).** Every corpus frame and every existing golden holding phone frames
+  validates against its variant (S6).
+* **AD17. Minors.** The relay's inner dial negotiates as a direct connection does (N13). `maxPlanContent` is at
+  `internal/provider/acpagent/plans.go:21` (S5a). Go's native fuzz corpus is not read by Dart: a Go test exports the
+  minimized inputs to `testdata/wire-corpus/fuzz-replay.jsonl`, one `{"a":…,"b":…}` object per line, with a lone-CR case,
+  and Dart replays it (X4a). The `state_hash` rationale is AD13; debug-build behaviour is AD6; `x-mcr-batch` and the
+  `x-mcr-open` fields are AD2; the test-only feature is AD8.
+
+#### Amended and new rows
+
+Superseded rows above are struck in place: S4, S5, G5, V1, V2, N9, K1, K3, K4, K6, K7, X2, X5, X6, O1, O3, O5 (17).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W3 | Owner ruling on 0252: **"A: canonical events, JSONL where it pays (Recommended)"**, option text above | This record is 0252's R1; the follow-on records are in the table above; WebSocket, relay and deflate unchanged | none (scope) | none |
+| W4 | Owner ruling on DN9: **"A keyed state per session, eviction-proof (Recommended)"**, "Updated on every append, never evicted, saved additively in history.json." | AD10 | K8, K7a | theirs |
+| W5 | Owner ruling on DN2: **"scripts/wiregen.py at 3.12; update AGENTS.md (Recommended)"** | AD3 | `make test-scripts` runs `scripts/wiregen_test.py` | none |
+| W6 | Owner ruling on DN7: **"Observe and count first (Recommended)"** | AD6 | AV1 | AV1's |
+| A1 | A keyed type's event | ~~Carries `key` and `ver`; `ver` counts from 1 per key and is never reused within an epoch~~ *(2026-11-29, Amendment C: superseded by row A1a.)* | `TestCanonicalLineShape` (new, `wire_test`) | reuse `ver` 1 after a removal |
+| S4a | Every event type | One `x-mcr-op` and, where keyed, `x-mcr-key`, each matching the phone reducer's rule (`session_config` per DN10) | `TestOpKeywordsMatchTheReducers` (new); `wire_tables_test.dart` | set `identified_plan` to `upsert` |
+| S5a | `x-mcr-bound` versus `maxPlanContent` (`internal/provider/acpagent/plans.go:21`) | ~~Equal~~ *(2026-11-29, Amendment C: superseded by row S5b.)* | `TestBoundKeywordsMatchConstants` (new) | change `maxPlanContent` by one |
+| S6 | Every corpus frame and every existing golden holding phone frames | Validates against its variant | `TestCorpusAndGoldensValidate` (new) | narrow `plan_kind`'s enum to `items` |
+| S7 | `x-mcr-open` | Exactly AD2's agent-relayed enums are open; the rest closed | `TestOpenEnumsAreAgentRelayed` (new) | mark `plan_kind` closed |
+| G5a | The phone's batchable set | Generated from `x-mcr-batch`; equal to `_isBatchableEvent` | `wire_tables_test.dart` (new) | drop `x-mcr-batch` from `plan` |
+| G6 | `make wiregen-check` in CI | ~~Runs in the `go` and `flutter` jobs and fails on drift~~ *(2026-11-29, Amendment C: superseded by row G6a.)* | `TestWorkflowRunsWiregenCheck` (new; reads `ci.yml`) | remove the step from the `flutter` job |
+| G7 | The generator's formatter and newline handling | `--language-version` from `pubspec.yaml`; LF output; `shutil.which` finds `dart.bat` | `wiregen_test.py` cases (patched `shutil.which`, a CRLF host newline) | write with the platform newline |
+| C1 | The phone cache's existing fixtures, through every Dart swap | Load and re-save byte-identical | `transcript_cache_fixture_test.dart` (new) | a generated enum's `toJson` changes a stored value's case |
+| AV1 | A client request failing its validator | AD6: dispatched unchanged, counted, logged at most once a minute per type and field; a test build fails | `TestInboundRequestValidation` (new) | refuse with `bad_payload` |
+| V2a | An outbound event failing its validator | AD6: a test fails naming type and field; debug logs, counts and sends; release does not validate | `TestEmitValidatesAgainstSchema` (new) | panic in a debug build |
+| N11 | An offer of `delta.keyed` without `keyframe` | `delta.keyed` left out of the answer | `TestWireFeaturesIntersect` case | answer `delta.keyed` alone |
+| N12 | A release build | The test-only feature is not registered | `TestTestFeatureAbsentInRelease` (new; build-tag check) | register it without the tag |
+| N13 | A connection through the relay (`relayhost` inner dial) | ~~Negotiates `caps.wire` as a direct connection does~~ *(2026-11-29, Amendment C: superseded by row N13a.)* | `TestRelayCarriesWireNegotiation` (new) | answer `caps.wire` only on the direct listener |
+| X15 | One event; recipients holding different versions | The full frame encoded once and shared; a delta only to a connection holding `ver − 1` | `TestBroadcastFullSharedDeltaPerBase` (new) | send the delta to every `delta.keyed` connection |
+| K8 | Every snapshot of a key evicted from the ring | The keyed state still holds its snapshot, `ver` and `seq`; `session.state` and a reload from `history.json` return it | `TestStateSurvivesEviction` (new) | rebuild the state from the ring |
+| K1a | `session.state` for an owned session | The keyed state, in plan order | `TestSessionStateEqualsKeyedState` (new) | lose plan order |
+| K7a | `history.json` saved, then read by an older daemon and by a newer one | `events` plus additive `state` and `schema_rev`; the older loads `events`; the newer, reading an old file, rebuilds state from `events` | `TestHistoryFileCarriesKeyedState` (new) | omit `state` on save |
+| K3a | `session.state` for an unknown or never-active session | Empty state, `as_of_seq` 0 | `TestSessionStateUnknown` (new) | answer an error |
+| K3b | `session.state` for another device's session | The refusal `session.history` gives today | `TestSessionStateForeign` (new) | answer for any session |
+| K4a | `session.history_result` with `keyframe`, and without | With: `state` (`as_of_seq`, per-key `seq` and `ver`) taken when the page is taken. Without: no `state`, byte-identical | `TestHistoryPageCarriesState` (new) | omit per-key `ver` |
+| X16 | A history page or heal racing live frames | Taken atomically with stamping; the phone never lowers a held `ver`; a page never sets a delta base | `TestStateAtomicWithStamping` (new; under `-race`); `history_state_no_regress_test.dart`, `inband_keyframe_order_test.dart` (new) | one per test: take the snapshot outside the lock; apply a lower `ver`; set a base from a page |
+| X17 | A connection holding a `ver` other than `ver − 1`, or a key without a previous version | The full frame | `TestDeltaNeedsHeldBase` (new) | diff against an empty base |
+| X17m | A session's keyed state past 1 MiB | Previous versions dropped first; current versions kept | `TestKeyedStateMemoryBound` (new) | never drop previous versions |
+| X2a | A later snapshot with `delta.keyed` and the base held | ~~A delta line: envelope, `key`, `ver`, `base_ver`, ops, `state_hash`~~ *(2026-11-29, Amendment C: superseded by row X2b.)* | `TestPlanDeltaShape` (new; corpus `deltas.jsonl`) | `base_ver` from another key |
+| X4a | Fuzz inputs replayed by Dart | Exported to `fuzz-replay.jsonl` with a lone-CR case; Dart's result equals Go's | `TestExportFuzzReplay` (new); `fuzz_replay_test.dart` (new) | Dart splits on a lone CR |
+| X5a | `<`, `&`, raw U+2028 and U+2029, non-BMP, `1`, `1.0`, 2^53+1, timestamps with trailing zeros | Same `state_hash` in Go and Dart (AD13) | corpus case `canonical-hash` | Dart hashes `jsonEncode`'s output |
+| X5b | A snapshot string with invalid UTF-8 on the daemon | U+FFFD before hashing; equals the phone's hash of what it received | corpus case `invalid-utf8`; `TestHashReplacesInvalidUTF8` (new) | hash the raw bytes |
+| X5c | Dart's round trip of a Go frame | Uses the Go-wire-form encoder, not the hash encoder | `wire_corpus_test.dart` round-trip case | use the hash encoder |
+| X6a | An unknown `base_ver` or a hash mismatch at the phone | Delta dropped; one heal per key in flight; the keyframe arrives in-band; heal counted | `delta_heal_test.dart`; `TestHealIsInBand` (new) | answer the heal in the reply payload |
+| X18 | More than 8 heals on one connection in 60 s | Full frames only on that connection; one log line | `TestHealRateBound` (new) | no bound |
+| K9 | A `state` larger than the page budget | AD14: omitted with `state_omitted`; `session_state_failed` (`too_large`); held versions cleared | `TestStatePastPageBudget` (new) | send the oversize `state` |
+| E1 | `session_state_failed` and `session.state` | Registered and documented; an `op_timeouts.json` entry with the phone's ladder | `TestErrorCodesAreDocumented` (existing); `op_timeout_test.go`, `op_timeout_ladder_test.dart` (existing) | remove the `op_timeouts.json` entry |
+| K10 | `session_config` in the fold and deltas | ~~**open: DN10**~~ *(2026-11-29, Amendment B: decided, rows SC1 to SC14.)* | `TestSessionConfigFold` (new) | per DN10 |
+| O11 | `superseded-first` retention | Out of scope: unnecessary once the keyed state never evicts (0252 §7.2 B3); a follow-up if eviction pressure is measured | none | none |
+| O12 | 0252's R2 to R8, G1 and G2 | Follow-on records, table above | none | none |
+
+Rows now: 88 live (65 − 17 struck + 40 above). Open: K10 (DN10), O4 (DN8), O9 (DN6). *(2026-11-29, Amendment B: all three
+decided; the count is in Amendment B.)*
+
+#### Residual decisions
+
+DN4 is settled by path A and DN9, and dropped: the keyed state, `session.state`, in-band keyframes and history `state`
+are in (AD10, AD11); the phone cache is R8's; `superseded-first` is out (O11). DN1, DN3, DN5, DN6 and DN8 stand,
+re-grounded below; DN10 is new. Three options each, recommended first.
+
+* *(2026-11-29, Amendment B: ruled, row W7.)* **DN10 (review I2). The merge rule for `session_config`.** The guide says "A full list replaces the current option
+  list; a single-option update merges by `id`" (`docs/guides/protocol-v1.md:2032-2033`), but no field tells a full list
+  from a single update. The phone always merges by `id` and never removes an option
+  (`apps/mobile/lib/data/chat/transcript_reducer.dart:181-197`). 0252 §5.3 lists it under `replace`. (1) The phone's
+  behaviour: `upsert`, key `id` within `config_options`, the guide corrected; no behaviour change, and an option an
+  agent drops stays on the phone (a follow-up). (2) The guide's: a new field marking a full list; a wire change and a
+  new phone rule inside this record. (3) Exclude `session_config` from the generated fold and deltas; its reducer stays
+  hand-kept until a record rules it.
+* *(2026-11-29, Amendment B: ruled, row W8.)* **DN1. Dialect and revision.** 0252 does not choose; acp-go-sdk2's schema is 2020-12 (0250 §4.8). (1) 2020-12 with an
+  integer revision. (2) Draft-07 with an integer revision. (3) 2020-12 with the revision tied to release tags.
+* *(2026-11-29, Amendment B: ruled, row W9.)* **DN3. Dart code generation.** 0252 does not choose. AD13 needs the Dart decoder to keep the received text of numbers
+  and timestamps: plain generated Dart can; `json_serializable` needs custom converters. (1) Plain generated Dart, no
+  new dependency. (2) `json_serializable` and `build_runner`. (3) No Dart generation; corpus and conformance tests only.
+* *(2026-11-29, Amendment B: ruled, row W11.)* **DN5. Plant tooling.** Unchanged by path A. (1) Port `go-llmprovider-sdk`'s `tools/plant.py` in P0. (2) A small record
+  of its own first. (3) Plants by hand, each diff in the PLAN, with an exception to the program rule.
+* *(2026-11-29, Amendment B: ruled, row W10.)* **DN6. Generating Go types.** 0252 keeps today's names (§5.1) and puts lines in the ring in R2; neither needs the
+  flip. (1) Not in this record; S1 stays the drift gate. (2) A final phase here. (3) Never.
+* *(2026-11-29, Amendment B: ruled, row W10.)* **DN8. `plan_path`.** None of path A's records carries it. (1) A record of its own after path A's records. (2) A final
+  phase of this record. (3) With R5.
+
+### Amendment B, 2026-11-29: the residual decisions ruled
+
+#### The owner's rulings
+
+AskUserQuestion, 2026-11-29, quoted exactly with their labels and option text:
+
+* DN10, the `session_config` merge rule: **"Full-list replace everywhere"**. Option text: "Change the phone and the
+  legacy wire too (a new full-list marker); cleanest end state, most version-skew risk." Not the recommendation; the
+  owner asked for the pros and cons and chose it knowingly.
+* DN1: **"2020-12 with an integer revision (Recommended)"**.
+* DN3: **"Plain generated Dart, no build_runner (Recommended)"**.
+* DN6 and DN8, the scope: **"Both as final phases of 0251"**. Option text: "One larger record." Not the recommendation.
+* DN5, the plant tool: the owner asked "why isn't the plants tooling implemented in the go-shared repo which exists to
+  house shared go tooling?" and ruled **"House it in go-shared now; consumers use that (Recommended)"**.
+
+No decision is left open. The records stay `proposed` until the owner approves the plan.
+
+#### What ACP says about config option updates [verified 2026-11-29]
+
+ACP's own update carries the complete list. acp-go-sdk2 `v1.38.0` (checkout at `89083a5`, one commit past the tag;
+`git diff --stat v1.38.0 -- types_gen.go schema/` is empty): `ConfigOptionUpdate.ConfigOptions` is "The full set of
+configuration options and their current values." (`types_gen.go:2571-2572`), and so are the `config_option_update`
+session update (`:15725-15726`) and the `session/set_config_option` response (`:17480-17481`); the same words are in
+`schema/schema.json:3507` and `:4531`. The spec page
+([Session Config Options](https://agentclientprotocol.com/protocol/v1/session-config-options)) says the set response
+"**MUST** respond with the complete list of all configuration options and their current values", and the notification
+"also contains the complete configuration state". It does not say in words that an omitted option is removed; a
+complete state implies it, and this record decides it (SC4).
+
+Today only two producers emit `session_config`: `acpagent`'s `emitConfigOptions` (`internal/provider/acpagent/session.go:2503`),
+which maps ACP's complete list but drops an empty one (`:2541-2543`), and the fake's `SetConfigOption`
+(`internal/provider/fake/fake.go:239-254`), which echoes one option. The phone cache stores no config options
+(`apps/mobile/lib/data/chat/transcript_cache.dart:326-340`).
+
+#### The amended decisions
+
+* **AD18. The full-list marker (DN10).** `session_config` gains `config_options_full: true` on the legacy wire, with no
+  feature negotiation (the ruling's "legacy wire too"). With the marker, `config_options` is the complete list, and an
+  absent `config_options` key means the empty list.
+* **AD19. The bridge always sends the full list.** The session manager holds `session_config` in the keyed state
+  (AD10). A provider's update is complete by default; a provider that sends one option marks it partial with an
+  internal field (`ConfigOptionsPartial`, `json:"-"`), which only the fake sets. A partial update merges by `id` into the
+  keyed state; a complete one replaces it. Either way the bridge emits the whole current list with the marker. An ACP
+  update with no options is a complete, empty state: `emitConfigOptions` stops dropping it, and the bridge sends the
+  marker with no `config_options`.
+* *(2026-11-29, Amendment C: `x-mcr-op-unmarked` is superseded by `x-mcr-op-when`, AD27; nil against empty, AD28.)* **AD20. The phone replaces.** With the marker, the phone replaces its option list with the frame's (empty included),
+  so an option the agent removed disappears. Without the marker (an old bridge, or a replayed `history.json` an old
+  bridge wrote), it merges by `id` as today and never drops an option. The generated fold in Go and Dart carries the
+  same two rules: `x-mcr-op: replace`, and `x-mcr-op-unmarked: upsert:id` keyed on `config_options_full`.
+* **AD21. Skew, saved sessions, the cache.** An old phone ignores the unknown key and merges a full list as today, so a
+  removed option lingers there, as it does today. A saved `history.json` replays each frame by its own rule, in `seq`
+  order. An older daemon reading a newer `history.json` drops the unknown marker and serves unmarked frames, so a new
+  phone merges them: today's behaviour, not a failure. The phone cache holds no config options and does not change.
+* **AD22. Go types generated (DN6).** Final phases: `scripts/wiregen.py` generates the `Event` carrier and its
+  sub-structs into `internal/event/types_gen.go`, byte-identical on the wire, with `Bytes`; then the protocol payload
+  structs; then a typed constructor per event type that sets that type's fields and checks its `required` set; then
+  every producer uses the constructors, and no hand-built `event.Event` literal remains outside generated code and
+  tests. The flat struct stays as the generated carrier that the ring, the encoders and history share; what is replaced
+  is its hand-written definition and hand-built literals. From the first of these phases the schema is the source, and
+  S1's extraction test gives way to the generated-equals-committed check (GF2).
+* **AD23. `plan_path` (DN8), from 0250's M1 (§2.5).** The daemon computes a display path lexically from the agent's
+  `path` on a `markdown` plan: `filepath.Clean`, then the first rule that applies.
+  * Under the session's `cwd`: `filepath.Rel` with forward slashes; `plan_path_root: "workspace"`.
+  * Under the daemon user's home: `~/` plus the relative path; `plan_path_root: "home"`.
+  * Anywhere else: the base name only; `plan_path_root: "outside"`.
+  * A `Rel` result starting with `..` falls through to the next rule. The daemon never reads, stats or resolves the
+    file. A result over 512 bytes falls back to the base name; a base name over 512 bytes sends no `plan_path`. The
+    field carries `x-mcr-redact: display-path`. It is additive, so it needs no feature. The raw path is never carried
+    or logged.
+  * 0250's "another ACP session root" rule is dropped: Magic records no additional session roots (a `git grep -i
+    additionalDirectories -- 'internal/*.go'` finds nothing).
+  * The phone shows `plan_path` under a Markdown plan's title with a copy action, today's `file` panel row
+    (`plan_document_panel.dart:93-115`, per 0250) kept for the `markdown` kind. *(2026-11-29, Amendment C: 0249's diff deletes that row, so P25 builds it fresh, AD30.)* The rest of M1 (heading titles,
+    task-box progress, full screen, revision diffs, "Plans (n)", tool links, `session.plan_content`) is out (O13).
+* **AD24. Plants (DN5).** P0 ports nothing. Plants use go-shared's `scripts/plant.py` from the sibling checkout
+  (`<gitrepos>/go/go-shared`), added by a go-shared record being drafted now, to be named here when it has a number.
+  That record is a dependency of P0.
+* **AD25. Dialect and Dart (DN1, DN3).** JSON Schema 2020-12, `$id` ending in an integer revision. Dart is plain code
+  written by the generator, with no new dependency and no `build_runner`; its decoder keeps the received text of numbers
+  and timestamps for AD13.
+
+#### New rows
+
+Struck above: K10, O4, O9 (3).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W7 | Owner ruling on DN10: **"Full-list replace everywhere"**, option text above | AD18 to AD21 | SC1 to SC14 | theirs |
+| W8 | Owner ruling on DN1: **"2020-12 with an integer revision (Recommended)"** | AD25 | S1 (`$schema` and `$id` checked) | set `$schema` to draft-07 |
+| W9 | Owner ruling on DN3: **"Plain generated Dart, no build_runner (Recommended)"** | AD25 | `wire_gen_parity_test.dart`; `pubspec.yaml` gains no dependency (`TestPubspecHasNoCodegenDependency`, new) | add `build_runner` to `dev_dependencies` |
+| W10 | Owner ruling on DN6 and DN8: **"Both as final phases of 0251"**, "One larger record." | AD22, AD23 | GF1 to GF6, PP1 to PP12 | theirs |
+| W11 | Owner ruling on DN5: **"House it in go-shared now; consumers use that (Recommended)"** | AD24 | P0 checks go-shared's `scripts/plant.py` exists and its own tests pass | none |
+| SC1 | A `session_config` the new bridge emits | The complete list from the keyed state, with `config_options_full: true` | `TestSessionConfigAlwaysFullWithMarker` (new) | emit the provider's list unmerged |
+| SC2 | A partial update (the fake's `SetConfigOption`) | Merged by `id` into the keyed state; the full list emitted | `TestPartialConfigMergedIntoFullList` (new) | replace the list with the partial |
+| SC3 | An ACP `config_option_update`, `session/new` or `session/set_config_option` answer | Complete: replaces the keyed state's list | `TestACPConfigUpdateIsComplete` (new) | mark ACP updates partial |
+| SC4 | An option absent from a complete list | Removed in the keyed state and on a new phone | `TestFullListRemovesOption` (new); `session_config_replace_test.dart` (new) | keep absent options |
+| SC5 | A complete list with no options | The marker with no `config_options`; the phone's list empties | `TestEmptyFullListClears` (new); `session_config_replace_test.dart` case | keep the early return at `session.go:2541` |
+| SC6 | A marked frame at a new phone | The list replaced whole | `session_config_replace_test.dart` | upsert on a marked frame |
+| SC7 | An unmarked frame at a new phone (an old bridge, or replay of an old bridge's `history.json`) | Merged by `id`, as today; no option dropped | `session_config_legacy_merge_test.dart` (new) | replace on an unmarked frame |
+| SC8 | A new bridge and an old phone | Today's frame plus one additive key; the old phone merges as today | `TestSessionConfigMarkerIsAdditive` (new, golden); `unknown_key_tolerance_test.dart` (new; the parser ignores unknown keys) | Go: rename `config_options`; Dart: `fromJson` throws on an unknown key |
+| SC9 | A saved session mixing unmarked and marked frames | Each frame by its own rule, in `seq` order; Go and Dart folds equal | corpus case `session-config-skew` in both languages | fold every frame as replace |
+| SC10 | A newer `history.json` read by an older daemon | The marker is dropped on decode; frames served unmarked; the phone merges | `TestUnmarkedReadOfMarkedHistory` (new; decodes into a struct without the field) | none: the outcome is the older daemon's, pinned by the test |
+| SC11 | The phone cache | Holds no config options; unchanged; C1's fixtures still re-save byte-identical | C1 | C1's |
+| SC12 | The guide's merge sentence (`protocol-v1.md:2032-2033`) | Replaced: marked frames replace, unmarked merge by `id` | `TestEventTypesAreDocumented` (existing); docs row | none |
+| SC13 | `session_config` deltas (X14) | The full list is the snapshot; positional ops | X14 | X14's |
+| SC14 | `session_config` in the generated fold | ~~`x-mcr-op: replace` with `x-mcr-op-unmarked: upsert:id`~~ *(2026-11-29, Amendment C: superseded by row S8.)* | `TestSessionConfigFold` (new) | drop `x-mcr-op-unmarked` |
+| PP1 | A plan `path` under the session's `cwd` | Relative, forward slashes; root `workspace` | `TestPlanPathDisplay` (new, table) | send the raw path |
+| PP2 | A `path` under the home directory, outside `cwd` | `~/` plus relative; root `home` | `TestPlanPathDisplay` case | drop the `~/` |
+| PP3 | A `path` anywhere else | Base name; root `outside` | `TestPlanPathDisplay` case | send the cleaned full path |
+| PP4 | A `Rel` result starting with `..` | Falls through to the next rule | `TestPlanPathDisplay` case | accept a `..` result |
+| PP5 | A Windows path on a Windows daemon | The host's `filepath` rules; forward slashes | `TestPlanPathDisplay` Windows cases (run on the Windows laptop) | use `path` instead of `filepath` |
+| PP6 | A path that does not exist, or is a symlink | Same lexical result; no file access | `TestPlanPathIsLexical` (new) | `filepath.EvalSymlinks` |
+| PP7 | A display path over 512 bytes; a base name over 512 bytes | The base name; no `plan_path` | `TestPlanPathDisplay` cases | cut mid-rune |
+| PP8 | Any corpus or golden value of a `display-path` field | Never absolute (`/`, a drive letter, `\\`) | `TestDisplayPathsAreNotAbsolute` (new, generated) | emit the absolute path |
+| PP9 | A `markdown` plan with no `path` | No `plan_path` key; byte-identical to today | `TestPlanPathDisplay` case | send an empty `plan_path` |
+| PP10 | An old phone | Ignores the additive keys | `TestPlanPathIsAdditive` (new, golden) | rename `plan_content` |
+| PP11 | A new phone, `markdown` plan with `plan_path` | Shown under the title with a copy action | `plan_path_panel_test.dart` (new) | hide the row |
+| PP12 | The raw `path` | Never carried or logged | `TestPlanPathRawNeverLogged` (new) | log the raw path |
+| GF1 | The generated `Event` and sub-structs | Field for field and tag for tag the hand-written ones; every golden byte-identical | `TestGeneratedEventMatchesGoldens` (new); existing goldens | drop one `omitempty` in the generator |
+| GF2 | The schema as source | `make wiregen-check` replaces S1's extraction | E-gen | hand-edit `types_gen.go` |
+| GF3 | `event.Bytes` after the flip | Counts every string field, generated | `TestBytesCountsEveryField` (new, reflection) | omit one field from generated `Bytes` |
+| GF4 | The generated protocol payload structs | Byte-identical on the wire | `TestGeneratedPayloadsMatchGoldens` (new) | drop one `omitempty` |
+| GF5 | A typed constructor per event type | Sets only its type's fields and checks its `required` set | `TestConstructorsSetRequired` (new) | omit a required field |
+| GF6 | After the last producer moves | No `event.Event{` literal outside generated code and tests | `TestNoHandBuiltEventLiterals` (new; a `go/ast` scan) | add a literal in a provider |
+| O13 | The rest of 0250's M1 UX | Out of scope: the ruling names only the plan path; a record of its own | none | none |
+| O14 | 0250's "another ACP session root" rule | Out of scope: Magic records no additional roots | none | none |
+
+Rows now: 124 live (88 − 3 struck + 39 above). Open: none. *(2026-11-29, Amendment C: the count is in Amendment C.)*
+
+### Amendment C, 2026-11-29: the version is `seq`, and the delta check's findings
+
+The owner approved record pass 4 ("Approve pass 4, then a delta check (Recommended)"). The delta check of Amendments A
+and B returned NOT YET with one new Blocking finding, the `ver` counter; all five original Blocking findings are closed.
+The reviewer's findings are answered as the coordinator relayed them.
+
+#### The owner's ruling
+
+AskUserQuestion, 2026-11-29, quoted exactly: the `ver` counter, **"Use the event's own sequence number
+(Recommended)"**. Option text: "The version is the event's per-session sequence number: never reused, saved with the
+events, identical after a rebuild. No separate counter to lose."
+
+#### The amended decisions
+
+* **AD26. The version is `seq` (Blocking; ruled).** A keyed event's version is its own per-session `seq`. No `ver`
+  field is sent and no separate counter exists. Every `ver` in AD1, AD9, AD11, AD12, AD14 and in rows K4a, K8, X15, X16
+  and X17 reads as the key's latest `seq`, `ver − 1` as the key's previous `seq`, and `base_ver` as `base_seq`. The
+  per-key entry of a `state` document carries `seq` only. Because `seq` is saved with the events, a state rebuilt from
+  `history.json` has the versions the phone already holds. On an epoch change (`seq` may regress, `protocol-v2.md` P3)
+  the phone drops every held `seq` (X13a). After a rollback and upgrade under the same epoch, where the older daemon
+  rewrote `history.json` without `state`, the rebuilt state's versions are the surviving events' `seq`s: a keyframe
+  newer than what the phone holds is accepted, an older one is ignored because the phone holds newer content, and the
+  ~~first delta on a rebuilt base heals once~~ next frame of a rebuilt key is full, since a rebuilt state holds no
+  previous version (X17) (X19). *(2026-11-29, Amendment D: wording corrected.)*
+* **AD27. Conditional ops and the corrected table (I2).** `plan_removed` is a field of `identified_plan`
+  (`internal/event/event.go:807`), not a type. `x-mcr-op-unmarked` is generalised to `x-mcr-op-when`, a map from a
+  boolean field to the op that applies when it is true: `identified_plan` is `replace` with
+  `x-mcr-op-when: {"plan_removed": "remove"}`, and `session_config` is `upsert` (key `id`) with
+  `x-mcr-op-when: {"config_options_full": "replace"}` (S8). `collaboration_mode` is `upsert`, not `set`: the phone keeps
+  the old list and id when they are absent, as for `session_mode` (`apps/mobile/lib/data/chat/transcript_reducer.dart:165-178`;
+  S4b).
+* **AD28. Nil against empty (DN10, Important).** Only a non-nil list is a complete state. `emitConfigOptions` is called
+  with a nil list when the agent has no config (`internal/provider/acpagent/acpagent.go:1170`, `:1196`) or a
+  `session/set_config_option` reply omits the list (`internal/provider/acpagent/session.go:1191`). A nil list emits
+  nothing and changes nothing. A non-nil list, empty or with no option Magic can map, is a complete state and emits the
+  marker (SC5). Both early returns change: `session.go:2504` (`len(opts) == 0`) becomes `opts == nil`, and `:2541`
+  (`len(out) == 0`) no longer returns (SC5a).
+* **AD29. Go-only fields (DN10).** A schema property with `x-mcr-go-only: true` is generated in Go with `json:"-"`,
+  left out of Dart and of the validators, and extracted from a `json:"-"` field by S1. `ConfigOptionsPartial` is the
+  first (S9). GF1 compares it as a Go-only field.
+* **AD30. `plan_path` hardening (Important).** The base-name rule splits on both `/` and `\`, so a Windows-shaped path
+  on a POSIX daemon (`C:\x\y.md`, not absolute there) yields `y.md`; a result that still holds a drive letter
+  (`^[A-Za-z]:`) sends no `plan_path` (PP8a). A relative `path` is refused by acp-go-sdk2's host rule before Magic sees
+  it (0250 §2.1); if one reaches `plans.go`, it takes the base-name rule (PP13). A path equal to `cwd` or to the home
+  directory sends no `plan_path`, rather than `.` or `~` (PP14). 0249's diff deletes the `file` panel row that AD23
+  calls kept, so P25 builds the row fresh.
+* **AD31. CI proves the generator check ran (I6).** The `go` job has no Flutter (`.github/workflows/ci.yml:91`) and the
+  `flutter` job has no Go (`:391`). `make wiregen-check` splits into `wiregen-check-go` (Go output; `gofmt`) in the `go`
+  job and `wiregen-check-dart` (Dart output; `dart format`) in the `flutter` job. Each half prints how many files it
+  compared and fails when that number is zero, so a step that runs nothing fails (G6a).
+* **AD32. Minors.** S5a's test cannot read the unexported `maxPlanContent` from `internal/wire`: it moves into package
+  `acpagent`, and from P2 `plans.go` uses the generated bound constant (S5b). N13 tests D6's deflate offer on the inner
+  relay dial (`apps/mobile/lib/data/ws/mcremote_client.dart:1271`), not the relay's `caps.wire` (N13a).
+* **AD33. The no-byte-change rule, restated.** A peer that offers nothing gets today's meaning, and today's bytes
+  except for two unnegotiated additive keys the owner's rulings require: `config_options_full` (SC8, W7) and
+  `plan_path`/`plan_path_root` (PP10, W10). They are N1's only exceptions, and N1's goldens change in exactly two
+  phases: P11 (`session_config`) and P24 (`plan_path`), in Amendment C's numbering.
+* **AD34. The base for the Go flip.** P0 requires 0249 committed and `internal/event/event.go` clean at its base, so GF1
+  never compares against a moving file (W2a). There are 222 `event.Event{` literals in 45 non-test files
+  (`git grep -c` at this writing), so the producer moves are split per producer (PLAN Amendment C).
+
+#### New rows
+
+Struck above: N1, X13, A1, S5a, G6, N13, X2a, SC14 (8).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W12 | Owner ruling on the `ver` counter: **"Use the event's own sequence number (Recommended)"**, option text above | AD26 | A1a, X2b, X13a, X19 | theirs |
+| W2a | P0's base | 0249 committed; `internal/event/event.go` clean | P0's exit: `git status --porcelain -- internal/event/event.go` prints nothing; `git grep -n PlanKindFile -- internal` exits 1 | none |
+| A1a | A keyed type's event | Its version is its `seq`; no `ver` field on the wire | `TestCanonicalLineShape` (new, `wire_test`) | version keys with a separate counter from 1 |
+| X2b | A later snapshot with `delta.keyed` and the base held | A delta line: envelope, `key`, `base_seq` (the key's previous `seq`), ops, `state_hash` | `TestPlanDeltaShape` (new; corpus `deltas.jsonl`) | `base_seq` from another key |
+| X13a | An epoch change | Every key's first frame is a keyframe; the phone drops every held `seq` and base | `TestEpochChangeResetsKeys` (new); `epoch_drops_held_seq_test.dart` (new) | keep held `seq`s across epochs |
+| X19 | Rollback then upgrade under one epoch; the older daemon rewrote `history.json` without `state` | The rebuilt state's versions are the surviving events' `seq`s; the phone accepts every later keyframe; ~~a delta on a rebuilt base heals once~~ the next frame of a rebuilt key is full (X17) *(2026-11-29, Amendment D: wording corrected.)* | `TestRollbackUpgradeKeepsVersions` (new); `rollback_keyframe_test.dart` (new) | rebuild versions from a fresh counter |
+| S8 | `x-mcr-op-when` | `identified_plan` with `plan_removed` folds as `remove`; `session_config` with the marker as `replace`, without as `upsert` | `TestOpWhenFolds` (new; corpus cases in Go and Dart) | the generator ignores `x-mcr-op-when` |
+| S4b | `collaboration_mode` with an absent list or id | Folds as `upsert`: the old list and id kept | `TestOpKeywordsMatchTheReducers` case; corpus case `collaboration-absent-keeps` | mark it `set` |
+| S5b | The schema's plan bound against `maxPlanContent`, then the generated constant | Equal; `plans.go` uses the generated constant from P2 | `TestBoundKeywordsMatchConstants` (new, package `acpagent`) | change `maxPlanContent` by one |
+| S9 | `ConfigOptionsPartial` (`json:"-"`) | In the schema as `x-mcr-go-only`; generated in Go only; extracted by S1; compared by GF1 | `TestWireSchemaMatchesGoTypes` case; `wiregen_test.py` case | generate it with a JSON tag |
+| G6a | `wiregen-check-go` in the `go` job and `wiregen-check-dart` in the `flutter` job | Each prints its compared-file count and fails on zero or on drift | `TestWorkflowRunsWiregenCheck` (both jobs); `wiregen_test.py` zero-files case | `--dart` compares nothing and exits 0 |
+| N13a | The phone's inner WebSocket dial through the relay (`mcremote_client.dart:1271`) | Offers `permessage-deflate` | `ws_compression_test.dart` relay case (new) | pass `CompressionOptions.compressionOff` on the inner dial only |
+| N1a | `auth` with no `wire` | Today's bytes, except SC8's and PP10's additive keys; goldens change only in P11 and P24 | `TestNoWireOfferIsByteIdentical` (one golden per feature) | always emit `caps.wire` |
+| SC5a | `emitConfigOptions` with a nil list (no config, or a reply without the list) | Emits nothing; the keyed state's list unchanged | `TestNilConfigOptionsChangeNothing` (new) | treat nil as empty |
+| PP8a | A Windows-shaped path on a POSIX daemon (`C:\x\y.md`) | Base name split on `/` and `\`: `y.md`; a result with a drive letter sends nothing | `TestPlanPathDisplay` cases | split on `/` only |
+| PP13 | A relative `path` reaching `plans.go` | The base-name rule; root `outside` | `TestPlanPathDisplay` case | join it to `cwd` |
+| PP14 | A `path` equal to `cwd` or to the home directory | No `plan_path` | `TestPlanPathDisplay` cases | send `.` or `~` |
+
+Rows now: 133 live (124 − 8 struck + 17 above). Open: none. *(2026-11-29, Amendment D: 134 with row CL1.)*
+
+### Amendment D, 2026-11-29: accepted
+
+The final delta check returned APPROVABLE. The owner's ruling, AskUserQuestion, 2026-11-29, quoted exactly: **"Approve; build after 0249 commits (Recommended)"**. Option text: "P0 begins once 0249 is in and go-shared's plant tool exists; one full review per phase, then delta checks." This record is `accepted`.
+
+The reviewer's two mechanical notes:
+
+* X19's outcome reads "the next frame of a rebuilt key is full", not "heals once": a rebuilt state holds no
+  previous version, so X17 sends the full frame. Struck and corrected in place.
+* A `/clear` clears the keyed state with the history, as today: the session manager saves an empty history
+  (`internal/session/manager.go:1356-1360`), and AD10's saved `state` goes with it. `seq` continues past the cleared
+  events (`manager.go:1352`, `priorSeq`), so the next live frames carry higher `seq`s and the phone accepts them.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| CL1 | A `/clear` of a session with keyed state | The keyed state empties with the history, and the saved `history.json` holds no `state`; the next keyed frames carry `seq`s above every earlier one, and the phone accepts them as keyframes | `TestClearEmptiesKeyedState` (new); `clear_keyframe_test.dart` (new) | keep the keyed state across `/clear` |
+
+Rows now: 134 live (133 + CL1). Open: none.
+
+### Amendment E, 2026-12-01: re-grounded at `cee7de74` before P1
+
+The owner started the build, quoted exactly: "yes, start 0251". The PLAN's P0 re-grounded every line this record cites
+at `cee7de74` (`master`), which carries 0249 (v0.27.0) and 0253. No decision changes. The facts below correct what
+this record asserts; the original text stands and is read through this list.
+
+* **Moved or miscounted lines.** `internal/event/event.go` is 910 lines, not 911, and `type Event struct` is at
+  `:651`. `apps/mobile/lib/data/protocol/models.dart` is 3,205 lines, and `SessionEvent.fromJson` is at `:3046`.
+  `make test-scripts` is at `Makefile:682`, not `:667`. In `.github/workflows/ci.yml` the `flutter` job starts at
+  `:384`, not `:379`, and Flutter is set up at `:395-399`, not `:391`; the `go` job (`:42`) and its Go setup (`:91`)
+  are unchanged. The `ci.yml` lines were already off when this record was drafted, because the file has not changed
+  since `5ace3995`.
+* **Lines that hold.** Every other cited line holds at `cee7de74`. They include `IsControl` (`event.go:204`),
+  `plan_removed` (`:807`), `ClassOf` (`retention.go:57-117`), the three eviction loops, `maxPlanContent`
+  (`plans.go:21`), `emitConfigOptions` and both of its early returns (`session.go:2503`, `:2504`, `:2541-2543`), the nil
+  callers (`acpagent.go:1170`, `:1196`; `session.go:1191`), the `/clear` path (`manager.go:1352-1360`), the dial sites
+  (`mcremote_client.dart:1155`, `:1271`), and both guide merge sentences. `enforceHistoryBudgetLocked` is declared at
+  `manager.go:361`, and `:380-394` is its loop.
+* **Literals.** `git grep -c 'event\.Event{'` over non-test Go files still finds 222 literals in 45 files, split per
+  producer as AD34 says.
+* **W2 and W2a hold.** `git grep -n PlanKindFile -- internal` and `git grep -n PlanURI -- internal` each exit 1.
+  `internal/event/event.go` is clean, and its last commit is `e76732ba` (0249, tagged v0.27.0).
+* **The gobble fixture.** 0249 replaced `internal/provider/gobble/testdata/wire/0.4.0/` with `0.12.0/`, and gobble
+  0.12.0 is the supported minimum. The 0.4.0 figures in "The measured case for deltas" are history and stand. Any phase
+  that seeds the corpus from a gobble capture uses `0.12.0/frames.jsonl`.
+* **AD24's go-shared record** is go-shared 0004 (`0004-MADR-house-the-plant-tool.md`). Its `scripts/plant.py` at
+  go-shared `9b49120` judges plants that run Go tests. The tool still refuses command plants (go-shared 0004-PLAN
+  P2a) and race or host plants (P2b), with "command plants are built in 0004-PLAN P2a".
+* **0253** removed the linux/arm64 and windows/arm64 build targets. No line this record cites is affected.
+
+The missing-cases review of P1 and P2 is in the PLAN (execution record, 2026-12-01). Any case the owner rules there
+becomes a row here.
