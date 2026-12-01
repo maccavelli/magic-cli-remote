@@ -77,6 +77,13 @@ Full contract: [protocol-v2.md](guides/protocol-v2.md).
 
 Sessions are owned by the device that created them. Handoff is `session.release` then `session.claim` (optional `to_device_id`).
 
+`schema/mcremote-wire.schema.json` (JSON Schema 2020-12) describes the wire. Its struct definitions are extracted from
+the Go types: `event.Event` and every `…Payload` in `internal/protocol`. Each event type has a variant, and each
+variant carries its delivery, retention and merge rule as `x-mcr-*` keywords. The tests in `internal/wire` fail when
+the schema stops matching the Go types, `IsControl`, `ClassOf` or the op oracle in `testdata/wire-ops.json`. Nothing
+is generated from it yet; Go is still the source
+([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
+
 ## Providers
 
 Registered adapters: **gobble**, **grok**, **opencode**, **codex**, **kilo**, and **fake**
@@ -126,4 +133,6 @@ apps/mobile Flutter companion
 configs/    example YAML
 deploy/     systemd and launchd unit examples
 docs/       this tree
+schema/     the wire's JSON Schema
+testdata/   data the wire schema's tests read
 ```

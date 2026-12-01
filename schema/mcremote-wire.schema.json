@@ -1,0 +1,5548 @@
+{
+  "$defs": {
+    "event": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/variant.agent_notice"
+        },
+        {
+          "$ref": "#/$defs/variant.approval_summary"
+        },
+        {
+          "$ref": "#/$defs/variant.artifact"
+        },
+        {
+          "$ref": "#/$defs/variant.assistant_message_chunk"
+        },
+        {
+          "$ref": "#/$defs/variant.available_commands"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_model_reroute"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_model_verification"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_progress"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_terminal_interaction"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_unsupported_item"
+        },
+        {
+          "$ref": "#/$defs/variant.codex_warning"
+        },
+        {
+          "$ref": "#/$defs/variant.collaboration_mode"
+        },
+        {
+          "$ref": "#/$defs/variant.compaction"
+        },
+        {
+          "$ref": "#/$defs/variant.diagnostics_changed"
+        },
+        {
+          "$ref": "#/$defs/variant.engine_result"
+        },
+        {
+          "$ref": "#/$defs/variant.error"
+        },
+        {
+          "$ref": "#/$defs/variant.identified_plan"
+        },
+        {
+          "$ref": "#/$defs/variant.notice"
+        },
+        {
+          "$ref": "#/$defs/variant.permission_request"
+        },
+        {
+          "$ref": "#/$defs/variant.permission_resolved"
+        },
+        {
+          "$ref": "#/$defs/variant.plan"
+        },
+        {
+          "$ref": "#/$defs/variant.question_request"
+        },
+        {
+          "$ref": "#/$defs/variant.question_resolved"
+        },
+        {
+          "$ref": "#/$defs/variant.remote_commands"
+        },
+        {
+          "$ref": "#/$defs/variant.session_capabilities"
+        },
+        {
+          "$ref": "#/$defs/variant.session_config"
+        },
+        {
+          "$ref": "#/$defs/variant.session_goal"
+        },
+        {
+          "$ref": "#/$defs/variant.session_mode"
+        },
+        {
+          "$ref": "#/$defs/variant.session_status"
+        },
+        {
+          "$ref": "#/$defs/variant.session_title"
+        },
+        {
+          "$ref": "#/$defs/variant.subagents"
+        },
+        {
+          "$ref": "#/$defs/variant.thought_chunk"
+        },
+        {
+          "$ref": "#/$defs/variant.tool_call"
+        },
+        {
+          "$ref": "#/$defs/variant.tool_call_update"
+        },
+        {
+          "$ref": "#/$defs/variant.transcript_remove"
+        },
+        {
+          "$ref": "#/$defs/variant.turn_complete"
+        },
+        {
+          "$ref": "#/$defs/variant.usage_update"
+        },
+        {
+          "$ref": "#/$defs/variant.user_message"
+        }
+      ],
+      "x-mcr-open": true
+    },
+    "event.ApprovalItem": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "tool_name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "data": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "filename": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "mime": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "url": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.AttachmentInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.AvailableCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "hint": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.Capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "type": "boolean"
+        },
+        "close_session": {
+          "type": "boolean"
+        },
+        "embedded_context": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "boolean"
+        },
+        "list_sessions": {
+          "type": "boolean"
+        },
+        "load_session": {
+          "type": "boolean"
+        },
+        "mcp_acp": {
+          "type": "boolean"
+        },
+        "mcp_http": {
+          "type": "boolean"
+        },
+        "mcp_sse": {
+          "type": "boolean"
+        },
+        "share": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "share_state": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "shell": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "skill_refresh": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "workspace_read": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.CodexPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "from_model": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "resolved": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "title": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "to_model": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.CollaborationMode": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.ConfigOption": {
+      "additionalProperties": false,
+      "properties": {
+        "bool_value": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "category": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "current_value": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "select",
+            "boolean"
+          ],
+          "type": "string",
+          "x-mcr-open": true
+        },
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/event.ConfigOptionValue"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.ConfigOptionValue": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.Event": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "allow_decline": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "approval_group_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "approvals": {
+          "items": {
+            "$ref": "#/$defs/event.ApprovalItem"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "approvals_reviewer": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "artifact": {
+          "$ref": "#/$defs/event.Artifact",
+          "x-mcr-omit": "empty"
+        },
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/event.AttachmentInfo"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/event.Capabilities",
+          "x-mcr-omit": "empty"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.CodexPayload",
+          "x-mcr-omit": "empty"
+        },
+        "collaboration_modes": {
+          "items": {
+            "$ref": "#/$defs/event.CollaborationMode"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/event.AvailableCommand"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "compaction_error": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "compaction_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "compaction_status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "compaction_summary": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "compaction_truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "config_options": {
+          "items": {
+            "$ref": "#/$defs/event.ConfigOption"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "current_collaboration_mode_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "current_mode_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "device_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "diffs": {
+          "items": {
+            "$ref": "#/$defs/event.ToolDiff"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/event.PlanEntry"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "error": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "error_kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "goal": {
+          "$ref": "#/$defs/event.Goal",
+          "x-mcr-omit": "empty"
+        },
+        "limit_code": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "limit_provider": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "limit_scope": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "limit_window_minutes": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "modes": {
+          "items": {
+            "$ref": "#/$defs/event.SessionMode"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "native_message_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "native_part_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "notice_description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "notice_severity": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "notice_title": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "option_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/event.PermissionOption"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "permission_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "plan_content": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "plan_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "plan_kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "plan_removed": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "plan_truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "question_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/event.QuestionItem"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "remote_commands": {
+          "items": {
+            "$ref": "#/$defs/event.RemoteCommand"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "remove_from_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "remove_to_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "remove_turns": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "replace": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "replay": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "result_method": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "retry_at": {
+          "format": "date-time",
+          "type": "string",
+          "x-mcr-omit": "zero"
+        },
+        "seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "steer_message": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "stop_reason": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "subagents": {
+          "items": {
+            "$ref": "#/$defs/event.SubagentInfo"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "timed_out": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "title_generated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "tool_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "tool_kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "tool_name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "type": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/event.Usage",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.Goal": {
+      "additionalProperties": false,
+      "properties": {
+        "objective": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "token_budget": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "token_usage": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.PermissionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        },
+        "option_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.PlanEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "type": "string",
+          "x-mcr-open": true
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed"
+          ],
+          "type": "string",
+          "x-mcr-open": true
+        }
+      },
+      "type": "object"
+    },
+    "event.QuestionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "custom": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "default": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "format": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "header": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "max": {
+          "type": "number",
+          "x-mcr-omit": "empty"
+        },
+        "max_items": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "max_length": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "min": {
+          "type": "number",
+          "x-mcr-omit": "empty"
+        },
+        "min_items": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "min_length": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "multiple": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "optional": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/event.PermissionOption"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "pattern": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "secret": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.RemoteCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "hint": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.SessionCost": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.SessionMode": {
+      "additionalProperties": false,
+      "properties": {
+        "dangerous": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.SubagentInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "event.ToolDiff": {
+      "additionalProperties": false,
+      "properties": {
+        "new_text": {
+          "type": "string"
+        },
+        "old_text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "event.Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "cache_write": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "cost_usd": {
+          "type": "number",
+          "x-mcr-omit": "empty"
+        },
+        "input": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "output": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "reasoning": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "session_cost": {
+          "$ref": "#/$defs/event.SessionCost",
+          "x-mcr-omit": "empty"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "used": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "picker.ModelInputs": {
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "image": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "pdf": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "text": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "video": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "picker.Option": {
+      "additionalProperties": false,
+      "properties": {
+        "attachment": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "enabled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "group": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "inputs": {
+          "$ref": "#/$defs/picker.ModelInputs",
+          "x-mcr-omit": "empty"
+        },
+        "label": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "meta": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "reasoning": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "thinking_levels": {
+          "items": {
+            "$ref": "#/$defs/picker.ThinkingLevel"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "toolcall": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "picker.ThinkingLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AgentSessionsListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AgentSessionsResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/provider.AgentSessionMeta"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AgentsListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthCatalogPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "total": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "upstreams": {
+          "items": {
+            "$ref": "#/$defs/protocol.UpstreamAuthPayload"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthCatalogRequestPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "offset": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthInputConditionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "op": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthInputOptionPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "hint": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "label": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthInputPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/protocol.AuthInputOptionPayload"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "placeholder": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "required": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "type": {
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/protocol.AuthInputConditionPayload",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthMethodPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "configured": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/protocol.AuthInputPayload"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "label": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthOKPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "caps": {
+          "$ref": "#/$defs/protocol.Caps",
+          "x-mcr-omit": "empty"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "device_name": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "home_dir": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "protocol": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "resume_failed": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "resume_token": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "resumed": {
+          "$ref": "#/$defs/protocol.ResumedPayload",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "codex_surface_version": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "protocols": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "resume": {
+          "$ref": "#/$defs/protocol.AuthResumePayload",
+          "x-mcr-omit": "empty"
+        },
+        "resume_window_ms": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.AuthResumePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "sessions": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.Caps": {
+      "additionalProperties": false,
+      "properties": {
+        "codex_surface": {
+          "$ref": "#/$defs/protocol.CodexSurfaceCaps",
+          "x-mcr-omit": "empty"
+        },
+        "epoch": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "history_budget_bytes": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "history_ring": {
+          "type": "integer"
+        },
+        "max_frame_bytes": {
+          "type": "integer"
+        },
+        "ping_interval_ms": {
+          "type": "integer"
+        },
+        "protocol": {
+          "type": "integer"
+        },
+        "provider_auth": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "provider_auth_transactions": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "read_deadline_ms": {
+          "type": "integer"
+        },
+        "receipts": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "resume": {
+          "$ref": "#/$defs/protocol.ResumeCaps",
+          "x-mcr-omit": "empty"
+        },
+        "tls_resumed": {
+          "type": "boolean"
+        },
+        "ws_ping_resets_deadline": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ClearCredentialPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "method_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "upstream_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexExecutionReadPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "after_sequence": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "environment_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "terminal_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexExecutionReadResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "environment_info": {
+          "$ref": "#/$defs/provider.EnvironmentInfo",
+          "x-mcr-omit": "empty"
+        },
+        "environment_status": {
+          "$ref": "#/$defs/provider.EnvironmentStatus",
+          "x-mcr-omit": "empty"
+        },
+        "environments": {
+          "items": {
+            "$ref": "#/$defs/provider.ExecutionEnvironment"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "output": {
+          "items": {
+            "$ref": "#/$defs/provider.TerminalOutput"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "sequence_gap": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "terminals": {
+          "items": {
+            "$ref": "#/$defs/provider.TerminalInfo"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexExecutionWritePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "close_stdin": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "cols": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "command": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "confirm": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "data_base64": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "disable_environment": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "environment_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "output_bytes_cap": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "permission_profile_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "rows": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "runtime_workspace_roots": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "terminal_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "tty": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexExecutionWriteResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "exec": {
+          "$ref": "#/$defs/provider.ExecResult",
+          "x-mcr-omit": "empty"
+        },
+        "execution": {
+          "$ref": "#/$defs/provider.ExecutionResult",
+          "x-mcr-omit": "empty"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "process": {
+          "$ref": "#/$defs/provider.ProcessInfo",
+          "x-mcr-omit": "empty"
+        },
+        "stopped": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexPermissionsWritePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "profile_id": {
+          "type": "string"
+        },
+        "reviewer": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexSurfaceCaps": {
+      "additionalProperties": false,
+      "properties": {
+        "experimental": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "max_binary_chunk_bytes": {
+          "type": "integer"
+        },
+        "max_page_size": {
+          "type": "integer"
+        },
+        "max_text_bytes": {
+          "type": "integer"
+        },
+        "operations": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexTerminalOutputPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "output": {
+          "$ref": "#/$defs/provider.TerminalOutput"
+        },
+        "session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexThreadsReadPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "cursor": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "limit": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "term": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thread_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexThreadsReadResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "delete_preview": {
+          "$ref": "#/$defs/provider.ThreadDeletePreview",
+          "x-mcr-omit": "empty"
+        },
+        "projects": {
+          "$ref": "#/$defs/provider.ProjectPage",
+          "x-mcr-omit": "empty"
+        },
+        "sections": {
+          "$ref": "#/$defs/provider.ThreadSectionPage",
+          "x-mcr-omit": "empty"
+        },
+        "threads": {
+          "$ref": "#/$defs/provider.NativeThreadPage",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexThreadsWritePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "appearance_set": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "before_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "color": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "confirm": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "icon": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "project_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "project_set": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "roots": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "section_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thread_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thread_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CodexThreadsWriteResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "delete": {
+          "$ref": "#/$defs/provider.ThreadDeleteResult",
+          "x-mcr-omit": "empty"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "project": {
+          "$ref": "#/$defs/provider.Project",
+          "x-mcr-omit": "empty"
+        },
+        "section": {
+          "$ref": "#/$defs/provider.ThreadSection",
+          "x-mcr-omit": "empty"
+        },
+        "thread": {
+          "$ref": "#/$defs/provider.AgentSessionMeta",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.CommandsListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.DeviceFlowPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "expires_in": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "flow_id": {
+          "type": "string"
+        },
+        "interval": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "upstream_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "user_code": {
+          "type": "string"
+        },
+        "verification_uri": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.DeviceFlowResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "backup_state": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "error": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "error_kind": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "flow_id": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "recovery_available": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "retryable": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "state": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.DeviceFlowUpdatePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "flow_id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.DeviceInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "self": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.DevicesListResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/protocol.DeviceInfo"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.Envelope": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "payload": {
+          "x-mcr-omit": "empty",
+          "x-mcr-raw": true
+        },
+        "token": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "type": {
+          "enum": [
+            "agent_sessions.list",
+            "agent_sessions.list_result",
+            "agents.list",
+            "agents.list_result",
+            "auth",
+            "auth_error",
+            "auth_ok",
+            "codex.doctor.result",
+            "codex.doctor.run",
+            "codex.execution.read",
+            "codex.execution.read_result",
+            "codex.execution.write",
+            "codex.execution.write_result",
+            "codex.permissions.result",
+            "codex.permissions.write",
+            "codex.runtime.read",
+            "codex.runtime.result",
+            "codex.terminal.output",
+            "codex.threads.read",
+            "codex.threads.read_result",
+            "codex.threads.write",
+            "codex.threads.write_result",
+            "commands.list",
+            "commands.list_result",
+            "devices.list",
+            "devices.list_result",
+            "error",
+            "event",
+            "models.list",
+            "models.list_result",
+            "oauth.cancel",
+            "oauth.device_flow",
+            "oauth.device_flow_result",
+            "oauth.device_flow_update",
+            "ok",
+            "pair.claim",
+            "pair_error",
+            "pair_ok",
+            "permission.receipt",
+            "permission.receipt_request",
+            "permission.respond",
+            "ping",
+            "pong",
+            "projects.list",
+            "projects.list_result",
+            "provider.auth_catalog",
+            "provider.auth_catalog_result",
+            "provider.auth_status",
+            "provider.clear_credential",
+            "provider.set_active_upstream",
+            "provider.set_credential",
+            "provider.start_auth",
+            "providers.list",
+            "providers.list_result",
+            "providers.prewarm",
+            "providers.set_prewarm",
+            "question.respond",
+            "receipts.list",
+            "receipts.list_result",
+            "session.cancel",
+            "session.claim",
+            "session.close",
+            "session.create",
+            "session.created",
+            "session.delete",
+            "session.diagnostics",
+            "session.diagnostics_result",
+            "session.diff",
+            "session.diff_result",
+            "session.fork",
+            "session.history",
+            "session.history_result",
+            "session.list",
+            "session.list_result",
+            "session.pending_asks",
+            "session.pending_asks_result",
+            "session.prompt",
+            "session.refresh_skills",
+            "session.release",
+            "session.rename",
+            "session.rename_result",
+            "session.revert",
+            "session.set_collaboration_mode",
+            "session.set_config_option",
+            "session.set_mode",
+            "session.share",
+            "session.share_result",
+            "session.share_state",
+            "session.share_state_result",
+            "session.shell",
+            "session.tool_output",
+            "session.tool_output_result",
+            "session.unrevert",
+            "session.unshare",
+            "workspace.list",
+            "workspace.list_result",
+            "workspace.read",
+            "workspace.read_result",
+            "workspace.search",
+            "workspace.search_result"
+          ],
+          "type": "string",
+          "x-mcr-open": false
+        },
+        "v": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ErrorPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "agent_sessions_list_failed",
+            "already_authed",
+            "auth_failed",
+            "bad_agent",
+            "bad_json",
+            "bad_payload",
+            "bad_version",
+            "binary_content",
+            "client_key_mismatch",
+            "client_key_required",
+            "codex_execution_read_failed",
+            "codex_execution_write_failed",
+            "codex_threads_read_failed",
+            "codex_threads_write_failed",
+            "collaboration_mode_invalid",
+            "collaboration_mode_unsupported",
+            "config_write_failed",
+            "confirm_required",
+            "create_failed",
+            "credential_conflict",
+            "credential_failed",
+            "credential_not_accepted",
+            "deadline_exceeded",
+            "devices_list_failed",
+            "diagnostic_failed",
+            "engine_unavailable",
+            "expired",
+            "instance_busy",
+            "invalid_code",
+            "invalid_command",
+            "invalid_key",
+            "invalid_path",
+            "invalid_query",
+            "invalid_token",
+            "method_unsupported",
+            "native_unavailable",
+            "not_found",
+            "outcome_unknown",
+            "path_escape",
+            "path_symlink",
+            "permission_denied",
+            "permission_failed",
+            "persist_failed",
+            "projects_list_failed",
+            "provider_auth_busy",
+            "provider_busy",
+            "provider_not_ready",
+            "provider_unavailable",
+            "question_failed",
+            "question_invalid",
+            "rate_limited",
+            "receipts_list_failed",
+            "recovery_required",
+            "result_too_large",
+            "retry_no_result",
+            "session_cancel_failed",
+            "session_cancel_timeout",
+            "session_claim_failed",
+            "session_close_failed",
+            "session_create_failed",
+            "session_delete_failed",
+            "session_diagnostics_failed",
+            "session_diff_failed",
+            "session_forbidden",
+            "session_fork_failed",
+            "session_history_failed",
+            "session_limit",
+            "session_list_failed",
+            "session_not_live",
+            "session_not_released",
+            "session_prompt_failed",
+            "session_refresh_skills_failed",
+            "session_release_failed",
+            "session_rename_failed",
+            "session_revert_failed",
+            "session_set_config_failed",
+            "session_set_mode_failed",
+            "session_share_failed",
+            "session_shell_failed",
+            "session_unrevert_failed",
+            "set_collaboration_mode_failed",
+            "share_disabled",
+            "shell_disabled",
+            "shutting_down",
+            "too_many_sign_ins",
+            "tool_output_not_found",
+            "turn_busy",
+            "unauthorized",
+            "unavailable",
+            "unknown_provider",
+            "unknown_type",
+            "unsupported",
+            "unsupported_backend",
+            "workspace_failed"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.EventPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/event.Event"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ModelsListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "model_provider": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ModelsResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_custom": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "default_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max_select": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "min_select": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "model_provider": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/picker.Option"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.OAuthCancelPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "flow_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PairClaimPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "codex_surface_version": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "protocols": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PairOKPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "caps": {
+          "$ref": "#/$defs/protocol.Caps",
+          "x-mcr-omit": "empty"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "device_name": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "protocol": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PermissionReceiptPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "jws": {
+          "type": "string"
+        },
+        "permission_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PermissionReceiptRequestPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "permission_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "statement": {
+          "x-mcr-raw": true
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PermissionRespondPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "cancelled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "option_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "permission_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProjectsListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProjectsResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/provider.ProjectMeta"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.PromptAttachment": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProviderAuthPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "active_upstream": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "backup_state": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "recovery_available": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "status": {
+          "type": "string"
+        },
+        "upstream_switch_unsupported": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "upstreams": {
+          "items": {
+            "$ref": "#/$defs/protocol.UpstreamAuthPayload"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProviderInfoPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "$ref": "#/$defs/protocol.ProviderAuthPayload",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "prewarm": {
+          "type": "boolean"
+        },
+        "ready": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProvidersPrewarmPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "prewarm": {
+          "type": "boolean"
+        },
+        "provider_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProvidersResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/protocol.ProviderInfoPayload"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ProvidersSetPrewarmPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "prewarm": {
+          "type": "boolean"
+        },
+        "provider_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.QuestionRespondPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object",
+          "x-mcr-legacy": [
+            {
+              "items": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            }
+          ],
+          "x-mcr-omit": "empty"
+        },
+        "cancelled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "declined": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "question_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ReceiptsListResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/session.ReceiptEntry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ResumeCaps": {
+      "additionalProperties": false,
+      "properties": {
+        "window_ms": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.ResumedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "sessions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/protocol.SeqBoundsPayload"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SeqBoundsPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "first_seq": {
+          "type": "integer"
+        },
+        "latest_seq": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionCreatePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "agent_session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "approvals_reviewer": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "model": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "permission_profile_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thinking_level": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionDiagnosticsResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "diagnostics": {
+          "$ref": "#/$defs/provider.Diagnostics"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionDiffPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionDiffResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "base_sha": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "scope": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionForkPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "last_turn_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "message_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionHistoryPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "before_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "limit": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "newest": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "since_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionHistoryResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/event.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "first_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "latest_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "next_since_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "prev_before_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionIDPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionListResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "degraded": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "epoch": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "seqs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/protocol.SeqBoundsPayload"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/session.Meta"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "skipped": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionPendingAsksResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/event.Event"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionPromptPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "attachments": {
+          "items": {
+            "$ref": "#/$defs/protocol.PromptAttachment"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionRefreshSkillsPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionReleasePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "to_device_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionRenamePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionRenameResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session": {
+          "$ref": "#/$defs/session.Meta"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionRevertPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "part_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionSetCollaborationPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "mode_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionSetConfigPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "option_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionSetModePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "mode_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionSharePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionShareStateResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "disabled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionShellPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionToolOutputPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "tool_call_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionToolOutputResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "diffs": {
+          "items": {
+            "$ref": "#/$defs/event.ToolDiff"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "tool_call_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SessionUnrevertPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SetActiveUpstreamPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "type": "string"
+        },
+        "upstream_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.SetCredentialPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "method_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        },
+        "upstream_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.StartAuthPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "method_id": {
+          "type": "string"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "upstream_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.UpstreamAuthPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "methods": {
+          "items": {
+            "$ref": "#/$defs/protocol.AuthMethodPayload"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceListPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceListResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/provider.WorkspaceEntry"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceReadPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceReadResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceSearchPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "protocol.WorkspaceSearchResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "cap": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/provider.WorkspaceMatch"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.AgentSessionMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "aggregate": {
+          "$ref": "#/$defs/provider.AgentSessionUsage",
+          "x-mcr-omit": "empty"
+        },
+        "archived": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string",
+          "x-mcr-omit": "zero"
+        },
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "forked_from_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "loaded": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "model_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "native_status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "parent_thread_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "pinned": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "preview": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "project_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "section_color": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "section_icon": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "section_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "section_name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "source": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thinking_level": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thinking_mutability": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "title": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string",
+          "x-mcr-omit": "zero"
+        }
+      },
+      "type": "object"
+    },
+    "provider.AgentSessionUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "cache_write": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "cost_usd": {
+          "type": "number",
+          "x-mcr-omit": "empty"
+        },
+        "input": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "output": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "reasoning": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.Diagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "default_branch": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "formatters": {
+          "items": {
+            "$ref": "#/$defs/provider.FormatterInfo"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "lsp": {
+          "items": {
+            "$ref": "#/$defs/provider.LSPStatus"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "mcp": {
+          "items": {
+            "$ref": "#/$defs/provider.MCPServerStatus"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/provider.SkillInfo"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "vcs": {
+          "$ref": "#/$defs/provider.VCSStatusSummary",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.EnvironmentInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "shell_name": {
+          "type": "string"
+        },
+        "shell_path": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.EnvironmentStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ExecResult": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_class": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "stderr": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "stdout": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ExecutionEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "runtime_workspace_roots": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ExecutionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_class": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "started": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "provider.FormatterInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "extensions": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.LSPStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.MCPServerStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.NativeThreadPage": {
+      "additionalProperties": false,
+      "properties": {
+        "backwards_cursor": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "next_cursor": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "source": {
+          "type": "string"
+        },
+        "threads": {
+          "items": {
+            "$ref": "#/$defs/provider.AgentSessionMeta"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ProcessInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_class": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.Project": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string",
+          "x-mcr-omit": "zero"
+        },
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "roots": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string",
+          "x-mcr-omit": "zero"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ProjectMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "worktree": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ProjectPage": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "integer"
+        },
+        "next_cursor": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/provider.Project"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "truncated": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.SkillInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.TerminalInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "audit_class": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "command": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "exit_code": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "generation": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "native": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "thread_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "tty": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.TerminalOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "cap_reached": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "data": {
+          "contentEncoding": "base64",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sequence": {
+          "type": "integer"
+        },
+        "stream": {
+          "type": "string"
+        },
+        "terminal_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ThreadDeletePreview": {
+      "additionalProperties": false,
+      "properties": {
+        "descendant_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "has_loaded_descendants": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ThreadDeleteResult": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        },
+        "descendant_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "failed_descendant_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "partial": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "reconciled": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ThreadSection": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "icon": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.ThreadSectionPage": {
+      "additionalProperties": false,
+      "properties": {
+        "next_cursor": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/provider.ThreadSection"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "provider.VCSStatusSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "additions": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "deleted": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "deletions": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "modified": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "provider.WorkspaceEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "ignored": {
+          "type": "boolean",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "provider.WorkspaceMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "line": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "path": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "receipt.ChainLink": {
+      "additionalProperties": false,
+      "properties": {
+        "prev_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "receipt.ResourceDescriptor": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "receipt.Statement": {
+      "additionalProperties": false,
+      "properties": {
+        "_type": {
+          "type": "string"
+        },
+        "chain": {
+          "$ref": "#/$defs/receipt.ChainLink"
+        },
+        "predicate": {
+          "x-mcr-raw": true
+        },
+        "predicateType": {
+          "type": "string"
+        },
+        "subject": {
+          "items": {
+            "$ref": "#/$defs/receipt.ResourceDescriptor"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "session.Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-mcr-omit": "empty"
+        },
+        "agent_session_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "approvals_reviewer": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "cached_tokens": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "collaboration_mode_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "handoff_nonce": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "id": {
+          "type": "string"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "last_seq": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "mode_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "model": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "name": {
+          "type": "string"
+        },
+        "name_source": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "output_tokens": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "owner_device_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "pending_handoff_to": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "permission_profile_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "personality": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "service_tier": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_cost": {
+          "$ref": "#/$defs/event.SessionCost",
+          "x-mcr-omit": "empty"
+        },
+        "status": {
+          "type": "string"
+        },
+        "thinking_level": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "thinking_mutability": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "turns": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "session.ReceiptEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "jws": {
+          "type": "string"
+        },
+        "statement": {
+          "$ref": "#/$defs/receipt.Statement",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "type": "object"
+    },
+    "variant.agent_notice": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "notice_description": {
+          "$ref": "#/$defs/event.Event/properties/notice_description"
+        },
+        "notice_severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "notice_title": {
+          "$ref": "#/$defs/event.Event/properties/notice_title"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "agent_notice"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "content"
+    },
+    "variant.approval_summary": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "approval_group_id": {
+          "$ref": "#/$defs/event.Event/properties/approval_group_id"
+        },
+        "approvals": {
+          "$ref": "#/$defs/event.Event/properties/approvals"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "approval_summary"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "approval_group_id",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "artifact": {
+          "$ref": "#/$defs/event.Event/properties/artifact"
+        },
+        "native_message_id": {
+          "$ref": "#/$defs/event.Event/properties/native_message_id"
+        },
+        "native_part_id": {
+          "$ref": "#/$defs/event.Event/properties/native_part_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "artifact"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "content"
+    },
+    "variant.assistant_message_chunk": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "native_message_id": {
+          "$ref": "#/$defs/event.Event/properties/native_message_id"
+        },
+        "native_part_id": {
+          "$ref": "#/$defs/event.Event/properties/native_part_id"
+        },
+        "replace": {
+          "$ref": "#/$defs/event.Event/properties/replace"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "type": {
+          "const": "assistant_message_chunk"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "droppable",
+      "x-mcr-op": "append",
+      "x-mcr-retention": "content"
+    },
+    "variant.available_commands": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "commands": {
+          "$ref": "#/$defs/event.Event/properties/commands"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "available_commands"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "droppable",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.codex_model_reroute": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_model_reroute"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "content"
+    },
+    "variant.codex_model_verification": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_model_verification"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.codex_progress": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_progress"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "progress"
+    },
+    "variant.codex_terminal_interaction": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_terminal_interaction"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "content"
+    },
+    "variant.codex_unsupported_item": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_unsupported_item"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "progress"
+    },
+    "variant.codex_warning": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "codex": {
+          "$ref": "#/$defs/event.Event/properties/codex"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "codex_warning"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "codex.key",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.collaboration_mode": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "collaboration_modes": {
+          "$ref": "#/$defs/event.Event/properties/collaboration_modes"
+        },
+        "current_collaboration_mode_id": {
+          "$ref": "#/$defs/event.Event/properties/current_collaboration_mode_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "collaboration_mode"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.compaction": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "compaction_error": {
+          "$ref": "#/$defs/event.Event/properties/compaction_error"
+        },
+        "compaction_id": {
+          "$ref": "#/$defs/event.Event/properties/compaction_id"
+        },
+        "compaction_status": {
+          "$ref": "#/$defs/event.Event/properties/compaction_status"
+        },
+        "compaction_summary": {
+          "$ref": "#/$defs/event.Event/properties/compaction_summary"
+        },
+        "compaction_truncated": {
+          "$ref": "#/$defs/event.Event/properties/compaction_truncated"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "compaction"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "compaction_id",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "content"
+    },
+    "variant.diagnostics_changed": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "diagnostics_changed"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "droppable",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.engine_result": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "result_method": {
+          "$ref": "#/$defs/event.Event/properties/result_method"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "engine_result"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.error": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "error": {
+          "$ref": "#/$defs/event.Event/properties/error"
+        },
+        "error_kind": {
+          "$ref": "#/$defs/event.Event/properties/error_kind"
+        },
+        "limit_code": {
+          "$ref": "#/$defs/event.Event/properties/limit_code"
+        },
+        "limit_provider": {
+          "$ref": "#/$defs/event.Event/properties/limit_provider"
+        },
+        "limit_scope": {
+          "$ref": "#/$defs/event.Event/properties/limit_scope"
+        },
+        "limit_window_minutes": {
+          "$ref": "#/$defs/event.Event/properties/limit_window_minutes"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "retry_at": {
+          "$ref": "#/$defs/event.Event/properties/retry_at"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "steer_message": {
+          "$ref": "#/$defs/event.Event/properties/steer_message"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "error"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.identified_plan": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "entries": {
+          "$ref": "#/$defs/event.Event/properties/entries"
+        },
+        "plan_content": {
+          "$ref": "#/$defs/event.Event/properties/plan_content",
+          "x-mcr-bound": 32768
+        },
+        "plan_id": {
+          "$ref": "#/$defs/event.Event/properties/plan_id"
+        },
+        "plan_kind": {
+          "enum": [
+            "items",
+            "markdown"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "plan_removed": {
+          "$ref": "#/$defs/event.Event/properties/plan_removed"
+        },
+        "plan_truncated": {
+          "$ref": "#/$defs/event.Event/properties/plan_truncated"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "identified_plan"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "plan_id",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "progress"
+    },
+    "variant.notice": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "notice"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.permission_request": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "options": {
+          "$ref": "#/$defs/event.Event/properties/options"
+        },
+        "permission_id": {
+          "$ref": "#/$defs/event.Event/properties/permission_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "tool_name": {
+          "$ref": "#/$defs/event.Event/properties/tool_name"
+        },
+        "type": {
+          "const": "permission_request"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.permission_resolved": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "device_id": {
+          "$ref": "#/$defs/event.Event/properties/device_id"
+        },
+        "option_id": {
+          "$ref": "#/$defs/event.Event/properties/option_id"
+        },
+        "permission_id": {
+          "$ref": "#/$defs/event.Event/properties/permission_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "timed_out": {
+          "$ref": "#/$defs/event.Event/properties/timed_out"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "permission_resolved"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.plan": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "entries": {
+          "$ref": "#/$defs/event.Event/properties/entries"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "plan"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "progress"
+    },
+    "variant.question_request": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "allow_decline": {
+          "$ref": "#/$defs/event.Event/properties/allow_decline"
+        },
+        "question_id": {
+          "$ref": "#/$defs/event.Event/properties/question_id"
+        },
+        "questions": {
+          "$ref": "#/$defs/event.Event/properties/questions"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "type": {
+          "const": "question_request"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.question_resolved": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "question_id": {
+          "$ref": "#/$defs/event.Event/properties/question_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "timed_out": {
+          "$ref": "#/$defs/event.Event/properties/timed_out"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "question_resolved"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.remote_commands": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "remote_commands": {
+          "$ref": "#/$defs/event.Event/properties/remote_commands"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "remote_commands"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.session_capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/event.Event/properties/capabilities"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "session_capabilities"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "set",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.session_config": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "config_options": {
+          "$ref": "#/$defs/event.Event/properties/config_options"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "session_config"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "config_options[].id",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.session_goal": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "goal": {
+          "$ref": "#/$defs/event.Event/properties/goal"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "session_goal"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "set",
+      "x-mcr-retention": "content"
+    },
+    "variant.session_mode": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "approvals_reviewer": {
+          "$ref": "#/$defs/event.Event/properties/approvals_reviewer"
+        },
+        "current_mode_id": {
+          "$ref": "#/$defs/event.Event/properties/current_mode_id"
+        },
+        "modes": {
+          "$ref": "#/$defs/event.Event/properties/modes"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "session_mode"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.session_status": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "session_status"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "progress"
+    },
+    "variant.session_title": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "title": {
+          "$ref": "#/$defs/event.Event/properties/title"
+        },
+        "title_generated": {
+          "$ref": "#/$defs/event.Event/properties/title_generated"
+        },
+        "type": {
+          "const": "session_title"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "set",
+      "x-mcr-retention": "content"
+    },
+    "variant.subagents": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "subagents": {
+          "$ref": "#/$defs/event.Event/properties/subagents"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "subagents"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "replace",
+      "x-mcr-retention": "progress"
+    },
+    "variant.thought_chunk": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "native_message_id": {
+          "$ref": "#/$defs/event.Event/properties/native_message_id"
+        },
+        "native_part_id": {
+          "$ref": "#/$defs/event.Event/properties/native_part_id"
+        },
+        "replace": {
+          "$ref": "#/$defs/event.Event/properties/replace"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "type": {
+          "const": "thought_chunk"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "droppable",
+      "x-mcr-op": "append",
+      "x-mcr-retention": "progress"
+    },
+    "variant.tool_call": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "diffs": {
+          "$ref": "#/$defs/event.Event/properties/diffs"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "tool_kind": {
+          "enum": [
+            "read",
+            "edit",
+            "delete",
+            "move",
+            "search",
+            "execute",
+            "think",
+            "fetch",
+            "switch_mode",
+            "other"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "tool_name": {
+          "$ref": "#/$defs/event.Event/properties/tool_name"
+        },
+        "truncated": {
+          "$ref": "#/$defs/event.Event/properties/truncated"
+        },
+        "type": {
+          "const": "tool_call"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "tool_id",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "content"
+    },
+    "variant.tool_call_update": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "diffs": {
+          "$ref": "#/$defs/event.Event/properties/diffs"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "tool_kind": {
+          "enum": [
+            "read",
+            "edit",
+            "delete",
+            "move",
+            "search",
+            "execute",
+            "think",
+            "fetch",
+            "switch_mode",
+            "other"
+          ],
+          "type": "string",
+          "x-mcr-omit": "empty",
+          "x-mcr-open": true
+        },
+        "tool_name": {
+          "$ref": "#/$defs/event.Event/properties/tool_name"
+        },
+        "truncated": {
+          "$ref": "#/$defs/event.Event/properties/truncated"
+        },
+        "type": {
+          "const": "tool_call_update"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "control",
+      "x-mcr-key": "tool_id",
+      "x-mcr-op": "upsert",
+      "x-mcr-retention": "progress"
+    },
+    "variant.transcript_remove": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "native_message_id": {
+          "$ref": "#/$defs/event.Event/properties/native_message_id"
+        },
+        "native_part_id": {
+          "$ref": "#/$defs/event.Event/properties/native_part_id"
+        },
+        "remove_from_seq": {
+          "$ref": "#/$defs/event.Event/properties/remove_from_seq"
+        },
+        "remove_to_seq": {
+          "$ref": "#/$defs/event.Event/properties/remove_to_seq"
+        },
+        "remove_turns": {
+          "$ref": "#/$defs/event.Event/properties/remove_turns"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "transcript_remove"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "remove",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.turn_complete": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "status": {
+          "$ref": "#/$defs/event.Event/properties/status"
+        },
+        "stop_reason": {
+          "$ref": "#/$defs/event.Event/properties/stop_reason"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "turn_complete"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "status",
+      "x-mcr-retention": "anchor"
+    },
+    "variant.usage_update": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "type": {
+          "const": "usage_update"
+        },
+        "usage": {
+          "$ref": "#/$defs/event.Event/properties/usage"
+        }
+      },
+      "type": "object",
+      "x-mcr-batch": true,
+      "x-mcr-delivery": "droppable",
+      "x-mcr-op": "set",
+      "x-mcr-retention": "telemetry"
+    },
+    "variant.user_message": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_session_id": {
+          "$ref": "#/$defs/event.Event/properties/agent_session_id"
+        },
+        "attachments": {
+          "$ref": "#/$defs/event.Event/properties/attachments"
+        },
+        "native_message_id": {
+          "$ref": "#/$defs/event.Event/properties/native_message_id"
+        },
+        "native_part_id": {
+          "$ref": "#/$defs/event.Event/properties/native_part_id"
+        },
+        "replace": {
+          "$ref": "#/$defs/event.Event/properties/replace"
+        },
+        "replay": {
+          "$ref": "#/$defs/event.Event/properties/replay"
+        },
+        "seq": {
+          "$ref": "#/$defs/event.Event/properties/seq"
+        },
+        "session_id": {
+          "$ref": "#/$defs/event.Event/properties/session_id"
+        },
+        "text": {
+          "$ref": "#/$defs/event.Event/properties/text"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/event.Event/properties/timestamp"
+        },
+        "tool_id": {
+          "$ref": "#/$defs/event.Event/properties/tool_id"
+        },
+        "type": {
+          "const": "user_message"
+        }
+      },
+      "type": "object",
+      "x-mcr-delivery": "control",
+      "x-mcr-op": "point",
+      "x-mcr-retention": "anchor"
+    }
+  },
+  "$id": "https://github.com/maccavelli/magic-cli-remote/schema/mcremote-wire/1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The daemon-to-phone wire (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md). Struct defs are extracted from the Go types and checked by internal/wire's tests; the event variants and every x-mcr-* keyword are hand-written.",
+  "title": "mcremote-wire"
+}

@@ -1,0 +1,207 @@
+{
+  "note": "Op and key per event type, each citing the line that shows today's rule (0251 AD39). internal/wire checks the schema against it; the phone's reducer test does from P5.",
+  "types": {
+    "agent_notice": {
+      "anchor": "case 'agent_notice':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:283",
+      "op": "point"
+    },
+    "approval_summary": {
+      "anchor": "ev.approvalGroupId",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:917",
+      "key": "approval_group_id",
+      "op": "replace"
+    },
+    "artifact": {
+      "anchor": "case 'artifact':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:224",
+      "op": "point"
+    },
+    "assistant_message_chunk": {
+      "anchor": "case 'assistant_message_chunk':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:230",
+      "op": "append"
+    },
+    "available_commands": {
+      "anchor": "ev.type == 'available_commands'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:54",
+      "op": "replace"
+    },
+    "codex_model_reroute": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "codex_model_verification": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "codex_progress": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "codex_terminal_interaction": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "codex_unsupported_item": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "codex_warning": {
+      "anchor": "codex.key",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:331",
+      "key": "codex.key",
+      "op": "upsert"
+    },
+    "collaboration_mode": {
+      "anchor": "ev.collaborationModes.isNotEmpty",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:166",
+      "op": "upsert"
+    },
+    "compaction": {
+      "anchor": "ev.compactionId",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:869",
+      "key": "compaction_id",
+      "op": "upsert"
+    },
+    "diagnostics_changed": {
+      "anchor": "TypeDiagnosticsChanged Type = \"diagnostics_changed\"",
+      "cite": "internal/event/event.go:87",
+      "op": "point"
+    },
+    "engine_result": {
+      "anchor": "case 'engine_result':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:269",
+      "op": "point"
+    },
+    "error": {
+      "anchor": "case 'error':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:300",
+      "op": "point"
+    },
+    "identified_plan": {
+      "anchor": "ev.planId",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:1153",
+      "key": "plan_id",
+      "op": "replace"
+    },
+    "notice": {
+      "anchor": "case 'notice':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:264",
+      "op": "point"
+    },
+    "permission_request": {
+      "anchor": "case 'permission_request':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:254",
+      "op": "status"
+    },
+    "permission_resolved": {
+      "anchor": "case 'permission_resolved':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:256",
+      "op": "status"
+    },
+    "plan": {
+      "anchor": "ev.type == 'plan'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:72",
+      "op": "replace"
+    },
+    "question_request": {
+      "anchor": "case 'question_request':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:258",
+      "op": "status"
+    },
+    "question_resolved": {
+      "anchor": "case 'question_resolved':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:260",
+      "op": "status"
+    },
+    "remote_commands": {
+      "anchor": "ev.type == 'remote_commands'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:60",
+      "op": "replace"
+    },
+    "session_capabilities": {
+      "anchor": "ev.type == 'session_capabilities'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:125",
+      "op": "set"
+    },
+    "session_config": {
+      "anchor": "e.id == o.id",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:188",
+      "key": "config_options[].id",
+      "op": "upsert"
+    },
+    "session_goal": {
+      "anchor": "ev.type == 'session_goal'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:152",
+      "op": "set"
+    },
+    "session_mode": {
+      "anchor": "ev.modes.isNotEmpty ? ev.modes : current.modes",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:136",
+      "op": "upsert"
+    },
+    "session_status": {
+      "anchor": "ev.type == 'session_status'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:46",
+      "op": "status"
+    },
+    "session_title": {
+      "anchor": "ev.type == 'session_title'",
+      "cite": "apps/mobile/lib/features/sessions/sessions_screen.dart:203",
+      "op": "set"
+    },
+    "subagents": {
+      "anchor": "ev.type == 'subagents'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:102",
+      "op": "replace"
+    },
+    "thought_chunk": {
+      "anchor": "case 'thought_chunk':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:235",
+      "op": "append"
+    },
+    "tool_call": {
+      "anchor": "ev.toolId",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:948",
+      "key": "tool_id",
+      "op": "upsert"
+    },
+    "tool_call_update": {
+      "anchor": "case 'tool_call_update':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:241",
+      "key": "tool_id",
+      "op": "upsert"
+    },
+    "transcript_remove": {
+      "anchor": "case 'transcript_remove':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:226",
+      "op": "remove"
+    },
+    "turn_complete": {
+      "anchor": "case 'turn_complete':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:262",
+      "op": "status"
+    },
+    "usage_update": {
+      "anchor": "ev.type == 'usage_update'",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:111",
+      "op": "set"
+    },
+    "user_message": {
+      "anchor": "case 'user_message':",
+      "cite": "apps/mobile/lib/data/chat/transcript_reducer.dart:202",
+      "op": "point"
+    }
+  }
+}

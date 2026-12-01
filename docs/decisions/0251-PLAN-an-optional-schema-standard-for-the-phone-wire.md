@@ -264,7 +264,8 @@ anything reads the output. Shared commands, named once:
 * Rows: S1, S2, S3, S4a (Go half), S5a, S7.
 * Exit: `go test -count=1 -run 'TestWireSchemaMatchesGoTypes|TestDeliveryKeywordMatchesIsControl|TestRetentionKeywordMatchesClassOf|TestOpKeywordsMatchTheReducers|TestBoundKeywordsMatchConstants|TestOpenEnumsAreAgentRelayed' ./internal/wire/`,
   exit 0; E-pre; E-vet; E-test; E-race; E-rec; E-plant for each row.
-* Docs: `docs/architecture.md`; a pointer in `docs/guides/protocol-v1.md`; `CHANGELOG.md`.
+* Docs: `docs/architecture.md`; a pointer in `docs/guides/protocol-v1.md`; ~~`CHANGELOG.md`~~. *(2026-12-01, the owner's
+  ruling, row W14: no `CHANGELOG.md` entry for P1; the first comes when negotiation or validation becomes visible.)*
 
 ### P2. The generator and the Go tables
 
@@ -518,6 +519,7 @@ above names it, means both.
 | P6 | Dart: swap the remaining event classes | P4, part 3 | D2, D5 (Dart, the rest) |
 | P7 | Dart: payload types, and the cache | P5 | D1 (payloads), D5 (payloads), C1 |
 | P8 | Validation at the edges | P6 | AV1, V2a, V3 to V5 |
+| P8a | The relay's join-plane frames *(added 2026-12-01, MADR Amendment J)* | new | W16, RL1; validation per RQ1 |
 | P9 | Negotiation | P7 | N1a, N2 to N8, N10 to N12 |
 | P10 | The keyed state, versions as `seq` | P8 | W4, W12, A1a, K2, K7a, K8, X17m, S8 |
 | P11 | `session_config` full-list replace | P9 | W7, SC1 to SC12, SC5a, S9 |
@@ -577,6 +579,13 @@ The rest change as follows.
 * Every other event class behind `SessionEvent`.
 * Exit: from `apps/mobile`, `run-heavy -- flutter test test/wire_gen_parity_test.dart test/wire_corpus_test.dart`,
   exit 0; E-gen-dart; E-dart; E-rec; E-plant for each row.
+* *(2026-12-01, MADR Amendment I, row DC1: P6 adds the phone's merge of `diagnostics_changed`, AD45.)*
+  * Why P6 and not P5: P5 swaps only the keyed-snapshot classes, and `diagnostics_changed` is not keyed. Its class
+    swaps here, so its new reducer rule lands with the class it reads.
+  * The exit adds `test/diagnostics_changed_merge_test.dart` to the `flutter test` list, and E-plant for DC1.
+  * Docs: `apps/mobile/docs/` where the diagnostics sheet is described, `docs/guides/protocol-v1.md`'s
+    `diagnostics_changed` paragraph (a client now reloads an open report), and a `CHANGELOG.md` entry, because the
+    app's behaviour changes.
 
 ### P9. Negotiation, amended
 
@@ -756,6 +765,9 @@ of each. A ruled case becomes a MADR row and goes into its phase's exit.
   like `plant.py`. P2's exit records each gate host's `python3 --version`. Plant: lower the version check. Cost: small,
   and a 3.9 host fails loudly. (2) Raise `AGENTS.md`'s floor to 3.12 for every script. That is broader than this record.
   (3) The Makefile runs `wiregen_test.py` under an explicit `python3.12` or later and fails when there is none.
+  *(2026-12-01, the owner's correction: the premise is wrong. `python3` is 3.14 on this Mac, on the Linux machine and
+  on the Windows laptop; the 3.9.6 interpreter is only `/usr/bin/python3` here, and nothing runs it. See the deviation
+  entry below.)*
 * **P2-7. G1 can pass with output that depends on the hash seed.** Two runs in one process share `PYTHONHASHSEED`, so
   output that iterates a set of strings looks deterministic. `python3 -I` ignores `PYTHONHASHSEED` (it implies `-E`).
   (1) G1 runs the generator as two subprocesses with `PYTHONHASHSEED` set to 1 and to 2 (not `-I`), and once with
@@ -774,3 +786,335 @@ of each. A ruled case becomes a MADR row and goes into its phase's exit.
   Python plants by hand on a scratch clone, each diff and failing line recorded here. This is an exception to AD24 and
   needs the owner's ruling. (3) Wrap each Python row in a Go test that runs `python3`. That adds Go tests that only
   shell out.
+
+#### Deviation entry, 2026-12-01: the fifteen cases ruled; P0, P1, P2, P3, P4 and P16 amended
+
+The records were committed at `027c89af`. The owner ruled on every case, one by one. The rulings are quoted exactly
+in the MADR's Amendment F, which adds decisions AD35 to AD42 and rows M1a, S1p, S1s, S1v, S6v, G4f, S4o, G4u, G4x,
+S5c, G6d, G6w, G2s, PY1, G1s, G8, G8w and W13. Host facts, re-verified on 2026-12-01: `python3 --version` printed
+`Python 3.14.10`, and `go version` printed go1.27.4, on this Mac, on the Linux machine and on the Windows laptop.
+
+| Phase | Change | Files added to the phase |
+| --- | --- | --- |
+| P0 | ~~M1~~ moves to P16 (M1a). Rows: W2, W2a, W11. | none |
+| P1 | Adds S1p, S1s, S1v, G4f and S4o. S2's and S3's plants become schema edits (AD42). Exit adds `TestWireSchemaCoversEveryPayload`, `TestWireSchemaVariantsAreClosed`, `TestSemanticsFreezeMatchesSwitches` and `TestWireOpsCitationsHold` to the `-run` list. | `testdata/wire-semantics-p1.json`, `testdata/wire-ops.json` |
+| P2 | Adds G4u, G4x, S5c, G6w (`go` job), G2s, PY1, G1s, G8, G8w and W13. G6a's Dart half moves to P4 (G6d). The exit's plant step for the Python rows waits for go-shared 0004-PLAN P2a (W13). | `scripts/ci-windows-local.ps1` |
+| P3 | Adds S6v. | none |
+| P4 | Adds G6d and G6w (the `flutter` step, `working-directory: '.'`). | `.github/workflows/ci.yml` |
+| P16 | Adds M1a: rebuild `scripts/measure_wire.py` and its test, then re-measure. | `scripts/measure_wire.py`, `scripts/measure_wire_test.py` |
+
+P1's exit command is now `go test -count=1 -run 'TestWireSchemaMatchesGoTypes|TestWireSchemaCoversEveryPayload|TestWireSchemaVariantsAreClosed|TestDeliveryKeywordMatchesIsControl|TestRetentionKeywordMatchesClassOf|TestSemanticsFreezeMatchesSwitches|TestOpKeywordsMatchTheReducers|TestWireOpsCitationsHold|TestOpenEnumsAreAgentRelayed' ./internal/wire/`
+and `go test -count=1 -run TestBoundKeywordsMatchConstants ./internal/provider/acpagent/`, with E-pre, E-vet and
+E-rec. The heavy gates are named by the coordinator's brief:
+`~/.agents/skills/available-dev-hosts/scripts/run-heavy -- make preflight` on this Mac,
+`run-on-host --need linux --race -- make preflight`, and `run-on-host --need windows --race -- make ci-windows`, one
+run per host. E-plant runs go-shared's `scripts/plant.py` at `9b49120` from its sibling checkout.
+
+#### P0 pass 1, 2026-12-01 (without M1)
+
+* W2 and W2a were already recorded above. Exit 1 for both `git grep` calls; `event.go` is clean at `e76732ba`.
+* W11: `python3 <go-shared>/scripts/plant.py --help` exit 0. `plant.py --self-test` through `run-heavy` exit 0:
+  "126 checks, 126 passed, 0 failed" over 243 case runs, in 190.8 s.
+* E-py: `make test-scripts` exit 0 (`Ran 57 tests`, `OK`).
+
+#### P1 pass 1, 2026-12-01: stopped on a shape outside AD36
+
+**Red first.** `internal/wire/schema_test.go`, `internal/wire/semantics_test.go` and
+`internal/provider/acpagent/bound_test.go` were written before any schema existed. `go test -count=1 ./internal/wire/`
+exited 1, with all nine tests failing because `schema/mcremote-wire.schema.json` did not exist (a `t.Fatalf` on the
+read, not a build error). `TestBoundKeywordsMatchConstants` exited 1 the same way.
+
+**Built so far.**
+
+* `testdata/wire-semantics-p1.json` was written with `-update-freeze` from the live `IsControl` and `ClassOf`.
+* `schema/mcremote-wire.schema.json` holds 183 `$defs`: 144 extracted structs, 38 variants and the union. A scratch
+  authoring script, not committed, drafted it from the extractor's output.
+* Each variant's properties are the envelope plus the fields its producers set. A scratch `go/ast` scan of the
+  composite literals found those fields, with additions from the reducer for fields set outside a literal. S6 checks
+  the result in P3 (AD37).
+* `testdata/wire-ops.json` cites the reducer for 36 types. It cites `sessions_screen.dart:203` for `session_title`,
+  and `event.go:87` for `diagnostics_changed`, which no phone reducer handles and which is recorded as `point`.
+
+**Stopped: a shape outside the rows.** `TestWireSchemaMatchesGoTypes` fails on one line, and every other P1 test
+passes:
+
+```text
+schema_test.go:414: [S1s] provider.TerminalOutput.data: []byte encodes as base64, a shape the schema does not name
+```
+
+`provider.TerminalOutput` (`internal/provider/provider.go:1183-1189`) has `Data []byte` with the tag `json:"data"`.
+It reaches the wire through `protocol.CodexExecutionReadResultPayload`'s `output` field (`messages.go:529`) and
+`protocol.CodexTerminalOutputPayload` (`:591`). `encoding/json` writes a `[]byte` as a base64 string. AD36's list
+names no such shape, and the brief says to stop on anything new outside the rows. The options, recommended first:
+
+1. Name it as AD36 names the others: `{"type": "string", "contentEncoding": "base64"}`, which is standard 2020-12. Add
+   an S1s case, a G2s refusal case for a malformed form, and the plant "change `Data` to `string`". Cost: one keyword
+   and two cases.
+2. Leave `TerminalOutput` out of the schema with an exclusion that S1 names. Cost: the Codex terminal payloads go
+   unvalidated, and AV1 cannot see them.
+3. Change `Data` to a `string` field. This changes the wire, against W1 and N1a.
+
+Not yet run, pending the ruling: the plants, E-pre, E-vet, the three heavy gates, the docs rows and the review.
+
+#### Deviation entry, 2026-12-01: option 1 ruled (MADR Amendment G)
+
+The owner ruled, quoted exactly: "Name it as a base64 string (Recommended)". This added rows S1b (P1) and G2b (P2).
+`[]byte` now extracts as `{"type": "string", "contentEncoding": "base64"}`, and `contentEncoding` is a structural
+keyword for S1. Red: with the extractor changed and the schema not yet changed, `TestWireSchemaMatchesGoTypes`
+failed with `$defs.provider.TerminalOutput.properties.data is {}, Go says {"contentEncoding":"base64","type":"string"}`.
+
+#### P1 pass 2, 2026-12-01
+
+**Plant tags.** go-shared's `plant.py` counts a failure tagged with another row against a plant. So the two tests that
+serve several rows leave their failures untagged: `TestWireSchemaMatchesGoTypes` (S1, S1s, S1b, W8) and
+`TestOpKeywordsMatchTheReducers` (S4a, S4b, S4o). Single-row tests keep their `[row]` tags.
+
+**Plants, before the review.** `plant.py` at go-shared `9b49120` reported "plants: 14 run, 14 caught, 0 not
+caught", one plant for each P1 row.
+
+**The review.** One `code-reviewer` pass returned FIX REQUIRED: 0 Blocker, 5 Important, 4 Minor. It was handled as
+follows; the record-level detail is in the MADR's Amendment H.
+
+* **Fixed in its row.**
+  * `agent_session_id` was added to every variant (AD37's assignment).
+  * S7's closed half: the envelope `type` and the error `code` are closed enums, checked against their Go registries.
+  * S1v compares every structural keyword of an inline property.
+  * A single-value type assertion in S7 that could panic.
+  * G4f's flag name.
+  * This execution record.
+* **Not a finding.** The `tool_kind` enum already lists all ten values.
+* **Put to the owner.** Two cases, P1-6 and P1-7, below.
+* **No entry.** `CHANGELOG.md` gets none: by its own rule an entry is "a change a user, operator or the app can see",
+  and P1 changes no byte and no behaviour.
+
+**Plants, after the fixes.** The run reported "plants: 25 run, 25 caught, 0 not caught". The plants and their failing
+lines:
+
+| Row | Plant | Failing line |
+| --- | --- | --- |
+| S1 | `native_part_id` tag renamed | `$defs.event.Event.properties.native_part is missing` |
+| S1 | stale def added | `$defs.event.Bogus describes no Go type that a root reaches` |
+| S1 | `event.Event` opened | `$defs.event.Event is {"additionalProperties":true,…} outside its properties` |
+| S1s | `omitzero` to `omitempty` | `…retry_at is {…"x-mcr-omit":"zero"}, Go says {…"x-mcr-omit":"empty"}` |
+| S1s | `,string` tag option | `event.Event.limit_window_minutes: tag option "string" has no schema shape` |
+| S1s | `CodexPayload.MarshalJSON` renamed | `event.CodexPayload is in customJSON but has no MarshalJSON or UnmarshalJSON any more` |
+| S1s | `x-mcr-legacy` renamed | `$defs.protocol.QuestionRespondPayload accepts a legacy shape (customJSON) but no property carries x-mcr-legacy` |
+| S1b | `Data` to `string` | `…TerminalOutput.properties.data is {"contentEncoding":"base64","type":"string"}, Go says {"type":"string"}` |
+| W8 | `$schema` to draft-07 | `$schema is http://json-schema.org/draft-07/schema#, want …2020-12/schema` |
+| S1p | `ProbePayload` added | `[S1p] protocol.ProbePayload is a payload struct missing from protocolRoots` |
+| S1v | foreign property | `[S1v] $defs.variant.plan.properties.bogus_field is not a property of event.Event` |
+| S1v | `required` added | `[S1v] $defs.variant.plan has a required list before P3` |
+| S1v | inline `x-mcr-omit` dropped | `[S1v] …plan_kind is {"type":"string"} outside its enum, event.Event says {…"x-mcr-omit":"empty"}` |
+| S2 | `identified_plan` delivery flipped | `[S2] identified_plan: x-mcr-delivery is "droppable", IsControl says "control"` |
+| S3 | `plan` retention moved | `[S3] plan: x-mcr-retention is "telemetry", ClassOf says "progress"` |
+| G4f | freeze entry flipped | `[G4f] …: plan is {Delivery:droppable …}, the switches say {Delivery:control …}` |
+| S4a | op to `upsert` | `identified_plan: x-mcr-op is "upsert", the oracle says "replace" (…:1153)` |
+| S4a | key to `id` | `identified_plan: x-mcr-key is "id", the oracle says "plan_id" (…:1153)` |
+| S4b | `collaboration_mode` to `set` | `collaboration_mode: x-mcr-op is "set", the oracle says "upsert" (…:166)` |
+| S4o | cite moved by ten | `[S4o] plan: …transcript_reducer.dart:82 does not hold "ev.type == 'plan'"` |
+| S4o | cited file missing | `[S4o] session_status: open …transcript_reducer_gone.dart: no such file or directory` |
+| S5b | `maxPlanContent` plus one | `[S5b] the schema bounds plan_content at 32768 bytes, maxPlanContent is 32769` |
+| S7 | `plan_kind` closed | `[S7] open enums are …` |
+| S7 | envelope `type` opened | `[S7] open enums are …` |
+| S7 | error code dropped | `[S7] $defs/protocol.ErrorPayload/properties/code lacks "bad_json", which Go declares` |
+
+**Branch audit.** Every branch the P1 tests add is either reached by one of the plants above, by the red runs, or by
+the `-update-freeze` run (G4f's rewrite branch), or it is a guard that fails loudly on a broken input and has no plant.
+The guards are:
+
+* the JSON parse and missing-`$defs`, union, `oneOf`, arm and duplicate-arm checks;
+* the extractor's non-string map key, anonymous struct, unhandled kind and duplicate key;
+* embedded-struct promotion. No reached type embeds a struct, so it is a refusal and not a promotion;
+* the scan floors (fewer than 20 payloads, or fewer than 20 envelope types) and parse errors;
+* S1v's not-an-object, wrong-`$ref` and wrong-`const` checks;
+* G4f's missing and extra entries;
+* S4a's missing entry, unknown op and extra oracle entry;
+* S4o's malformed cite and out-of-range line;
+* S7's enum without `x-mcr-open`, union not open, unexpected closed enum, and a value Go does not declare.
+
+**Exit.**
+
+* The P1 exit command: 9 of 9 tests pass, and `TestBoundKeywordsMatchConstants` passes.
+* E-pre: `go-precheck: 3 file(s) clean (gofmt, golangci-lint, govulncheck)`.
+* E-vet: `go build ./...`, `go vet ./...` and `make vet-tags` exit 0.
+* `make check-records` exit 0.
+
+**Gates, after the fixes, one run per host.**
+
+* `run-heavy -- make preflight` on this Mac exit 0 ("preflight passed").
+* `run-on-host --need linux --race -- make preflight` exit 0, on the Linux machine with `go test -race`.
+* `run-on-host --need windows --race -- make ci-windows` exit 0 ("ALL SELECTED CHECKS PASSED").
+
+`make ci-windows` runs `go test ./...` without `-race` (its A6 step). The first Linux run, before the fixes, exited 2
+on "no space left on device" in that host's Go build cache. The host was not cleaned by this build; it had space again
+when the second run started.
+
+**Docs rows.**
+
+* `docs/architecture.md` — fixed: a paragraph on the schema under Protocol, and `schema/` and `testdata/` in the
+  repository map.
+* `docs/guides/protocol-v1.md` — fixed: a pointer to the schema under the transport notes.
+* `CHANGELOG.md` — no entry (see above).
+
+**Open cases for the owner (P1's review).** Neither blocks P1's rows. Each would add a row.
+
+* **P1-6. Nullable slices, maps and pointers.** `encoding/json` writes `null` for a nil slice, map or pointer field
+  whose tag has no `omitempty`. One example is `CodexSurfaceCaps.operations` (`internal/protocol/messages.go:225`);
+  the review counted 20 such properties. The schema types each one as non-null. AD36 decided `null` only for
+  `map[string]*string` values. P3's corpus validation and P8's validators will meet this.
+  1. Name it: such a field is `"type": [<type>, "null"]` when its Go type can be nil and the tag has no `omitempty`.
+     Add an S1s case and a plant. Cost: one rule in the extractor.
+  2. Treat `null` as absent at validation time, with the schema unchanged. Cost: validation then differs from the
+     schema.
+  3. Make the Go encoders never write `null`. This changes the wire.
+* **P1-7. `diagnostics_changed`'s op.** It is recorded as `point`, but 0252 §5.3 defines `point` as "a one-off
+  transcript row, not merged". This event is a marker with no payload, and no phone reducer handles it. The review
+  agreed that `point` is wrong in meaning.
+  1. An AD2 exception row: `point` here means "not merged, no row; the phone ignores it". Cite
+     `docs/guides/protocol-v1.md`'s `diagnostics_changed` paragraph, and have P5's Dart half assert that the reducer
+     ignores the type. Cost: one row.
+  2. An eighth op, `signal`. Cost: a new value in AD2's vocabulary.
+  3. `set`. There is no state to set.
+* **Variant method (S6v).** The review judged the scan sound for P1 once `agent_session_id` was added. Fields that no
+  producer sets (`native_part_id` and `replace` on the chunk types, and native ids on `transcript_remove`) are allowed,
+  because no variant has `required`. S6v checks only for missing fields.
+
+#### Deviation entry, 2026-12-01: P1-6, P1-7 and the changelog ruled (MADR Amendment I); P1 pass 3
+
+* **P1-6.** Row S1n joins P1 (AD44).
+* **P1-7.** Row DC1 joins P6 (AD45); the note is under P6's body.
+* **The changelog.** Row W14 strikes `CHANGELOG.md` from P1's docs line.
+* **Known limitation (go-shared follow-up, logged by the coordinator).** go-shared's `plant.py` at `9b49120` counts a
+  failure tagged with one row against a plant for another. So `TestWireSchemaMatchesGoTypes` (S1, S1s, S1b, S1n, W8)
+  and `TestOpKeywordsMatchTheReducers` (S4a, S4b, S4o) leave their failures untagged, and for them a plant shows only
+  that the test caught the break, not which row's check did. This build does not work around it any further.
+
+#### P1 pass 3, 2026-12-01 (S1n)
+
+**Red first.** With the AD44 rule added to the extractor and the schema not yet changed, `TestWireSchemaMatchesGoTypes`
+failed on 22 properties. One of them was `$defs.protocol.DevicesListResultPayload.properties.devices has type "array";
+the frame {"devices":null} needs null`. After the 22 were widened to `[T, "null"]`, the package passes.
+
+**The 24 nil-able fields with no `omitempty`.**
+
+* Two are `json.RawMessage` (`PermissionReceiptRequestPayload.statement`, `receipt.Statement.predicate`). They are
+  already any JSON value, so they are unchanged.
+* The other 22 are typed nullable, because the rule follows the Go type.
+
+**Which of the 22 can really encode as `null` today.** A read-only audit of every producer path answered this, and
+this record spot-checked three of its citations. 13 can: the field is left nil on a reachable path, cited by file:line.
+
+* `AgentSessionsResultPayload.sessions`, through Codex's empty thread list.
+* `CodexSurfaceCaps.operations`, through `codex/capabilities.go`'s nil returns.
+* `DevicesListResultPayload.devices`, through the zero payload at `ws/server.go:1656`.
+* `ModelsResultPayload.options`, through a nil catalog.
+* `ReceiptsListResultPayload.entries`, when receipts are off.
+* `WorkspaceSearchResultPayload.matches`, through OpenCode with zero matches.
+* `NativeThreadPage.threads`.
+* `Project.roots`.
+* `ProjectPage.projects`.
+* `TerminalOutput.data`, through `append([]byte(nil), …)` on an empty chunk, at `codex/execution.go:111`.
+* `ThreadDeletePreview.descendant_ids`.
+* `ThreadSectionPage.sections`.
+* `ChainLink.prev_sha256`, on a device's first receipt, by design.
+
+9 cannot today, because every builder sets them non-nil:
+
+* `ProjectsResultPayload.projects`. No provider serves it yet.
+* `ProvidersResultPayload.providers`.
+* `ResumedPayload.sessions`.
+* `SessionHistoryResultPayload.events`.
+* `SessionListResultPayload.sessions`.
+* `SessionPendingAsksResultPayload.events`.
+* `WorkspaceListResultPayload.entries`.
+* `ResourceDescriptor.digest`, unless a stored receipt line was edited by hand.
+* `Statement.subject`, with the same exception.
+
+The schema still types these 9 nullable. AD44 follows the Go type, because extraction cannot see the producers. So
+for these 9 the schema admits `null` where today's daemon never sends it. This is recorded for the owner, because the
+ruling's option text says "matches today's wire exactly".
+
+**Plants.** `plant.py` at go-shared `9b49120` reported "plants: 26 run, 26 caught, 0 not caught": pass 2's 25, plus
+S1n. S1n's failing line was `$defs.protocol.DevicesListResultPayload.properties.devices is
+{"items":…,"type":"array"}, Go says {…"type":["array","null"]}`.
+
+**Exit.** E-pre printed `go-precheck: 3 file(s) clean (gofmt, golangci-lint, govulncheck)`, and `go vet ./...` exited
+0.
+
+**Gates, one run per host, all exit 0.**
+
+* `run-heavy -- make preflight` on this Mac: "preflight passed".
+* `run-on-host --need linux --race -- make preflight`: "preflight passed", with `go test -race`.
+* `run-on-host --need windows --race -- make ci-windows`: "ALL SELECTED CHECKS PASSED".
+
+**Delta review (`code-reviewer`).** FIX REQUIRED: 0 Blocker, 2 Important, 4 Minor. The code was judged correct and
+sufficient.
+
+* Its own probe marshalled every reached struct's zero value. 24 properties encode `null`: 22 are typed nullable and
+  2 are `x-mcr-raw`. There were no mismatches in either direction.
+* **Important, fixed in the record.**
+  * DC1's check before P6. At P5, S4a's Dart half asserts today's rule: the reducer leaves the transcript unchanged.
+    P6 switches the assertion to DC1 and re-cites the entry.
+  * DC1's sheet plant and its negative cases (another session's frame; an equal or lower `seq`).
+* **Minor, fixed.** The `codex` cite in Amendment H.
+* **Left open, outside the rows, for the owner or coordinator.** Each would change code after the gates:
+  * The extractor skips an unexported embedded struct before its refusal can run (`schema_test.go:316` runs before
+    `:324`). No such struct is reached today.
+  * A nil slice inside a map value encodes `null`, and AD44 does not cover it. The only reached instance is the
+    inbound `provider.QuestionAnswers`.
+  * S1v's doc comment still says "the same JSON type".
+* **The reviewer's question.** The relay's own control frames (`internal/relay/protocol.go:19-29`) are outside the
+  closed envelope `type` enum. Are they in this schema's scope?
+
+#### Deviation entry, 2026-12-01: two more rulings (MADR Amendment J); P1 built, awaiting commit
+
+**Rulings.** "Keep typing by Go type (Recommended)" (row W15) and "In scope, added in a later phase" (row W16).
+
+**P8a. The relay's join-plane frames (new phase, after P8).**
+
+* Why after P8:
+  * It needs P2's generator and P3's corpus. The `relay.*` defs and the join plane's closed `type` enum must go through
+    the same generated tables and checks as the protocol defs, and the corpus gains join-plane frames.
+  * Whether mcrelay validates join-plane frames at run time (RQ1) can only be built on P8's validation behaviour
+    (AD6).
+  * No earlier phase needs the relay frames, and no later phase depends on them, so P8a delays nothing.
+* Body: extend S1's extraction roots and S1p's `go/ast` scan to `internal/relay`'s `Envelope` and `…Payload` structs,
+  and add the join plane's closed `type` enum. That is row RL1, tested by `TestWireSchemaCoversRelayFrames`, with
+  both of its plants. Corpus frames use placeholders for `secret` and `tunnel_token`.
+* Exit: `go test -count=1 -run TestWireSchemaCoversRelayFrames ./internal/wire/`, exit 0; E-gen; E-pre; E-vet;
+  E-test; E-race; E-rec; E-plant for RL1. Further tests follow RQ1's and RQ2's rulings.
+* Docs: `docs/guides/config-mcrelay.md` or `docs/guides/ops-mcrelay.md`, wherever the join plane is described (a
+  pointer to the schema), and `docs/architecture.md`.
+
+**Open questions for the owner. P8a's scope beyond RL1 waits on these; nothing before P8a does.**
+
+* **RQ1. Does mcrelay validate join-plane frames at run time?**
+  1. Observe and count, as AV1 does for the daemon: dispatch unchanged, count each violation, log at most once a
+     minute, and fail a test build. Cost: one counter and one log path in mcrelay, which today has no generated code.
+  2. Enforce: answer a malformed frame with `register_error`, `join_error` or `tunnel_error`. Cost: a phone or host
+     accepted today may be refused, and it is a behaviour change at the relay.
+  3. No run-time validation: the schema, corpus and tests only. Cost: none at run time; a bad frame is caught only in
+     tests.
+* **RQ2. Does the phone's join-plane client move to generated Dart?** The phone builds `join` frames by hand in
+  `apps/mobile/lib/data/ws/relay_transport.dart` (`'type': 'join'` at `:136`).
+  1. Yes, in P8a, after P7's payload types, with a parity test. Cost: one more swap.
+  2. No: the corpus and a Dart conformance test only. Cost: the join frames stay hand-kept.
+  3. A later record. Cost: the phone's join frames stay unchecked until then.
+
+**Follow-ups from P1's delta review (code minors, not P1 rows).**
+
+* **FU-1.** The extractor skips an unexported embedded struct before it can refuse it (`internal/wire/schema_test.go`,
+  the `IsExported` check runs before the `Anonymous` check). `encoding/json` promotes such a struct's exported fields.
+  None is reached today.
+* **FU-2.** A nil slice inside a map value encodes `null`, and AD44 covers fields only. The one reached instance is the
+  inbound `provider.QuestionAnswers` (`map[string][]string`).
+* **FU-3.** `TestWireSchemaVariantsAreClosed`'s doc comment still says "an inline schema of the same JSON type",
+  although S1v now compares every structural keyword.
+
+**P1 state: built, awaiting commit.** The coordinator gates it and the owner commits.
+
+| Pass | Built | Why another pass |
+| --- | --- | --- |
+| 1 | The tests (red first), the schema, the freeze and the op oracle | Stopped on `[]byte`, a shape outside AD36 (ruled as AD43) |
+| 2 | S1b; the plant-tag change; 14/14, then 25/25 plants; the gates; one full review, with its in-row fixes | The review's Important findings, folded into rows (Amendment H); two cases put to the owner |
+| 3 | S1n (AD44); the DC1 and W14 records; 26/26 plants; the gates on all three hosts; a delta review | None. The delta review's record gaps are fixed; its code minors are FU-1 to FU-3 |

@@ -1,0 +1,157 @@
+{
+  "note": "Delivery and retention per event type, frozen from IsControl and ClassOf before P2 (0251 AD38). Rewrite only with -update-freeze.",
+  "types": {
+    "agent_notice": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "approval_summary": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "artifact": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "assistant_message_chunk": {
+      "delivery": "droppable",
+      "retention": "content"
+    },
+    "available_commands": {
+      "delivery": "droppable",
+      "retention": "telemetry"
+    },
+    "codex_model_reroute": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "codex_model_verification": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "codex_progress": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "codex_terminal_interaction": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "codex_unsupported_item": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "codex_warning": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "collaboration_mode": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "compaction": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "diagnostics_changed": {
+      "delivery": "droppable",
+      "retention": "telemetry"
+    },
+    "engine_result": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "error": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "identified_plan": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "notice": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "permission_request": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "permission_resolved": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "plan": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "question_request": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "question_resolved": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "remote_commands": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "session_capabilities": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "session_config": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "session_goal": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "session_mode": {
+      "delivery": "control",
+      "retention": "telemetry"
+    },
+    "session_status": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "session_title": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "subagents": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "thought_chunk": {
+      "delivery": "droppable",
+      "retention": "progress"
+    },
+    "tool_call": {
+      "delivery": "control",
+      "retention": "content"
+    },
+    "tool_call_update": {
+      "delivery": "control",
+      "retention": "progress"
+    },
+    "transcript_remove": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "turn_complete": {
+      "delivery": "control",
+      "retention": "anchor"
+    },
+    "usage_update": {
+      "delivery": "droppable",
+      "retention": "telemetry"
+    },
+    "user_message": {
+      "delivery": "control",
+      "retention": "anchor"
+    }
+  }
+}

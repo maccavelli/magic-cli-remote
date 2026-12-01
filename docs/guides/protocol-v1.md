@@ -11,6 +11,12 @@ Clients must preflight the complete serialized request before writing it. A
 frame over the transport read limit closes the socket before the daemon can
 read a request id or return an application error.
 
+The message and event shapes are also described by a JSON Schema,
+[`schema/mcremote-wire.schema.json`](../../schema/mcremote-wire.schema.json),
+which tests check against the daemon's Go types. Where this guide and the
+schema disagree on a field's name, type or omission, the schema is right; the
+prose here stays the place for meaning and rules.
+
 ## Transport security (TLS)
 
 The daemon terminates TLS itself, in one of two certificate modes. **The `mode`

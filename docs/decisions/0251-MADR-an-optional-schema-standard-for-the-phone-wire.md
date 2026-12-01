@@ -825,3 +825,200 @@ this record asserts; the original text stands and is read through this list.
 
 The missing-cases review of P1 and P2 is in the PLAN (execution record, 2026-12-01). Any case the owner rules there
 becomes a row here.
+
+### Amendment F, 2026-12-01: the missing-cases review of P0 to P2, ruled
+
+The owner ruled on all fifteen cases of the PLAN's missing-cases review (execution record, 2026-12-01), one by one,
+as the coordinator relayed them. Each ruling is quoted exactly below with the case it answers.
+
+* P0-1: **"Rebuild it in P16 where M1 is used (Recommended)"**.
+* P1-1: **"A go/ast scan finds them, with a plant (Recommended)"**.
+* P1-2: **"Name each shape in the schema, with cases (Recommended)"**.
+* P1-3: **"S6 in P3 is the oracle, plus a plant (Recommended)"**.
+* P1-4: **"P1 writes a freeze file from today's switches (Recommended)"**.
+* P1-5: **"A shared testdata/wire-ops.json oracle (Recommended)"**.
+* P2-1: **"A new row G4u with its own test (Recommended)"**.
+* P2-2: **"Point it at the generated table (Recommended)"**.
+* P2-3: **"A behavioural cut test against the bound (Recommended)"**.
+* P2-4: **"Add the Dart half in P4 (Recommended)"**.
+* P2-5: **"working-directory '.' plus a YAML-parser test (Recommended)"**.
+* P2-6, in the owner's own words: **"Python 3.14 is on all hosts. 3.12 is a floor. 3.14 is used."** This corrects
+  the case's premise. The scripts run on `python3`, which is 3.14 on this Mac, on the Linux machine and on the Windows
+  laptop. Re-verified on 2026-12-01: `python3 --version` printed `Python 3.14.10` on all three, and `go version` printed
+  go1.27.4 on all three.
+* P2-7: **"Subprocess runs at two hash seeds plus one -I run (Recommended)"**.
+* P2-8: **"Add the check to ci-windows"**. The Windows laptop runs the generator check too, and not only the Go tests.
+  A CR line ending and a Go version mismatch fail the check on every host.
+* P2-9: **"Wait for go-shared P2a (Recommended)"**. P2 may build, but its exit waits for go-shared 0004-PLAN P2a's
+  command-plant support.
+
+#### The amended decisions
+
+* **AD35. Payload discovery (P1-1).** A `go/ast` scan of `internal/protocol`'s non-test files names every exported
+  struct type whose name ends in `Payload`. With `Envelope`, these are the protocol roots. S1's reflected list of roots
+  must equal the scan, and every type a root reaches has a `$defs` entry.
+* **AD36. Shapes outside the first subset (P1-2).** The schema names each shape the Go types already use, as follows.
+  * `json.RawMessage` is `{"x-mcr-raw": true}`: any JSON value.
+  * A `map[string]T` is `"type": "object"` with `additionalProperties` set to `T`'s schema.
+  * A `map[string]*string` value is `"type": ["string", "null"]`.
+  * `time.Time` is `"type": "string"` with `"format": "date-time"`.
+  * A field's omission is `x-mcr-omit`: `"empty"` for `omitempty`, `"zero"` for `omitzero`, and absent when the tag
+    has neither.
+  * A field whose Go type has a custom `UnmarshalJSON` accepting a second shape carries `x-mcr-legacy`: the list of the
+    extra shapes it accepts. The first is `QuestionRespondPayload.answers`, which also accepts the pre-0109 ordered
+    array.
+
+  The generator (P2) accepts these shapes and refuses a malformed form of each by schema path (G2s).
+* **AD37. Variants in P1 (P1-3).** Each event variant is closed (`"additionalProperties": false`) and has no
+  `required` until P3. Its properties are a subset of `event.Event`'s, and P1 assigns them from the producers and the
+  guide. S6 (P3) is the oracle that checks the assignment (S6v).
+* **AD38. The freeze (P1-4).** `testdata/wire-semantics-p1.json` holds today's delivery (`control` or `droppable`) and
+  retention class for every `event.Types()` entry. P1 writes it from the live `IsControl` and `ClassOf`, and from P2 it
+  is the reference for S2, S3 and G4.
+* **AD39. The op oracle (P1-5).** `testdata/wire-ops.json` holds, per event type, the op, the key path where the type
+  is keyed, and the line that shows today's rule, as `path:line` with an anchor string that must appear on that line.
+  The Go half of S4a compares the schema with it in P1, and the Dart half compares the reducer with it in P5.
+* **AD40. Python (P2-6).** The floor is 3.12, and 3.14 is what runs. Below 3.12, `scripts/wiregen.py` refuses with exit
+  2 and a message naming the floor and the version found, and a named test pins that refusal.
+* **AD41. Line endings and the Go version (P2-8).** `make wiregen-check-go` and `make wiregen-check-dart` fail on any
+  CR in a compared file, naming the file. `make wiregen-check-go` also fails when `go version` differs from `go.mod`'s
+  `go` line in major or minor. `make ci-windows` runs `wiregen-check-go` from P2 and `wiregen-check-dart` from P4.
+* **AD42. Plants that one test alone catches.** go-shared's `plant.py` counts a plant caught only when every failure is
+  the row's. So S2's and S3's plants become schema edits, because an `IsControl` or `ClassOf` edit also fails G4f.
+  Likewise, G4f's plant is an edit of the freeze file. Row S2 reads "flip `identified_plan`'s `x-mcr-delivery` in the
+  schema", and row S3 reads "move `plan`'s `x-mcr-retention` to `telemetry` in the schema". The PLAN's frame (step 4)
+  allows this swap.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| M1a | P0-1 ruled: `measure_wire.py` is rebuilt in P16, from 0250 §4.5's method | M1 moves from P0 to P16; its outcome, test and plant are unchanged | `scripts/measure_wire_test.py` (new, P16) | M1's |
+| S1p | Every exported `…Payload` struct in `internal/protocol`'s non-test files, and `Envelope` (AD35) | Each is in S1's reflected root list and has a `$defs` entry; a struct the scan finds and the list lacks fails, naming it | `TestWireSchemaCoversEveryPayload` (new) | add `type ProbePayload struct{ X string }` to `messages.go` |
+| S1s | Each AD36 shape | The schema names the shape exactly as AD36 says, checked field by field against the Go type | `TestWireSchemaMatchesGoTypes` (AD36 cases) | change `RetryAt`'s tag from `omitzero` to `omitempty` in `event.go` |
+| S1v | Every event variant in P1 (AD37) | Closed, no `required`, and properties a subset of `event.Event`'s | `TestWireSchemaVariantsAreClosed` (new) | give `plan`'s variant a property `event.Event` lacks |
+| S6v | P3: a golden frame's field missing from its variant | S6 fails, naming the variant and the field | `TestCorpusAndGoldensValidate` (P3) | drop `entries` from `plan`'s variant |
+| G4f | `testdata/wire-semantics-p1.json` against the live `IsControl` and `ClassOf` (AD38) | Equal for every type; `-update` rewrites it from the switches | `TestSemanticsFreezeMatchesSwitches` (new) | flip `plan`'s delivery in the freeze file |
+| S4o | `testdata/wire-ops.json` (AD39) | Every type has an entry; each cited `path:line` exists and holds its anchor; the schema's `x-mcr-op` and `x-mcr-key` equal it | `TestOpKeywordsMatchTheReducers`; `TestWireOpsCitationsHold` (new) | move one entry's cited line by ten |
+| G4u | P2: a type outside `Types()` | `IsControl` false and `ClassOf` `ClassTelemetry`, from the generated tables | `TestUnknownTypeDefaults` (new, P2) | the generated lookup defaults to control |
+| G4x | P2: `TestClassOfIsExhaustive` after `ClassOf` reads a table | It scans the generated retention table in `semantics_gen.go` and the schema's variants; a declared type without an entry fails | `TestClassOfIsExhaustive` (rewritten, P2) | drop one type's `x-mcr-retention` and regenerate |
+| S5c | P2: `capPlanContent` against the schema's plan bound | Keeps exactly the bound, cuts the bound plus one; the test reads the bound from the schema JSON | `TestPlanCutAtSchemaBound` (new, P2, package `acpagent`) | `plans.go` keeps a private literal one above the bound |
+| G6d | P4: `wiregen-check-dart` and its `flutter` job step | Added in P4 with the first Dart output, not in P2 | `TestWorkflowRunsWiregenCheck` `flutter` case (P4) | remove the step from the `flutter` job |
+| G6w | P2 and P4: the workflow test | Parses `ci.yml` with `go.yaml.in/yaml/v3`; asserts each step's job, effective working directory (`.` for the `flutter` step, set by `working-directory: '.'`) and `run` | `TestWorkflowRunsWiregenCheck` | P2: move the step to another job; P4: drop the step's `working-directory` |
+| G2s | P2: a malformed form of each AD36 shape | The generator exits non-zero naming the schema path | `wiregen_test.py` refusal cases | accept `x-mcr-omit: "never"` |
+| PY1 | P2: `scripts/wiregen.py` under Python below 3.12 (AD40) | Exit 2 with "wiregen needs Python 3.12 or later; this is 3.x" | `wiregen_test.py` `test_refuses_python_below_floor` (version patched) | lower the floor to (3, 9) |
+| G1s | P2: the generator's determinism | Two subprocess runs with `PYTHONHASHSEED` 1 and 2, and one `python3 -I` run, give identical bytes | `wiregen_test.py` `test_output_independent_of_hash_seed` | emit definitions in set order |
+| G8 | P2: a CR in a compared file, or a Go version mismatch (AD41) | `wiregen-check-*` fails naming the file, or naming both versions | `wiregen_test.py` CR and Go-version cases | normalise CRLF before comparing |
+| G8w | P2: `make ci-windows` | Runs `wiregen-check-go` (and `wiregen-check-dart` from P4) on the Windows laptop | the Windows laptop's `make ci-windows` output shows the check and its compared-file count | remove the call from `scripts/ci-windows-local.ps1` |
+| W13 | P2-9 ruled | P2's exit (its Python plants) waits for go-shared 0004-PLAN P2a | none | none |
+
+Rows now: 152 live (134 + 18; M1a moves M1, which stays one row). Open: none.
+
+### Amendment G, 2026-12-01: `[]byte` as a base64 string
+
+P1 pass 1 stopped when `TestWireSchemaMatchesGoTypes` found a shape that AD36 does not name: `provider.TerminalOutput.data`
+(`internal/provider/provider.go:1187`) is a `[]byte`. `encoding/json` writes it as a base64 string, and it reaches the
+wire through `CodexExecutionReadResultPayload` (`internal/protocol/messages.go:527`) and `CodexTerminalOutputPayload`
+(`:589`). The owner's ruling, as the coordinator relayed it on 2026-12-01, quoted exactly: **"Name it as a base64 string
+(Recommended)"**. Option text: "`{"type":"string","contentEncoding":"base64"}` with a schema case, a refusal case and a
+plant; the wire is unchanged."
+
+* **AD43.** AD36 gains one shape: a `[]byte` field is `{"type": "string", "contentEncoding": "base64"}`. The
+  extractor produces it, and S1 compares `contentEncoding` as a structural keyword. The generator (P2) accepts it, and
+  refuses any other `contentEncoding` value by schema path (a G2s case).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| S1b | A `[]byte` field (`provider.TerminalOutput.data`) | The schema names it `{"type": "string", "contentEncoding": "base64"}`; S1 compares it with the Go type | `TestWireSchemaMatchesGoTypes` (AD43 case) | change `TerminalOutput.Data` to `string` |
+| G2b | P2: `contentEncoding` with a value other than `base64` | The generator exits non-zero naming the schema path | `wiregen_test.py` refusal case | accept any `contentEncoding` |
+
+Rows now: 154 live. Open: none.
+
+### Amendment H, 2026-12-01: P1's review, folded into its rows
+
+P1's `code-reviewer` pass returned FIX REQUIRED, with 0 Blocker, 5 Important and 4 Minor findings. The fixes below stay
+inside existing rows. The two cases that would need a new decision are put to the owner in the PLAN's execution record,
+and no row is opened here until the owner rules.
+
+* **S7, the closed half (AD2).** The schema held no closed enum, so "the rest closed" could not fail. AD2 names the
+  enums the daemon defines itself, the error codes and the envelope `type`, and both now carry `x-mcr-open: false`. S7
+  also checks each one's values against its Go registry: `protocol.ErrorCodes()`, and the `Type…` constants of
+  `internal/protocol` (found by a `go/ast` scan). Its added plants are "envelope `type` marked open" and "one error code
+  dropped".
+* **S1v.** An inline variant property (one that carries an enum) must equal its `event.Event` field in every structural
+  keyword, and not only in `type`. Its added plant is "`plan_kind` loses `x-mcr-omit`".
+* **AD37's assignment.** `agent_session_id` is added to every variant. The scan did not find it because `acpagent`
+  (`internal/provider/acpagent/session.go:1771-1772`) and `codex` (`internal/provider/codex/session.go:2554-2556`) stamp
+  it in a shared emit helper on every non-chunk event, and the scan saw only literals. S6v's P3 corpus must hold an
+  `acpagent` or `codex` frame of each keyed type, so that a field set in a helper is checked.
+* **Row G4f's wording.** The flag is `-update-freeze`, not `-update`.
+* **Not a finding.** The review reported the `tool_kind` enum as holding six values. It holds all ten that `event.go:675-676`
+  documents, which a read of the schema file confirms. The finding was a misreading and needs no fix.
+
+### Amendment I, 2026-12-01: nullable fields, and the phone merges `diagnostics_changed`
+
+The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exactly:
+
+* P1-6: **"Type them `[T, "null"]` in the schema (Recommended)"**. Option text: "The schema matches today's wire
+  exactly; a schema case and a plant."
+* P1-7: **"Make the phone merge it"**. Option text: "New phone behaviour; outside this record's intent." So
+  `diagnostics_changed` keeps op `point` in the schema and in `testdata/wire-ops.json`, which stay as built, and the
+  phone gains a merge rule for it. This is not the recommendation; the owner chose it knowingly.
+* The changelog: **"No entry for P1; amend the PLAN line (Recommended)"**. Option text: "The changelog gets an entry
+  when negotiation or validation becomes visible (P8/P9)."
+
+#### The amended decisions
+
+* **AD44. Nullable fields (P1-6).** A field whose Go type can be nil (a slice, a map or a pointer) and whose tag has
+  neither `omitempty` nor `omitzero` encodes as `null` when it is nil. The schema types such a field as `[T, "null"]`.
+  A `json.RawMessage` field is already any JSON value (`x-mcr-raw`), `null` included. A nil-able field whose schema
+  would be a `$ref` has no `[T, "null"]` form; none is reached today, and the extractor refuses one by name.
+* **AD45. The phone merges `diagnostics_changed` (P1-7).** The reducer folds the event into the session's transcript
+  state as `diagnosticsChangedSeq`, the event's `seq`, which is never lowered and draws no transcript row. While the
+  diagnostics sheet (`apps/mobile/lib/features/chat/diagnostics_sheet.dart`) is open for that session, it reloads its
+  report once when `diagnosticsChangedSeq` rises. A closed sheet already loads on open, and that stays as it is. The
+  op stays `point`, so for this one type S4a's Dart half checks the rule in row DC1, not `point`'s general meaning ("a
+  one-off transcript row, not merged", 0252 §5.3).
+  * *(2026-12-01, delta review.)* S4a's Dart half runs in P5, before DC1 lands. At P5 it asserts today's rule for
+    this type: the reducer leaves the transcript unchanged. P6 changes that assertion to DC1, and re-cites the type's
+    `testdata/wire-ops.json` entry from `internal/event/event.go:87` to the reducer line that merges it.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| S1n | A nil-able field with no `omitempty` or `omitzero` (AD44), for example `DevicesListResultPayload.devices`, which `internal/ws/server.go:1656` sends as a zero value | The schema types it `[T, "null"]`. A real frame, the zero `DevicesListResultPayload` marshalled, holds `"devices":null`, and the schema allows it | `TestWireSchemaMatchesGoTypes` (AD44 case and its real-frame case) | type `DevicesListResultPayload.devices` back to `"array"` in the schema |
+| DC1 | P6: a `diagnostics_changed` frame for a session (AD45) | `diagnosticsChangedSeq` takes the frame's `seq` and is never lowered; no transcript row; an open diagnostics sheet for that session reloads once. *(2026-12-01, delta review: negative cases named.)* A frame for another session, or one whose `seq` is equal or lower, changes nothing and reloads nothing | `diagnostics_changed_merge_test.dart` (new; reducer cases, sheet cases, negative cases) | reducer: the reducer ignores `diagnostics_changed`; sheet: the sheet reloads on any session's frame |
+| W14 | The changelog ruling | P1 has no `CHANGELOG.md` entry; the first entry comes when negotiation or validation becomes visible (P8/P9) | none (scope) | none |
+
+Rows now: 157 live (154 + 3). Open: none.
+
+### Amendment J, 2026-12-01: nullability by Go type, and the relay's join plane in scope
+
+The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exactly:
+
+* On the 9 nil-able fields that today's daemon never sends as `null` (the PLAN's P1 pass 3): **"Keep typing by Go
+  type (Recommended)"**. Option text: "Safe if a future builder leaves one nil; the 9 are listed in the PLAN; no extra
+  pass." AD44 stands as written.
+* On the relay's control frames: **"In scope, added in a later phase"**. Option text: "A new row and phase for relay
+  frames." The join-plane frames of `internal/relay/protocol.go` (its `Envelope`, its `…Payload` structs, and its
+  `Type…` constants) come into the schema's scope. Row O10 ("the relay: no change; it splices TLS bytes opaquely")
+  still holds for the spliced session traffic, but no longer covers the join plane.
+
+#### The amended decisions
+
+* **AD46. The relay's join plane.** The schema describes the join-plane `Envelope` and every `…Payload` struct in
+  `internal/relay`'s non-test files, extracted from Go by the same rules (AD36, AD43, AD44), as `relay.*` defs. The
+  join plane's `type` is a closed enum, checked against `internal/relay`'s `Type…` constants as S7 checks
+  `protocol.Envelope.type`. Whether mcrelay validates join-plane frames at run time is not decided here; it is the
+  PLAN's open question RQ1.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W15 | Owner ruling: **"Keep typing by Go type (Recommended)"** | AD44 unchanged; the 9 never-null fields stay nullable | none (scope) | none |
+| W16 | Owner ruling: **"In scope, added in a later phase"** | AD46; PLAN phase P8a | RL1 | RL1's |
+| RL1 | P8a: the relay join plane's `Envelope` and every `…Payload` struct in `internal/relay`'s non-test files (a `go/ast` scan), and its `Type…` constants | Each struct has a `relay.*` def that extraction reproduces; a struct the scan finds and the root list lacks fails, naming it; the join plane's `type` enum is closed and equals the constants | `TestWireSchemaCoversRelayFrames` (new, `internal/wire`) | add `type ProbePayload struct{ X string }` to `internal/relay/protocol.go`; and, separately, add a `Type…` constant to it |
+
+Rows now: 160 live (157 + 3). Open: none in this record; the PLAN's RQ1 decides only how far P8a goes.
