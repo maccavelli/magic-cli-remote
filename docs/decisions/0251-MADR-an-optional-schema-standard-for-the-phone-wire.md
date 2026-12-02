@@ -1022,3 +1022,103 @@ The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exact
 | RL1 | P8a: the relay join plane's `Envelope` and every `…Payload` struct in `internal/relay`'s non-test files (a `go/ast` scan), and its `Type…` constants | Each struct has a `relay.*` def that extraction reproduces; a struct the scan finds and the root list lacks fails, naming it; the join plane's `type` enum is closed and equals the constants | `TestWireSchemaCoversRelayFrames` (new, `internal/wire`) | add `type ProbePayload struct{ X string }` to `internal/relay/protocol.go`; and, separately, add a `Type…` constant to it |
 
 Rows now: 160 live (157 + 3). Open: none in this record; the PLAN's RQ1 decides only how far P8a goes.
+
+### Amendment K, 2026-12-01: P8a's questions ruled (the relay enforces; the phone's join frame is generated)
+
+The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exactly:
+
+* RQ1: **"Enforce"**. Option text: "Invalid join frames are refused; stricter, can break an old phone." This was not the
+  recommendation.
+* RQ2: **"Yes, in P8a (Recommended)"**. Option text: "Generated encoder replaces the hand-built frame; a parity test
+  against today's bytes."
+
+#### The amended decisions
+
+* **AD47. The relay refuses an invalid join-plane frame.** mcrelay runs the generated validator on a join-plane frame
+  before it acts on it. A frame that fails is refused the way mcrelay already refuses an undecodable payload: an `error`
+  envelope with `code: "bad_payload"` and a message naming the frame type and the failing field path, then a close with
+  1008 (`StatusPolicyViolation`), reason `bad_payload`. That is today's shape at `internal/relay/server.go:581-582`,
+  `:700-701` and `:832-833`. The refusal adds no new code and no new frame type. Which frames this covers, and whether
+  the phone treats the refusal as permanent, are the PLAN's open questions RQ3 and RQ4.
+* **AD48. The phone's join frame is generated.** The generated Dart encoder replaces the hand-built `join` frame in
+  `apps/mobile/lib/data/ws/relay_transport.dart:134-139`. Its bytes equal today's frame, keys in today's order:
+  `{"v":1,"type":"join","id":"join-1","payload":{"host_id":"…"}}`.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W17 | Owner ruling on RQ1: **"Enforce"** | AD47 | RL2 to RL4 | theirs |
+| W18 | Owner ruling on RQ2: **"Yes, in P8a (Recommended)"** | AD48 | RL5 | RL5's |
+| RL2 | P8a: a join-plane frame that fails its generated validator (an unknown key, a wrong type, a missing `host_id`, a `type` outside the closed enum) | Refused (AD47): an `error` envelope with code `bad_payload` and a message naming the type and the field, then close 1008 `bad_payload`; the frame never reaches the hub | `TestRelayRefusesInvalidJoinPlaneFrames` (new, `internal/relay`, one case per failure kind) | skip the validator and dispatch the frame |
+| RL3 | P8a: the phone receives that refusal | Today's path (`relay_transport.dart:153-170`, `mcremote_client.dart:2409-2426`): connection state `error`, `lastErrorCode` `bad_payload`, `lastError` "relay join failed: <message>"; permanence per RQ4 | `relay_join_refusal_test.dart` (new; a fake relay sends the refusal) | the phone maps `bad_payload` to `join_failed` |
+| RL4 | P8a: today's phone `join` frame (and today's host `register` and `tunnel` frames) at an enforcing relay | Accepted: each validates, so an old phone or host is not refused (the ruling's "can break an old phone" does not occur for today's frames) | `TestRelayAcceptsTodaysJoinPlaneFrames` (new; goldens of today's three frames) | the schema requires a key today's `join` frame lacks |
+| RL5 | P8a: the generated Dart `join` encoder (AD48) | Byte-identical to today's hand-built frame, keys in today's order | `relay_join_parity_test.dart` (new) | the generated encoder writes `payload` before `id` |
+
+Rows now: 166 live (160 + 6). Open: none in this record; the PLAN's RQ3 and RQ4 decide P8a's coverage and the
+phone's retry.
+
+### Amendment L, 2026-12-01: P2-10, RQ3, RQ4 and the six P2 readings ruled
+
+The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exactly:
+
+* P2-10: **"Into each variant's schema description (Recommended)"**. Option text: "The generator emits it as a comment
+  on the table entry; a G1 case and a plant; 42 lines moved by hand."
+* RQ3: **"All three: join, register, tunnel (Recommended)"**. Option text: "Every relay control frame is checked;
+  existing phones and hosts still validate (row RL4)."
+* RQ4: **"Retry once, then permanent"**. Option text: "One retry in case of a transient fault." This was not the
+  recommendation, which was permanent at once.
+* The six readings in the PLAN's P2 re-ground: **"Accept all six (Recommended)"**. Option text: "Recorded as rows before
+  P2's code. Note: (3) can use go-shared's new multi-row tags once P2a lands."
+
+#### The amended decisions
+
+* **AD49. The rationale comments (P2-10).** The reason a type is control or droppable, and why it ranks in its class,
+  moves from the bodies of `IsControl` (`event.go:204-274`) and `ClassOf` (`retention.go:57-117`) into the
+  `description` of that type's variant. The generator emits each description as a comment on that type's entries in
+  `internal/event/semantics_gen.go`. The MADR citations move with the text.
+* **AD47, amended (RQ3).** The relay enforces on all three inbound join-plane frames: `register`, `join` and `tunnel`.
+* **AD50. The phone's retry (RQ4).** On `bad_payload` in answer to its `join`, the phone retries the connection once.
+  If the retry is refused the same way, the failure is permanent: auto-reconnect stops, and the connection shows
+  `error` with "relay join failed: <message>". Any other join error keeps today's handling.
+* **AD51. The six readings, as rows.**
+  * S5b's comparison test retires in P2, replaced by S5c's.
+  * `-update-freeze` is removed in P2.
+  * The freeze test serves G4f and G4. Its failures stay untagged until go-shared 0004-PLAN P2a ships multi-row tags
+    (its row S66), and then they take the tag `[G4f,G4]`.
+  * G4x's plant removes a telemetry-class type from the generated retention table.
+  * P2 has no `CHANGELOG.md` entry.
+  * G8w's plant is a host plant and waits for go-shared P2b.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W19 | The rulings above, quoted exactly | AD47 (amended), AD49 to AD51 | the rows below | theirs |
+| G1c | P2: each variant's `description` (AD49) | Emitted as a comment on that type's entries in `semantics_gen.go`, deterministically; a variant with no `description` is refused by name | `wiregen_test.py` description cases; `TestSemanticsCommentsFromSchema` (new, `internal/wire`: every `event.Types()` entry's description appears in `semantics_gen.go`) | the generator drops one variant's comment |
+| RL6 | P8a: a `bad_payload` answer to the phone's `join` (AD50) | One retry; a second `bad_payload` makes the failure permanent: auto-reconnect off, state `error`, `lastError` "relay join failed: <message>"; a first refusal followed by a success connects | `relay_join_refusal_test.dart` (RL3's file; cases: refused twice; refused once then accepted) | the phone treats the first `bad_payload` as permanent |
+| R5b | P2: S5b's `TestBoundKeywordsMatchConstants` | Retired; S5c's behavioural test replaces it (AD51) | `TestPlanCutAtSchemaBound` | S5c's |
+| RG4 | P2: the freeze, from P2 on | No `-update-freeze`; the freeze test compares the live, generated `IsControl` and `ClassOf` with the freeze for every type (G4); untagged until go-shared P2a, then `[G4f,G4]` | `TestSemanticsFreezeMatchesSwitches` | flip one entry in the generated delivery table |
+
+Rows now: 171 live (166 + 5). Open: none.
+
+### Amendment M, 2026-12-01: P2 held uncommitted; gofmt from GOROOT
+
+The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exactly:
+
+* **"Hold P2 uncommitted until go-shared P2a lands"**. Option text: "Exit met before commit; P3 waits; a large
+  uncommitted tree sits meanwhile."
+* FU-4: **"Use $(go env GOROOT)/bin/gofmt (Recommended)"**. Option text: "Formatter always matches the checked Go;
+  AD41 amended; a case and plant."
+
+* **AD41, amended.** `scripts/wiregen.py` formats Go with the `gofmt` of the Go it checks:
+  `$(go env GOROOT)/bin/gofmt` (`gofmt.exe` on Windows), found through `go env GOROOT`, never the first `gofmt` on
+  `PATH`. A missing `go`, or a GOROOT without `bin/gofmt`, fails by name. The `go version` check against `go.mod`
+  stands, so the formatter's version is the checked version.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W20 | The two rulings above | P2 stays uncommitted until its exit is met; AD41 amended | none (scope) | none |
+| G8g | P2: a `gofmt` first on `PATH` that is not the one in `go env GOROOT` | The generator runs `<GOROOT>/bin/gofmt`; the `PATH` one is never called; a GOROOT without `gofmt` fails naming the path | `wiregen_test.py` `test_gofmt_from_goroot_not_path`, `test_goroot_without_gofmt` | format with `shutil.which("gofmt")` |
+
+Rows now: 173 live (171 + 2). Open: none.

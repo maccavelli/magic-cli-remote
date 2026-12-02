@@ -3,7 +3,6 @@ package wire_test
 import (
 	"bytes"
 	"encoding/json"
-	"flag"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -19,9 +18,6 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
 )
-
-var updateFreeze = flag.Bool("update-freeze", false,
-	"rewrite testdata/wire-semantics-p1.json from today's IsControl and ClassOf (row G4f)")
 
 const (
 	freezeFile = "testdata/wire-semantics-p1.json"
@@ -50,28 +46,6 @@ func keyword(t *testing.T, row, kw string) map[string]string {
 	return out
 }
 
-// TestDeliveryKeywordMatchesIsControl is row S2: x-mcr-delivery is control
-// exactly where IsControl is true, for every event type.
-func TestDeliveryKeywordMatchesIsControl(t *testing.T) {
-	got := keyword(t, "S2", "x-mcr-delivery")
-	for _, typ := range event.Types() {
-		if want := delivery(typ); got[string(typ)] != want {
-			t.Errorf("[S2] %s: x-mcr-delivery is %q, IsControl says %q", typ, got[string(typ)], want)
-		}
-	}
-}
-
-// TestRetentionKeywordMatchesClassOf is row S3: x-mcr-retention names ClassOf's
-// class, for every event type.
-func TestRetentionKeywordMatchesClassOf(t *testing.T) {
-	got := keyword(t, "S3", "x-mcr-retention")
-	for _, typ := range event.Types() {
-		if want := event.ClassOf(typ).String(); got[string(typ)] != want {
-			t.Errorf("[S3] %s: x-mcr-retention is %q, ClassOf says %q", typ, got[string(typ)], want)
-		}
-	}
-}
-
 type semantics struct {
 	Delivery  string `json:"delivery"`
 	Retention string `json:"retention"`
@@ -82,44 +56,67 @@ type freeze struct {
 	Types map[string]semantics `json:"types"`
 }
 
-// TestSemanticsFreezeMatchesSwitches is row G4f: the freeze holds today's
-// IsControl and ClassOf answers for every type, and nothing else. With
-// -update-freeze it is rewritten from the switches (MADR AD38).
-func TestSemanticsFreezeMatchesSwitches(t *testing.T) {
-	live := freeze{
-		Note:  "Delivery and retention per event type, frozen from IsControl and ClassOf before P2 (0251 AD38). Rewrite only with -update-freeze.",
-		Types: map[string]semantics{},
+// loadFreeze reads testdata/wire-semantics-p1.json, the switches' answers
+// frozen before P2 (MADR AD38). From P2 it is the reference, never rewritten.
+func loadFreeze(t *testing.T) map[string]semantics {
+	t.Helper()
+	var f freeze
+	if err := json.Unmarshal(readRepoFile(t, freezeFile), &f); err != nil {
+		t.Fatalf("%s: %v", freezeFile, err)
 	}
+	return f.Types
+}
+
+// TestDeliveryKeywordMatchesIsControl is row S2: x-mcr-delivery equals the
+// delivery frozen from IsControl before P2, for every event type. From P2
+// IsControl reads tables generated from this keyword, so comparing the two
+// would compare the schema with itself (MADR AD51).
+func TestDeliveryKeywordMatchesIsControl(t *testing.T) {
+	got := keyword(t, "S2", "x-mcr-delivery")
+	frozen := loadFreeze(t)
 	for _, typ := range event.Types() {
-		live.Types[string(typ)] = semantics{Delivery: delivery(typ), Retention: event.ClassOf(typ).String()}
-	}
-	if *updateFreeze {
-		b, err := json.MarshalIndent(live, "", "  ")
-		if err != nil {
-			t.Fatal(err)
+		if want := frozen[string(typ)].Delivery; got[string(typ)] != want {
+			t.Errorf("[S2] %s: x-mcr-delivery is %q, the freeze says %q", typ, got[string(typ)], want)
 		}
-		if err := os.WriteFile(filepath.Join(repoRoot, freezeFile), append(b, '\n'), 0o644); err != nil {
-			t.Fatal(err)
+	}
+}
+
+// TestRetentionKeywordMatchesClassOf is row S3: x-mcr-retention equals the
+// class frozen from ClassOf before P2, for every event type (MADR AD51).
+func TestRetentionKeywordMatchesClassOf(t *testing.T) {
+	got := keyword(t, "S3", "x-mcr-retention")
+	frozen := loadFreeze(t)
+	for _, typ := range event.Types() {
+		if want := frozen[string(typ)].Retention; got[string(typ)] != want {
+			t.Errorf("[S3] %s: x-mcr-retention is %q, the freeze says %q", typ, got[string(typ)], want)
 		}
-		return
 	}
-	var got freeze
-	if err := json.Unmarshal(readRepoFile(t, freezeFile), &got); err != nil {
-		t.Fatalf("[G4f] %s: %v", freezeFile, err)
+}
+
+// TestSemanticsFreezeMatchesSwitches is rows G4f and G4: the live IsControl
+// and ClassOf, which from P2 read the generated tables, give the frozen answer
+// for every type, and the freeze holds nothing else. It serves two rows, so
+// its failures carry the multi-row tag [G4f,G4] (MADR AD51; go-shared 0004
+// S66).
+func TestSemanticsFreezeMatchesSwitches(t *testing.T) {
+	frozen := loadFreeze(t)
+	live := map[string]semantics{}
+	for _, typ := range event.Types() {
+		live[string(typ)] = semantics{Delivery: delivery(typ), Retention: event.ClassOf(typ).String()}
 	}
-	for _, typ := range slices.Sorted(maps.Keys(live.Types)) {
-		g, ok := got.Types[typ]
+	for _, typ := range slices.Sorted(maps.Keys(live)) {
+		g, ok := frozen[typ]
 		if !ok {
-			t.Errorf("[G4f] %s: %s has no entry", freezeFile, typ)
+			t.Errorf("[G4f,G4] %s: %s has no entry", freezeFile, typ)
 			continue
 		}
-		if g != live.Types[typ] {
-			t.Errorf("[G4f] %s: %s is %+v, the switches say %+v", freezeFile, typ, g, live.Types[typ])
+		if g != live[typ] {
+			t.Errorf("[G4f,G4] %s: %s is %+v, IsControl and ClassOf say %+v", freezeFile, typ, g, live[typ])
 		}
 	}
-	for typ := range got.Types {
-		if _, ok := live.Types[typ]; !ok {
-			t.Errorf("[G4f] %s: %s is not in event.Types()", freezeFile, typ)
+	for typ := range frozen {
+		if _, ok := live[typ]; !ok {
+			t.Errorf("[G4f,G4] %s: %s is not in event.Types()", freezeFile, typ)
 		}
 	}
 }

@@ -17,8 +17,9 @@ const (
 )
 
 // maxPlanContent caps a Markdown plan's text. The agent chooses its length,
-// and the phone shows it collapsed (MADR 0192 D1).
-const maxPlanContent = 32 << 10
+// and the phone shows it collapsed (MADR 0192 D1). The bound is the schema's
+// x-mcr-bound, generated into package event (0251 S5b).
+const maxPlanContent = event.BoundIdentifiedPlanPlanContent
 
 // onPlanUpdate maps an identified plan (ACP plan_update, stable since schema
 // 1.35.0) onto an identified_plan event carrying its ID and shape. A Markdown

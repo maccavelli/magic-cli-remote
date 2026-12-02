@@ -4101,6 +4101,7 @@
     },
     "variant.agent_notice": {
       "additionalProperties": false,
+      "description": "TypeAgentNotice carries an ACP agent's own `notice` session update: a message for the user with a severity, a title and an optional description (NoticeSeverity, NoticeTitle, NoticeDescription). Distinct from TypeNotice, which is the daemon's (MADR 0188 D1). Delivery: An agent's notice is a warning or error meant for the user; it is low-rate, and a drop loses it for good (MADR 0188 D2). Retention: Content: what the agent said and did. Retention: An agent's notice is kept for a phone that was not watching when it arrived; evicting it first would defeat that (MADR 0188 D2).",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4144,6 +4145,7 @@
     },
     "variant.approval_summary": {
       "additionalProperties": false,
+      "description": "TypeApprovalSummary is a collapsing summary of the permissions auto-approved in the current turn. The daemon re-emits the full list on every approval; clients upsert on ApprovalGroupID rather than appending, so an auto-armed session shows one card per turn instead of one line per approval (MADR 0051 Part I). Delivery: Approval summaries and the sub-agent set are low-rate replace snapshots. Dropping the last one leaves a stale card (a short approval list) or a panel showing sub-agents that already finished (MADR 0051). Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4184,6 +4186,7 @@
     },
     "variant.artifact": {
       "additionalProperties": false,
+      "description": "TypeArtifact carries a file the agent produced \u2014 an assistant FilePart or a completed tool's attachment. It uses the same native identity as every other transcript row, so replay deduplicates it and a tombstone removes it (MADR 0112 A3). Delivery: An artifact creates a transcript row; dropping one loses a file the agent produced, with nothing later to re-announce it. Their rate is bounded by actual file output. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4220,6 +4223,7 @@
     },
     "variant.assistant_message_chunk": {
       "additionalProperties": false,
+      "description": "TypeAssistantChunk is a streaming assistant text fragment. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4263,6 +4267,7 @@
     },
     "variant.available_commands": {
       "additionalProperties": false,
+      "description": "TypeAvailableCommands advertises agent slash commands. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4294,6 +4299,7 @@
     },
     "variant.codex_model_reroute": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4325,6 +4331,7 @@
     },
     "variant.codex_model_verification": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4356,6 +4363,7 @@
     },
     "variant.codex_progress": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4387,6 +4395,7 @@
     },
     "variant.codex_terminal_interaction": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4418,6 +4427,7 @@
     },
     "variant.codex_unsupported_item": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4449,6 +4459,7 @@
     },
     "variant.codex_warning": {
       "additionalProperties": false,
+      "description": "Codex activity events are bounded, typed projections of app-server notifications. They never carry raw notification or item JSON. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4480,6 +4491,7 @@
     },
     "variant.collaboration_mode": {
       "additionalProperties": false,
+      "description": "TypeCollaboration carries the independent Codex collaboration-mode catalog and/or current id (MADR 0080 D9). Merge like session_mode: a full list replaces; a current-only event keeps the stored list. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4513,6 +4525,7 @@
     },
     "variant.compaction": {
       "additionalProperties": false,
+      "description": "TypeCompaction carries the current state of one ACP context compaction (CompactionID, CompactionStatus, CompactionSummary, CompactionError, CompactionTruncated). Several events can describe one compaction; a client folds them by CompactionID and the last state wins (MADR 0190 D1, D2). Delivery: A compaction changes what the agent remembers; its few states per compaction must all arrive, or a row stays \"in progress\" (MADR 0190 D2). Retention: Content: what the agent said and did. Retention: A compaction's summary is what the agent kept of the conversation.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4556,6 +4569,7 @@
     },
     "variant.diagnostics_changed": {
       "additionalProperties": false,
+      "description": "TypeDiagnosticsChanged is a bounded marker telling a client its cached diagnostics are stale. It carries no payload at all: the engine's global events name servers and carry errors, and forwarding any of that would leak exactly what the sanitized diagnostics report exists to withhold (MADR 0112 A6). Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4583,6 +4597,7 @@
     },
     "variant.engine_result": {
       "additionalProperties": false,
+      "description": "TypeEngineResult carries an engine's answer to an operation Magic drove, such as `/usage` or `/status`: Text is the engine's response body exactly as it was sent, and ResultMethod the method that answered. The phone renders the body as JSON; Magic adds no labels (MADR 0208 D12, Q5). Delivery: An engine result is the whole answer to a command the user ran; a drop leaves the command looking ignored (MADR 0208 D12). Retention: Telemetry: restated by the next report. Retention: An engine result replaces the notice `/usage` and `/status` used to send, and running the command again restates it.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4616,6 +4631,7 @@
     },
     "variant.error": {
       "additionalProperties": false,
+      "description": "TypeError is a user-visible error for the session transcript. Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4670,6 +4686,7 @@
     },
     "variant.identified_plan": {
       "additionalProperties": false,
+      "description": "TypeIdentifiedPlan carries one of an ACP agent's identified plans (PlanID, PlanKind, and Entries or PlanContent), or its removal (PlanRemoved). It is separate from TypePlan because a phone that does not know it must leave the stable plan alone; a plan event without entries means \"clear\" (MADR 0192 D1, D2, Amendment 1). Delivery: An identified plan is the same kind of snapshot, one per plan ID, and a dropped removal would leave a withdrawn plan on screen (MADR 0192 D3). Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4724,6 +4741,7 @@
     },
     "variant.notice": {
       "additionalProperties": false,
+      "description": "TypeNotice is a daemon-originated informational line (e.g. the output of a built-in slash command like /model or /help). Rendered as a system message, distinct from TypeError so it is not styled as a failure. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4754,6 +4772,7 @@
     },
     "variant.permission_request": {
       "additionalProperties": false,
+      "description": "TypePermission is a remote permission request awaiting the phone. Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4799,6 +4818,7 @@
     },
     "variant.permission_resolved": {
       "additionalProperties": false,
+      "description": "TypePermissionResolved ends a permission request (resolved or cancelled). Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4841,6 +4861,7 @@
     },
     "variant.plan": {
       "additionalProperties": false,
+      "description": "TypePlan carries an ACP plan update. Delivery: Plan/todo strips are low-rate replace snapshots; dropping one leaves multi-step work looking stuck or incomplete (MADR 0020 Sprint 2). Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4872,6 +4893,7 @@
     },
     "variant.question_request": {
       "additionalProperties": false,
+      "description": "TypeQuestion is a multi-question form awaiting the phone (OpenCode questions). Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4917,6 +4939,7 @@
     },
     "variant.question_resolved": {
       "additionalProperties": false,
+      "description": "TypeQuestionResolved ends a question request (resolved or cancelled). Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4953,6 +4976,7 @@
     },
     "variant.remote_commands": {
       "additionalProperties": false,
+      "description": "TypeRemoteCommands carries the canonical slash commands the daemon offers in this session, each marked available or not with a reason (MADR 0023). Emitted at session create and again whenever the answer changes (the agent advertises commands, modes arrive, the first usage report lands), so a client can render exactly what will work instead of guessing. Delivery: The command list is low-rate and drives autocomplete; dropping one leaves the composer offering commands that no longer work (or hiding ones that do) until the next session load. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4984,6 +5008,7 @@
     },
     "variant.session_capabilities": {
       "additionalProperties": false,
+      "description": "TypeSessionCapabilities carries the agent's negotiated capabilities (ACP initialize): whether it accepts image/audio prompt content and supports session/load. Emitted once at session create/load so a client can gate its UI (e.g. hide the image-attach button when the agent can't accept images). Delivery: Capabilities gate client UI (e.g. the image-attach button); a drop would leave that UI wrong until the next session load. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5014,6 +5039,7 @@
     },
     "variant.session_config": {
       "additionalProperties": false,
+      "description": "TypeSessionConfig carries the session's agent-defined config options (ACP session config options): each option's id, kind, current value, and \u2014 for selects \u2014 the allowed values. Emitted on session create/load. Delivery: Mode and config carry session state a client must not miss: a dropped mode change leaves the UI showing the wrong active mode. Usage is pure telemetry (a stale token count self-corrects on the next report) and stays droppable. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5045,6 +5071,7 @@
     },
     "variant.session_goal": {
       "additionalProperties": false,
+      "description": "TypeGoal carries the current Codex thread goal, or a clear (Goal==nil). Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5075,6 +5102,7 @@
     },
     "variant.session_mode": {
       "additionalProperties": false,
+      "description": "TypeMode carries the session's operating modes (ACP session modes): the available set and/or the currently active mode. Emitted on session create/load (full list + current) and on current_mode_update (current only). Delivery: Mode and config carry session state a client must not miss: a dropped mode change leaves the UI showing the wrong active mode. Usage is pure telemetry (a stale token count self-corrects on the next report) and stays droppable. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5111,6 +5139,7 @@
     },
     "variant.session_status": {
       "additionalProperties": false,
+      "description": "TypeSessionStatus reports idle/running/error/disconnected session state. Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5141,6 +5170,7 @@
     },
     "variant.session_title": {
       "additionalProperties": false,
+      "description": "TypeSessionTitle carries a session title/metadata update (ACP sessionInfoUpdate). Delivery: Session title updates are low-rate metadata; dropping one leaves the UI showing a stale title until the next update. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5174,6 +5204,7 @@
     },
     "variant.subagents": {
       "additionalProperties": false,
+      "description": "TypeSubagents carries the session's currently-known sub-agents with replace semantics, exactly like TypePlan: an event with entries replaces the set, one with none clears it. Status only \u2014 sub-agent *output* never reaches the transcript (MADR 0051 D6/D8). Delivery: Approval summaries and the sub-agent set are low-rate replace snapshots. Dropping the last one leaves a stale card (a short approval list) or a panel showing sub-agents that already finished (MADR 0051). Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5204,6 +5235,7 @@
     },
     "variant.thought_chunk": {
       "additionalProperties": false,
+      "description": "TypeThoughtChunk is a streaming model \"thought\" / reasoning fragment. Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5247,6 +5279,7 @@
     },
     "variant.tool_call": {
       "additionalProperties": false,
+      "description": "TypeToolCall announces a new tool invocation. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5319,6 +5352,7 @@
     },
     "variant.tool_call_update": {
       "additionalProperties": false,
+      "description": "TypeToolUpdate updates progress or completion of a tool call. Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5391,6 +5425,7 @@
     },
     "variant.transcript_remove": {
       "additionalProperties": false,
+      "description": "TypeTranscriptRemove deletes already-delivered transcript content by native identity: NativeMessageID alone removes the whole message, plus NativePartID removes only that part. It exists because an agent can retract content it already streamed \u2014 OpenCode's message.removed / message.part.removed \u2014 and a client that can only append would keep showing text the agent has withdrawn. Unknown ids are idempotent no-ops, so a late or duplicated tombstone is harmless (MADR 0112 A3). A tombstone may instead name a range of sequence numbers (RemoveFromSeq to RemoveToSeq): an undone turn, whose rows share no native id (0214 MADR, added at P6e). Delivery: A dropped tombstone is unrecoverable: the client would keep rendering content the agent withdrew, with nothing later to correct it. Their rate is bounded by actual retractions, so blocking delivery is safe. Retention: Anchors: the conversation's own structure. Retention: A tombstone withdraws content. Evicting it would resurrect what the agent retracted, which is worse than losing the retraction.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5433,6 +5468,7 @@
     },
     "variant.turn_complete": {
       "additionalProperties": false,
+      "description": "TypeTurnComplete marks the end of an agent turn. Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5466,6 +5502,7 @@
     },
     "variant.usage_update": {
       "additionalProperties": false,
+      "description": "TypeUsage carries a token/context usage report (ACP usage_update). Advisory telemetry for a context-window indicator; droppable under back-pressure. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5497,6 +5534,7 @@
     },
     "variant.user_message": {
       "additionalProperties": false,
+      "description": "TypeUserMessage is the user's prompt text as recorded for the transcript. Retention: Anchors: the conversation's own structure.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"

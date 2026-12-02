@@ -229,6 +229,18 @@ try {
             go vet ./...
             if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
         }
+        # 0251-MADR-an-optional-schema-standard-for-the-phone-wire.md (AD41, row
+        # G8w): the wire schema generator's Go check runs here too, so a CRLF
+        # checkout or a different Go fails on this laptop, not only in CI. Run
+        # under Git Bash like A6; stdout is captured to require a non-zero count,
+        # and the generator's own failure lines go to stderr unchanged.
+        Invoke-Checked 'A5b wire schema generator check (Go)' {
+            $bash = Resolve-GitBash
+            $out = & $bash --noprofile --norc -eo pipefail -c 'python3 --version; python3 scripts/wiregen.py --check --go' | Out-String
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+            if ($out -notmatch 'wiregen: compared [1-9][0-9]* file') { throw 'the generator check compared no files' }
+        }
         if ($SkipTests) {
             Write-Host 'WARN  A6 skipped (-SkipTests); not a full ci-windows green' -ForegroundColor Yellow
         } else {

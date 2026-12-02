@@ -79,9 +79,11 @@ Sessions are owned by the device that created them. Handoff is `session.release`
 
 `schema/mcremote-wire.schema.json` (JSON Schema 2020-12) describes the wire. Its struct definitions are extracted from
 the Go types: `event.Event` and every `…Payload` in `internal/protocol`. Each event type has a variant, and each
-variant carries its delivery, retention and merge rule as `x-mcr-*` keywords. The tests in `internal/wire` fail when
-the schema stops matching the Go types, `IsControl`, `ClassOf` or the op oracle in `testdata/wire-ops.json`. Nothing
-is generated from it yet; Go is still the source
+variant carries its delivery, retention and merge rule as `x-mcr-*` keywords, and the reason for them as its
+`description`. `scripts/wiregen.py` generates `internal/event/semantics_gen.go` from the variants; `IsControl` and
+`ClassOf` read that table, and `make wiregen-check-go` fails when it is stale. The struct definitions still come from
+Go: the tests in `internal/wire` fail when the schema stops matching the Go types, the delivery and retention frozen in
+`testdata/wire-semantics-p1.json`, or the op oracle in `testdata/wire-ops.json`
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
 ## Providers

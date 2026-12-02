@@ -1,6 +1,7 @@
 package event
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -75,44 +77,54 @@ func declaredTypes(t *testing.T) map[Type]string {
 	return out
 }
 
+// TestClassOfIsExhaustive is row G4x (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md).
+// ClassOf's default is ClassTelemetry, evicted first. A new type that nobody
+// classified would silently land there, which is the wrong answer for anything
+// worth adding to a transcript. ClassOf reads the table generated into
+// semantics_gen.go, so this test requires every declared constant to have an
+// entry there and a variant in the schema the table is generated from.
 func TestClassOfIsExhaustive(t *testing.T) {
-	// ClassOf's default is ClassTelemetry — evicted first. A new type that
-	// nobody classified would silently land there, which is the wrong answer
-	// for anything worth adding to a transcript. This test is what makes that
-	// impossible: it compares the switch's own case list against every declared
-	// constant.
 	declared := declaredTypes(t)
 
-	// Carriage returns are stripped before scanning: the "\n}\n" delimiter
-	// below is LF-only, and a Windows working tree can hold this file either
-	// way — `.gitattributes` says `* text=auto eol=lf`, but that binds at
-	// checkout, so a file no later pull has rewritten keeps whatever it was
-	// checked out as. The identical idiom in internal/ws/op_timeout_test.go
-	// failed exactly this way on 2026-09-07 (MADR 0147 F8, F10); retention.go
-	// was LF that day, which is luck rather than a guarantee.
-	src, err := os.ReadFile("retention.go")
+	b, err := os.ReadFile(filepath.Join("..", "..", "schema", "mcremote-wire.schema.json"))
 	if err != nil {
-		t.Fatalf("read retention.go: %v", err)
+		t.Fatalf("[G4x] %v", err)
 	}
-	body := strings.ReplaceAll(string(src), "\r\n", "\n")
-	start := strings.Index(body, "func ClassOf(")
-	if start < 0 {
-		t.Fatal("ClassOf not found")
+	var doc struct {
+		Defs map[string]json.RawMessage `json:"$defs"`
 	}
-	end := strings.Index(body[start:], "\n}\n")
-	if end < 0 {
-		t.Fatal("ClassOf body not delimited")
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatalf("[G4x] schema: %v", err)
 	}
-	switchBody := body[start : start+end]
 
-	var missing []string
-	for _, constName := range declared {
-		if !strings.Contains(switchBody, constName+",") && !strings.Contains(switchBody, constName+":") {
-			missing = append(missing, constName)
+	var noEntry, noVariant []string
+	for typ, constName := range declared {
+		if _, ok := semantics[typ]; !ok {
+			noEntry = append(noEntry, constName)
+		}
+		if _, ok := doc.Defs["variant."+string(typ)]; !ok {
+			noVariant = append(noVariant, constName)
 		}
 	}
-	if len(missing) > 0 {
-		t.Fatalf("event types with no explicit class (they would fall to ClassTelemetry and be evicted first): %v", missing)
+	sort.Strings(noEntry)
+	sort.Strings(noVariant)
+	if len(noEntry) > 0 {
+		t.Errorf("[G4x] event types with no entry in the generated table (they would fall to ClassTelemetry and be evicted first): %v", noEntry)
+	}
+	if len(noVariant) > 0 {
+		t.Errorf("[G4x] event types with no variant in schema/mcremote-wire.schema.json: %v", noVariant)
+	}
+}
+
+// TestUnknownTypeDefaults is row G4u: a type outside Types() is droppable and
+// ClassTelemetry, read from the generated table, as the switches answered.
+func TestUnknownTypeDefaults(t *testing.T) {
+	unknown := Type("no_such_event_type")
+	if IsControl(unknown) {
+		t.Errorf("[G4u] IsControl(%q) = true, want false", unknown)
+	}
+	if c := ClassOf(unknown); c != ClassTelemetry {
+		t.Errorf("[G4u] ClassOf(%q) = %v, want %v", unknown, c, ClassTelemetry)
 	}
 }
 

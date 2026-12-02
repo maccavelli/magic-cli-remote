@@ -1118,3 +1118,234 @@ sufficient.
 | 1 | The tests (red first), the schema, the freeze and the op oracle | Stopped on `[]byte`, a shape outside AD36 (ruled as AD43) |
 | 2 | S1b; the plant-tag change; 14/14, then 25/25 plants; the gates; one full review, with its in-row fixes | The review's Important findings, folded into rows (Amendment H); two cases put to the owner |
 | 3 | S1n (AD44); the DC1 and W14 records; 26/26 plants; the gates on all three hosts; a delta review | None. The delta review's record gaps are fixed; its code minors are FU-1 to FU-3 |
+
+P1 was committed and pushed as `80d42cf6`.
+
+#### Deviation entry, 2026-12-01: RQ1 and RQ2 ruled (MADR Amendment K); P8a amended
+
+* P8a adds rows W17, W18 and RL2 to RL5. The exit adds `TestRelayRefusesInvalidJoinPlaneFrames` and
+  `TestRelayAcceptsTodaysJoinPlaneFrames` (`./internal/relay/`), and `relay_join_refusal_test.dart` and
+  `relay_join_parity_test.dart` (from `apps/mobile`), with E-dart and E-plant for each row. P8a now comes after P7 as
+  well as P8, because the generated Dart encoder needs P7's payload types.
+* Files added to P8a: `internal/relay/server.go` (the validator call before dispatch);
+  `apps/mobile/lib/data/ws/relay_transport.dart` (the generated encoder); `docs/guides/ops-mcrelay.md` (the
+  refusal); and a `CHANGELOG.md` entry, because mcrelay's behaviour changes.
+
+**Open questions for the owner. They decide P8a's coverage; nothing before P8a waits on them.**
+
+* **RQ3. Which join-plane frames does the relay enforce?** The ruling says "join frames", and the join plane also
+  carries the host's `register` and `tunnel` (`internal/relay/protocol.go:19-29`).
+  1. All three inbound frames, `register`, `join` and `tunnel`: one rule for every peer. Cost: a malformed host frame
+     is refused too, and an older mcremote must still validate (RL4 covers today's).
+  2. Only the phone's `join`. Cost: the hosts' frames stay decode-only.
+  3. `join` and `tunnel`, but not `register`, which carries the long-lived secret and already fails closed on a
+     mismatch. Cost: a split rule.
+* **RQ4. Is the refusal permanent at the phone?** Today `bad_payload` is not permanent (`relay_transport.dart:168`),
+  so a phone whose own frame fails validation retries, hits the same refusal each time, and is capped only by the
+  parked-error limit.
+  1. A new phone treats `bad_payload` on `join` as permanent: it stops reconnecting and shows the message. Cost: one
+     code in `permanent:`'s list.
+  2. Keep it non-permanent, as today. Cost: a retry loop up to the cap.
+  3. The relay sends a distinct code, for example `invalid_frame`, and the phone treats that as permanent. Cost: a new
+     code on the join plane.
+
+#### P2 re-ground and missing-cases review, 2026-12-01: stopped before code on one open case
+
+**Re-ground at `80d42cf6`.** Nothing that P2 cites has changed since `cee7de74`, and every line holds:
+
+* `ci.yml:42` (`go` job) and `:91` (Go setup);
+* `Makefile:682-683` (`test-scripts`) and `:448` (`preflight`);
+* `event.go:204` (`IsControl`) and `retention.go:57` (`ClassOf`);
+* `plans.go:21` (`maxPlanContent`);
+* `AGENTS.md:53` (the Python floor).
+
+`.golangci.yml` sets `exclusions: generated: lax` (`:108`, `:141`), so a generated file with the standard header is
+excluded from lint findings.
+
+**Readings this review takes as decided, so a reviewer can check them.** Each follows from a ruled text.
+
+* *S5b's comparison test retires in P2.* P2-3's ruled option reads "Make S5b behavioural", and S5c's test replaces it.
+  If both stayed, the plant "change `maxPlanContent` by one" would fail both, so neither would be caught alone.
+* *The freeze stops being rewritable in P2.* AD38 makes `testdata/wire-semantics-p1.json` the reference "from P2".
+  Rewriting it from generated tables with `-update-freeze` would be circular, so the flag is removed.
+* *The freeze test serves G4 too.* After P2, `TestSemanticsFreezeMatchesSwitches` compares the live, generated
+  `IsControl` and `ClassOf` with the freeze, which is G4's outcome. S2 and S3 compare the schema keywords with the
+  freeze. The freeze test serves rows G4f and G4, so its failures go untagged (the known limitation).
+* *G4x's plant swap.* Under G2, a variant without `x-mcr-retention` is refused, so "drop one type's `x-mcr-retention`
+  and regenerate" cannot be built. The plant instead removes one telemetry-class type from the generated retention
+  table. Its `ClassOf` default stays telemetry, so only the exhaustiveness scan fails.
+* *No `CHANGELOG.md` entry in P2.* W14's ruled option text says entries start "when negotiation or validation becomes
+  visible (P8/P9)", and P2 changes no behaviour.
+* *Plants that wait.* G8w's plant (remove the call from `scripts/ci-windows-local.ps1`) is judged on the Windows
+  laptop's gate output, which is a host plant (go-shared 0004-PLAN P2b). Like the Python plants (W13), it is built,
+  recorded and marked waiting.
+
+**Open case, P2-10. Where the rationale comments of `IsControl` and `ClassOf` go.** G4 replaces both switch bodies
+with generated tables. Those bodies hold the only written reason for each type's class: 31 comment lines in
+`IsControl` (`event.go:204-274`) and 11 in `ClassOf` (`retention.go:57-117`). They are citations of MADRs 0020, 0051,
+0188, 0190, 0192 and 0208. No row says where they go, and a table cannot hold them.
+
+1. Move each comment into its variant's `description` in the schema, and have the generator emit it as a comment on
+   that type's table entry. The reasons then live beside the keyword they justify, and a new type is written down
+   once. Cost: hand-moving 42 lines, a G1 case that comments are emitted deterministically, and a plant that drops
+   one.
+2. Keep them as one comment block above `IsControl` and `ClassOf`, which then read the tables. Cost: the reasons sit
+   apart from the data they explain, and they can drift from it.
+3. Drop them and point to the MADRs. Cost: the per-type reasoning is lost from the code.
+
+P2 has not started. No code has been written.
+
+#### Deviation entry, 2026-12-01: P2-10, RQ3, RQ4 and the six readings ruled (MADR Amendment L)
+
+* P2 adds rows G1c, R5b and RG4.
+  * Its exit adds `TestSemanticsCommentsFromSchema` to the `./internal/wire/` run, and replaces
+    `TestBoundKeywordsMatchConstants` with `TestPlanCutAtSchemaBound`.
+  * Files added to P2: `schema/mcremote-wire.schema.json` (the descriptions); `internal/event/event.go` and
+    `internal/event/retention.go` (the bodies become table reads); `internal/event/retention_test.go`
+    (`TestClassOfIsExhaustive`, G4x); `internal/provider/acpagent/plans.go` and `plans_test.go` (S5b and S5c);
+    `scripts/ci-windows-local.ps1` (G8w); `AGENTS.md` (W5).
+* P8a adds RL6. RQ3 and RQ4 are closed.
+* When go-shared 0004-PLAN P2a lands, the freeze test's failures take the tag `[G4f,G4]` (RG4).
+
+#### P2 pass 1, 2026-12-01: built; the exit waits for go-shared P2a (W13)
+
+**Red first.**
+
+* `scripts/wiregen_test.py` was written before `wiregen.py` existed and failed on its import.
+* `go test ./internal/event/` failed to build: `undefined: semantics`.
+* In `go test ./internal/wire/`, `TestSemanticsCommentsFromSchema` failed (no generated file), and
+  `TestWorkflowRunsWiregenCheck` failed with `ci.yml runs "make wiregen-check-go" in 0 steps`.
+* G4u's and S5c's tests describe behaviour that stays the same, so they took their red from their plants.
+
+**Built.**
+
+* `scripts/wiregen.py` (3.12 floor, standard library only) and its tests (45, all pass).
+* `internal/event/semantics_gen.go`. `IsControl` and `ClassOf` now read its table. The switch bodies' 42 rationale
+  comment lines moved word for word into the variants' `description` (AD49), assigned per label. A group header goes
+  to every label in its `case`. "Mode and config …" and "Approval summaries and the sub-agent set …" each cover the
+  two types they name.
+* `plans.go` uses `event.BoundIdentifiedPlanPlanContent`.
+* `make wiregen` and `make wiregen-check-go`, the second also in `make preflight`; the CI `go` job step; and
+  `ci-windows-local.ps1` step A5b.
+* S2 and S3 now check against the freeze, and `-update-freeze` is gone. `bound_test.go` is deleted (R5b), and
+  `plancut_test.go` adds S5c.
+
+**Plants (Go), go-shared `plant.py` at `9b49120`.**
+
+* The plants ran from a clean clone at that commit. The sibling checkout was dirty, because go-shared P2a is in
+  progress there, and its first run printed `9b49120-dirty`.
+* "plants: 33 run, 33 caught, 0 not caught": P1's 26, with G4f's plant swapped, plus G4u (two), G4x, G1c (two), G6w,
+  S5c and RG4.
+* G4f's P1 plant edited the freeze file. That now also fails S2 and S3, which compare the schema with the freeze. So
+  G4f's plant flips `plan`'s delivery in the generated table, the same test as RG4 (frame step 4).
+* G4u's own tests are `TestUnknownTypeDefaults` together with the existing `TestIsControlUnknownType`
+  (`event_test.go:135`), which already pinned the `IsControl` half.
+
+**Waiting for go-shared P2a (W13), command plants, built and recorded.** Each is a one-line edit of
+`scripts/wiregen.py` (G1 edits the generated file instead). The command is `python3 -m unittest
+scripts/wiregen_test.py`, or `python3 scripts/wiregen.py --check --go` for G1, and the test named after each row is
+the `want`:
+
+| Row | Plant | `want` |
+| --- | --- | --- |
+| G1 | hand-edit the generated file | `differs from a fresh run` |
+| G1s | iterate `set(variants)` | `test_output_independent_of_hash_seed` |
+| G1c | drop the comment line | `test_description_emitted_as_comment` |
+| G2 | skip unknown keywords | `test_all_of` |
+| G2s | accept `x-mcr-omit: "never"` | `test_omit_value` |
+| G2b | accept any `contentEncoding` | `test_content_encoding` |
+| G3 | ignore the formatter's exit code | `test_gofmt_failing` |
+| G7 | write `os.linesep` | `test_output_is_lf_on_a_crlf_host` |
+| G8 | normalise CRLF before comparing | `test_cr_fails_naming_the_file` |
+| PY1 | floor `(3, 9)` | `test_refuses_python_below_floor` |
+| G6a | pass on zero files | `test_zero_files_fails` |
+
+* Each of these was applied to a copy outside the tree for a quick check before it is judged. G1s's case
+  (sixteen variants) and G7's case failed there as intended.
+* **G8w waits for go-shared P2b.** Its plant, removing A5b from `ci-windows-local.ps1`, is a host plant.
+
+**Branch audit.** Every branch of `wiregen.py` is reached by a test (45 cases) or is a refusal guard that a test hits.
+The guards no test hits are:
+
+* the `$ref` that does not start with `#/`;
+* an `x-mcr-key` that is not a string, and an `x-mcr-batch` that is not a boolean;
+* `properties`, `required` or `enum` of the wrong type, and `const` that is not a string;
+* the `OSError` from running a formatter;
+* a `go version` line that cannot be parsed.
+
+In the Go tests, every branch is reached by a plant above or by a red run, except the parse and floor guards of
+`entryComments` and `TestClassOfIsExhaustive`'s schema read.
+
+**The review (`code-reviewer`).** FIX REQUIRED: 0 Blocker, 2 Important, 5 Minor. It found the moved comments
+faithful and on the right types, and all 38 types answering as before. All fixes below stay within their rows.
+
+* **Important, G7.** The CRLF case passed with the rule removed, because a text-mode write ignores `os.linesep` on
+  POSIX. Output is now written as bytes, and the plant is "convert to `os.linesep`".
+* **Important, G1c.** The test matched descriptions anywhere in the file, and three pairs of codex descriptions are
+  identical. It now uses `go/ast` to require each map entry's own comment to equal its description, with an added
+  plant that drops `codex_warning`'s comment.
+* **Minor, fixed.**
+  * A non-object `properties/type` is now refused by path, not with a traceback.
+  * `x-mcr-bound` is refused outside a variant's direct property.
+  * The `-I` subprocess gets `-B`, so it writes no bytecode into the tree.
+  * Two `AGENTS.md` sentences were made true.
+* **FU-4, not fixed: a gap in AD41's wording, for the owner.** G8 compares `go version` with `go.mod`, but the
+  formatter is whichever `gofmt` is first on `PATH`. Go's toolchain switching moves only the `go` command, so an older
+  `gofmt` passes the guard. A fix would format with `$(go env GOROOT)/bin/gofmt`.
+
+**Gates, after the fixes.**
+
+* `run-heavy -- make preflight` on this Mac: exit 0, "wiregen: compared 1 file(s)", "preflight passed".
+* `run-on-host --need linux --race -- make preflight`: exit 0, "preflight passed", with `go test -race`.
+* `run-on-host --need windows --race -- make ci-windows`: exit 0. "PASS  A5b wire schema generator check (Go)" ran
+  on Python 3.14.10, "wiregen: compared 1 file(s)", and "ALL SELECTED CHECKS PASSED".
+* Before the fixes, all three gates also passed.
+
+**Docs rows.**
+
+* `AGENTS.md` — fixed: wiregen's 3.12 floor, the generated file, and where the reasons live (W5).
+* `docs/architecture.md` — fixed: the generated table and the check.
+* `CHANGELOG.md` — no entry (AD51).
+
+**P2's state.** Built; the gates pass on all three hosts; it awaits go-shared P2a. The exit (W13) is not met until the eleven
+waiting plants are judged.
+
+#### Deviation entry, 2026-12-01: P2 held uncommitted; gofmt from GOROOT (MADR Amendment M)
+
+* **Held.** P2 stays in the working tree, uncommitted, until go-shared 0004-PLAN P2a lands and its plants are judged.
+  P3 does not start (row W20).
+* **G8g.** `format_go` runs `$(go env GOROOT)/bin/gofmt` (AD41, amended). Its plant, "format with
+  `shutil.which("gofmt")`", is a waiting command plant, so G8g joins the eleven: twelve command plants, plus G8w's
+  host plant.
+* **The waiting plants files.** They were rebuilt from the table above, because pass 1's scratch copies were deleted
+  at hand-back. They are outside the repository, at `/tmp/0251-p2-waiting-plants/` (`plants-python.json` for the
+  twelve command plants, `plants-host.json` for G8w). If that directory is gone when go-shared P2a lands, rebuild them
+  from the table above and the G8g row.
+
+#### P2 exit, 2026-12-02: plants judged; G8w waits for go-shared P2b
+
+go-shared 0004-PLAN P2a landed as `e4deec5`, and the hold (W20) is lifted. Every run below used `plant.py` from a
+clean clone of go-shared at `e4deec5`.
+
+* **The 12 command plants.** The run reported "plants: 12 run, 12 caught, 0 not caught": G1, G1s, G1c, G2, G2s, G2b,
+  G3, G7, G8, G8g, PY1 and G6a. Each plant's `want` is its own case's failure line.
+  * **Caught alone.** Each plant's `forbid` list holds the FAIL and ERROR lines of every case serving another row,
+    so plant.py fails a plant that breaks another row. Which rows each case serves is mapped in the generating
+    script, `/tmp/0251-p2-waiting-plants/build.py`, which asserts the map covers every case in `wiregen_test.py`.
+    The run with the `forbid` lists also reported 12 of 12.
+* **RG4.** `TestSemanticsFreezeMatchesSwitches` now tags its failures `[G4f,G4]` (go-shared 0004 S66). G4f's plant
+  (flip `plan`'s delivery in the generated table) and G4's plant (move `plan`'s class) were both caught:
+  "plants: 2 run, 2 caught".
+* **G8w waits for go-shared 0004-PLAN P2b** (host plants), as ruled. Its plant is in
+  `/tmp/0251-p2-waiting-plants/plants-host.json`.
+* **Gates since the last gating.** `semantics_test.go` changed (the tag), so all three hosts ran again, and every run
+  exited 0:
+  * `make wiregen-check-go`: "compared 1 file(s)".
+  * `make test-scripts`.
+  * `go test ./internal/event/ ./internal/wire/` and `TestPlanCutAtSchemaBound`.
+  * `run-heavy -- make preflight` on this Mac: "preflight passed".
+  * `run-on-host --need linux --race -- make preflight`: "preflight passed".
+  * `run-on-host --need windows --race -- make ci-windows`: "PASS  A5b", "ALL SELECTED CHECKS PASSED".
+
+**P2's state: built, plants judged, G8w waiting.** It is ready for the coordinator to gate and commit. G8w is judged
+when go-shared P2b lands.

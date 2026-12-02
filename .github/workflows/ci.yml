@@ -93,6 +93,13 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # 0251-MADR-an-optional-schema-standard-for-the-phone-wire.md (AD31, row G6w). The Go
+      # output of scripts/wiregen.py equals a fresh run from schema/mcremote-wire.schema.json;
+      # the step prints how many files it compared and fails on zero. Uses the runner's own
+      # python3 (3.12 or later). The Dart half runs in the flutter job from P4.
+      - name: Wire schema generator check (Go)
+        run: make wiregen-check-go
+
       # go vet does not check formatting, so unformatted code used to merge green.
       - name: Gofmt
         run: |

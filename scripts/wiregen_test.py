@@ -1,0 +1,454 @@
+"""Tests of scripts/wiregen.py (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, rows G1 to G3, G1c,
+G1s, G2s, G2b, G6a, G7, G8 and PY1).
+
+Standard library only, no network and no real tree: each case builds a schema in a temporary directory, and the
+formatter and `go version` calls are passed in. This file stays parseable by older interpreters so that, below the
+3.12 floor, PY1's refusal is what fails rather than an import error.
+"""
+
+import copy
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import wiregen  # noqa: E402
+
+SCRIPTS = Path(__file__).resolve().parent
+
+
+def variant(typ, delivery="droppable", retention="telemetry", op="point", description="A test type."):
+    return {
+        "type": "object",
+        "description": description,
+        "additionalProperties": False,
+        "properties": {
+            "type": {"const": typ},
+            "seq": {"$ref": "#/$defs/event.Event/properties/seq"},
+        },
+        "x-mcr-delivery": delivery,
+        "x-mcr-retention": retention,
+        "x-mcr-op": op,
+    }
+
+
+def base_schema():
+    plan = variant("plan", "control", "progress", "replace", "Plan snapshots (MADR 0020).")
+    plan["x-mcr-batch"] = True
+    ident = variant("identified_plan", "control", "progress", "replace", "One identified plan.")
+    ident["x-mcr-key"] = "plan_id"
+    ident["properties"]["plan_content"] = {"$ref": "#/$defs/event.Event/properties/plan_content", "x-mcr-bound": 32768}
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://example.invalid/schema/mcremote-wire/1",
+        "title": "mcremote-wire",
+        "description": "fixture",
+        "$defs": {
+            "event": {"oneOf": [{"$ref": "#/$defs/variant.identified_plan"}, {"$ref": "#/$defs/variant.plan"}],
+                      "x-mcr-open": True},
+            "event.Event": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "type": {"type": "string"},
+                    "seq": {"type": "integer", "x-mcr-omit": "empty"},
+                    "plan_content": {"type": "string", "x-mcr-omit": "empty"},
+                    "retry_at": {"type": "string", "format": "date-time", "x-mcr-omit": "zero"},
+                    "data": {"type": ["string", "null"], "contentEncoding": "base64"},
+                    "raw": {"x-mcr-raw": True},
+                    "kind": {"type": "string", "enum": ["a", "b"], "x-mcr-open": True},
+                    "answers": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}},
+                                "x-mcr-legacy": [{"type": "array", "items": {"type": "string"}}]},
+                },
+            },
+            "variant.plan": plan,
+            "variant.identified_plan": ident,
+        },
+    }
+
+
+def fake_formatter(calls=None, rc=0, stderr="", goroot=None):
+    """A stand-in for subprocess.run: answers `go env GOROOT`, echoes stdin, records argv, returns rc."""
+    def run(argv, input=None, capture_output=True, text=True, check=False, **kw):  # noqa: A002
+        if argv[1:] == ["env", "GOROOT"]:
+            return subprocess.CompletedProcess(argv, 0, str(goroot or GOROOT) + "\n", "")
+        if calls is not None:
+            calls.append(list(argv))
+        return subprocess.CompletedProcess(argv, rc, input if rc == 0 else "", stderr)
+    return run
+
+
+def which_all(name):
+    return "/usr/bin/" + name
+
+
+# A GOROOT holding bin/gofmt, as `go env GOROOT` reports it to the fakes below.
+_GOROOT = tempfile.TemporaryDirectory()
+GOROOT = Path(_GOROOT.name)
+(GOROOT / "bin").mkdir()
+GOROOT_GOFMT = GOROOT / "bin" / ("gofmt.exe" if os.name == "nt" else "gofmt")
+GOROOT_GOFMT.write_text("")
+
+
+def tearDownModule():
+    _GOROOT.cleanup()
+
+
+def go_version_run(version="go1.27.4"):
+    def run(argv, input=None, capture_output=True, text=True, check=False, **kw):  # noqa: A002
+        if argv[1:] == ["version"]:
+            return subprocess.CompletedProcess(argv, 0, f"go version {version} darwin/arm64\n", "")
+        if argv[1:] == ["env", "GOROOT"]:
+            return subprocess.CompletedProcess(argv, 0, str(GOROOT) + "\n", "")
+        return subprocess.CompletedProcess(argv, 0, input, "")
+    return run
+
+
+class Tree:
+    """A temporary repository root holding a schema and a go.mod."""
+
+    def __init__(self, schema=None, gomod="module x\n\ngo 1.27.4\n"):
+        self.dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.dir.name)
+        (self.root / "schema").mkdir()
+        (self.root / "internal/event").mkdir(parents=True)
+        (self.root / "schema/mcremote-wire.schema.json").write_text(json.dumps(schema or base_schema()))
+        (self.root / "go.mod").write_text(gomod)
+
+    def main(self, *args, run=None, which=which_all, version=(3, 14)):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = wiregen.main(list(args), root=self.root, which=which, run=run or go_version_run(), version=version)
+        return rc, out.getvalue(), err.getvalue()
+
+    def close(self):
+        self.dir.cleanup()
+
+
+class PythonFloor(unittest.TestCase):
+    """Row PY1 (MADR AD40)."""
+
+    def test_refuses_python_below_floor(self):
+        self.assertEqual(wiregen.check_python((3, 11)), "wiregen needs Python 3.12 or later; this is 3.11")
+        self.assertIsNone(wiregen.check_python((3, 12)))
+        tree = Tree()
+        try:
+            rc, _, err = tree.main(version=(3, 11))
+            self.assertEqual(rc, 2)
+            self.assertIn("wiregen needs Python 3.12 or later; this is 3.11", err)
+        finally:
+            tree.close()
+
+
+class Determinism(unittest.TestCase):
+    """Rows G1 and G1s."""
+
+    def test_two_runs_are_identical(self):
+        s = base_schema()
+        self.assertEqual(wiregen.go_semantics(s), wiregen.go_semantics(copy.deepcopy(s)))
+
+    def test_output_independent_of_hash_seed(self):
+        # Sixteen variants, so that any iteration in hash order shows up across seeds.
+        schema = base_schema()
+        for i in range(14):
+            typ = f"extra_{i:02d}"
+            schema["$defs"][f"variant.{typ}"] = variant(typ)
+            schema["$defs"]["event"]["oneOf"].append({"$ref": f"#/$defs/variant.{typ}"})
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "s.json"
+            path.write_text(json.dumps(schema))
+            code = (f"import json, sys; sys.path.insert(0, {str(SCRIPTS)!r}); import wiregen; "
+                    f"sys.stdout.write(wiregen.go_semantics(json.load(open({str(path)!r}))))")
+            outs = []
+            for seed in ("1", "2"):
+                env = dict(os.environ, PYTHONHASHSEED=seed)
+                outs.append(subprocess.run([sys.executable, "-B", "-c", code], env=env, capture_output=True, text=True,
+                                           check=True).stdout)
+            outs.append(subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True,
+                                       check=True).stdout)
+            self.assertTrue(outs[0])
+            self.assertEqual(outs[0], outs[1])
+            self.assertEqual(outs[0], outs[2])
+
+
+class Output(unittest.TestCase):
+    """What the Go target holds (G4's tables, AD4; G1c's comments, AD49)."""
+
+    def test_tables_and_bound(self):
+        go = wiregen.go_semantics(base_schema())
+        self.assertIn('"plan": {control: true, class: ClassProgress, op: "replace"}', go)
+        self.assertIn('"identified_plan": {control: true, class: ClassProgress, op: "replace", key: "plan_id"}', go)
+        self.assertIn("BoundIdentifiedPlanPlanContent = 32768", go)
+        self.assertTrue(go.startswith("// Code generated by scripts/wiregen.py"))
+
+    def test_description_emitted_as_comment(self):
+        go = wiregen.go_semantics(base_schema())
+        self.assertIn("\t// Plan snapshots (MADR 0020).\n\t\"plan\":", go)
+
+    def test_long_description_never_splits_a_hyphenated_word(self):
+        s = base_schema()
+        # 95 characters, a space, then "sub-" ends exactly at the wrap width of 100.
+        s["$defs"]["variant.plan"]["description"] = "a" * 95 + " sub-agents finish."
+        go = wiregen.go_semantics(s)
+        self.assertIn("sub-agents", go)
+
+    def test_variant_without_description_refused(self):
+        s = base_schema()
+        del s["$defs"]["variant.plan"]["description"]
+        errs = wiregen.validate(s)
+        self.assertIn("$defs/variant.plan: a variant needs a description (AD49)", errs)
+
+
+class Refusals(unittest.TestCase):
+    """Rows G2, G2s and G2b: constructs outside the subset are refused by schema path."""
+
+    def refused(self, mutate, want):
+        s = base_schema()
+        mutate(s)
+        errs = wiregen.validate(s)
+        self.assertTrue(any(want in e for e in errs), f"want {want!r} in {errs}")
+
+    def test_all_of(self):
+        self.refused(lambda s: s["$defs"]["event.Event"].update({"allOf": []}),
+                     "$defs/event.Event: keyword allOf is outside the subset")
+
+    def test_pattern_properties(self):
+        self.refused(lambda s: s["$defs"]["event.Event"].update({"patternProperties": {}}),
+                     "$defs/event.Event: keyword patternProperties is outside the subset")
+
+    def test_unknown_mcr_keyword(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-frobnicate": 1}),
+                     "$defs/variant.plan: unknown keyword x-mcr-frobnicate")
+
+    def test_omit_value(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["seq"].update({"x-mcr-omit": "never"}),
+                     "$defs/event.Event/properties/seq: x-mcr-omit must be empty or zero")
+
+    def test_raw_value(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["raw"].update({"x-mcr-raw": False}),
+                     "$defs/event.Event/properties/raw: x-mcr-raw must be true")
+
+    def test_type_union(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["seq"].update({"type": ["string", "number"]}),
+                     "$defs/event.Event/properties/seq: type must be one type or [T, \"null\"]")
+
+    def test_format(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["retry_at"].update({"format": "uri"}),
+                     "$defs/event.Event/properties/retry_at: format must be date-time")
+
+    def test_legacy_shape(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["answers"].update({"x-mcr-legacy": {}}),
+                     "$defs/event.Event/properties/answers: x-mcr-legacy must be a list of schemas")
+
+    def test_content_encoding(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["data"].update({"contentEncoding": "base32"}),
+                     "$defs/event.Event/properties/data: contentEncoding must be base64")
+
+    def test_bad_ref(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"]["properties"]["seq"].update(
+            {"$ref": "#/$defs/event.Event/properties/nope"}),
+            "$defs/variant.plan/properties/seq: $ref #/$defs/event.Event/properties/nope does not resolve")
+
+    def test_bad_delivery(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-delivery": "sometimes"}),
+                     "$defs/variant.plan: x-mcr-delivery must be control or droppable")
+
+    def test_enum_without_open(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["kind"].pop("x-mcr-open"),
+                     "$defs/event.Event/properties/kind: an enum needs x-mcr-open true or false")
+
+    def test_bad_retention(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-retention": "forever"}),
+                     "$defs/variant.plan: x-mcr-retention must be one of")
+
+    def test_bad_op(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-op": "merge"}),
+                     "$defs/variant.plan: x-mcr-op must be one of")
+
+    def test_variant_const_must_match_its_name(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"]["properties"]["type"].update({"const": "planx"}),
+                     "$defs/variant.plan: properties/type must be {\"const\": \"plan\"}")
+
+    def test_union_arm_must_be_a_variant(self):
+        self.refused(lambda s: s["$defs"]["event"]["oneOf"].append({"$ref": "#/$defs/event.Event"}),
+                     "$defs/event/oneOf/2: an arm must be a $ref to a variant with a const type")
+
+    def test_top_level_keyword(self):
+        self.refused(lambda s: s.update({"definitions": {}}), "(root): keyword definitions is outside the subset")
+
+    def test_bound_must_be_positive(self):
+        self.refused(lambda s: s["$defs"]["variant.identified_plan"]["properties"]["plan_content"].update(
+            {"x-mcr-bound": 0}), "plan_content: x-mcr-bound must be a positive integer")
+
+    def test_main_exits_one_naming_the_path(self):
+        s = base_schema()
+        s["$defs"]["event.Event"]["allOf"] = []
+        tree = Tree(s)
+        try:
+            rc, _, err = tree.main(run=fake_formatter())
+            self.assertEqual(rc, 1)
+            self.assertIn("$defs/event.Event: keyword allOf is outside the subset", err)
+        finally:
+            tree.close()
+
+    def test_base_schema_is_accepted(self):
+        self.assertEqual(wiregen.validate(base_schema()), [])
+
+
+class Formatters(unittest.TestCase):
+    """Rows G3 and G7."""
+
+    def test_gofmt_missing(self):
+        with tempfile.TemporaryDirectory() as empty:
+            with self.assertRaises(wiregen.GenError) as cm:
+                wiregen.format_go("package x\n", which=which_all, run=fake_formatter(goroot=empty))
+        self.assertIn("gofmt not found at", str(cm.exception))
+
+    def test_gofmt_from_goroot_not_path(self):
+        """Row G8g: an older gofmt first on PATH is never the one run."""
+        calls = []
+        wiregen.format_go("package x\n", which=lambda name: "/old/toolchain/bin/" + name,
+                          run=fake_formatter(calls))
+        self.assertEqual(calls, [[str(GOROOT_GOFMT)]])
+
+    def test_goroot_without_gofmt(self):
+        with tempfile.TemporaryDirectory() as empty:
+            with self.assertRaises(wiregen.GenError) as cm:
+                wiregen.format_go("package x\n", which=which_all, run=fake_formatter(goroot=empty))
+        self.assertIn(str(Path(empty) / "bin"), str(cm.exception))
+
+    def test_go_missing_for_formatting(self):
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.format_go("package x\n", which=lambda name: None, run=fake_formatter())
+        self.assertIn("go not found on PATH", str(cm.exception))
+
+    def test_gofmt_failing(self):
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.format_go("package x\n", which=which_all, run=fake_formatter(rc=2, stderr="1:1: expected"))
+        self.assertIn("gofmt", str(cm.exception))
+        self.assertIn("1:1: expected", str(cm.exception))
+
+    def test_dart_format_missing(self):
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.format_dart("void main() {}\n", "3.12", which=lambda name: None, run=fake_formatter())
+        self.assertIn("dart", str(cm.exception))
+
+    def test_dart_language_version_from_pubspec(self):
+        self.assertEqual(wiregen.dart_language_version("environment:\n  sdk: ^3.12.2\n"), "3.12")
+        self.assertEqual(wiregen.dart_language_version("environment:\n  sdk: '>=3.12.2 <4.0.0'\n"), "3.12")
+        with self.assertRaises(wiregen.GenError):
+            wiregen.dart_language_version("name: x\n")
+
+    def test_dart_bat_found_by_which(self):
+        calls = []
+        bat = "C:\\flutter\\bin\\dart.bat"
+        wiregen.format_dart("void main() {}\n", "3.12", which=lambda name: bat if name == "dart" else None,
+                            run=fake_formatter(calls))
+        self.assertEqual(calls[0][:4], [bat, "format", "--language-version", "3.12"])
+
+    def test_output_is_lf_on_a_crlf_host(self):
+        # write_outputs writes bytes, so no text layer translates "\n". The plant for
+        # this row converts to os.linesep, which this case sets to CRLF.
+        saved = os.linesep
+        try:
+            os.linesep = "\r\n"
+            with tempfile.TemporaryDirectory() as d:
+                wiregen.write_outputs(Path(d), {"a/b.go": "line one\nline two\n"})
+                self.assertEqual((Path(d) / "a/b.go").read_bytes(), b"line one\nline two\n")
+        finally:
+            os.linesep = saved
+
+    def test_malformed_variant_is_refused_not_a_traceback(self):
+        s = base_schema()
+        s["$defs"]["variant.plan"]["properties"]["type"] = True
+        errs = wiregen.validate(s)
+        self.assertTrue(any("$defs/variant.plan: properties/type must be" in e for e in errs), errs)
+
+    def test_bound_outside_a_variant_property_is_refused(self):
+        s = base_schema()
+        s["$defs"]["event.Event"]["properties"]["seq"]["x-mcr-bound"] = 5
+        errs = wiregen.validate(s)
+        self.assertIn("$defs/event.Event/properties/seq: x-mcr-bound is read only on a variant's direct property",
+                      errs)
+
+
+class Check(unittest.TestCase):
+    """Rows G1 (committed against fresh), G6a (zero files) and G8 (CR, Go version)."""
+
+    def setUp(self):
+        self.tree = Tree()
+
+    def tearDown(self):
+        self.tree.close()
+
+    def test_write_then_check_passes_and_counts(self):
+        rc, _, _ = self.tree.main("--go", run=go_version_run())
+        self.assertEqual(rc, 0)
+        rc, out, err = self.tree.main("--check", "--go", run=go_version_run())
+        self.assertEqual(rc, 0, err)
+        self.assertIn("wiregen: compared 1 file(s)", out)
+
+    def test_drift_fails_naming_the_file(self):
+        self.tree.main("--go", run=go_version_run())
+        target = self.tree.root / "internal/event/semantics_gen.go"
+        target.write_text(target.read_text() + "// hand edit\n")
+        rc, _, err = self.tree.main("--check", "--go", run=go_version_run())
+        self.assertEqual(rc, 1)
+        self.assertIn("internal/event/semantics_gen.go differs from a fresh run", err)
+
+    def test_missing_output_fails(self):
+        rc, _, err = self.tree.main("--check", "--go", run=go_version_run())
+        self.assertEqual(rc, 1)
+        self.assertIn("internal/event/semantics_gen.go is missing", err)
+
+    def test_zero_files_fails(self):
+        rc, out, err = self.tree.main("--check", "--dart", run=go_version_run())
+        self.assertEqual(rc, 1)
+        self.assertIn("wiregen: compared 0 file(s)", out)
+        self.assertIn("compared no files", err)
+
+    def test_cr_fails_naming_the_file(self):
+        self.tree.main("--go", run=go_version_run())
+        target = self.tree.root / "internal/event/semantics_gen.go"
+        target.write_bytes(target.read_bytes().replace(b"\n", b"\r\n"))
+        rc, _, err = self.tree.main("--check", "--go", run=go_version_run())
+        self.assertEqual(rc, 1)
+        self.assertIn("CRLF in internal/event/semantics_gen.go: re-checkout", err)
+
+    def test_go_version_mismatch_fails(self):
+        self.tree.main("--go", run=go_version_run())
+        rc, _, err = self.tree.main("--check", "--go", run=go_version_run("go1.26.3"))
+        self.assertEqual(rc, 1)
+        self.assertIn("go version go1.26.3 differs from go.mod's go 1.27.4", err)
+
+    def test_unreadable_schema_exits_one(self):
+        (self.tree.root / "schema/mcremote-wire.schema.json").write_text("{not json")
+        rc, _, err = self.tree.main("--go", run=go_version_run())
+        self.assertEqual(rc, 1)
+        self.assertIn("schema/mcremote-wire.schema.json", err)
+
+    def test_bad_usage_exits_two(self):
+        rc, _, _ = self.tree.main("--frobnicate", run=go_version_run())
+        self.assertEqual(rc, 2)
+
+    def test_go_missing_fails_the_check(self):
+        self.tree.main("--go", run=go_version_run())
+        rc, _, err = self.tree.main("--check", "--go", run=go_version_run(),
+                                    which=lambda name: None if name == "go" else which_all(name))
+        self.assertEqual(rc, 1)
+        self.assertIn("go not found on PATH", err)
+
+    def test_go_patch_difference_is_allowed(self):
+        self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.4"))
+        self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.4"))
+
+
+if __name__ == "__main__":
+    unittest.main()

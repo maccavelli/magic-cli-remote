@@ -201,76 +201,13 @@ func Types() []Type {
 // state machine — dropping a terminal tool_call_update leaves a spinner running
 // forever, which reads as a hang; their rate is bounded by tool executions, so
 // blocking delivery is safe.
+//
+// Each type's answer, and the reason for it, is its variant's x-mcr-delivery
+// and description in schema/mcremote-wire.schema.json; IsControl reads the
+// table generated from them into semantics_gen.go (0251 AD4, AD49). A type the
+// table does not hold is droppable.
 func IsControl(t Type) bool {
-	switch t {
-	case TypeSessionStatus,
-		TypePermission,
-		TypePermissionResolved,
-		TypeQuestion,
-		TypeQuestionResolved,
-		TypeTurnComplete,
-		TypeError,
-		TypeNotice,
-		// An agent's notice is a warning or error meant for the user; it is
-		// low-rate, and a drop loses it for good (MADR 0188 D2).
-		TypeAgentNotice,
-		// An engine result is the whole answer to a command the user ran; a
-		// drop leaves the command looking ignored (MADR 0208 D12).
-		TypeEngineResult,
-		// A compaction changes what the agent remembers; its few states per
-		// compaction must all arrive, or a row stays "in progress" (MADR 0190 D2).
-		TypeCompaction,
-		TypeToolCall,
-		TypeToolUpdate,
-		TypeUserMessage,
-		// Mode and config carry session state a client must not miss: a dropped
-		// mode change leaves the UI showing the wrong active mode. Usage is
-		// pure telemetry (a stale token count self-corrects on the next report)
-		// and stays droppable.
-		TypeMode,
-		TypeSessionConfig,
-		// Capabilities gate client UI (e.g. the image-attach button); a drop
-		// would leave that UI wrong until the next session load.
-		TypeSessionCapabilities,
-		// The command list is low-rate and drives autocomplete; dropping one
-		// leaves the composer offering commands that no longer work (or hiding
-		// ones that do) until the next session load.
-		TypeRemoteCommands,
-		// Plan/todo strips are low-rate replace snapshots; dropping one leaves
-		// multi-step work looking stuck or incomplete (MADR 0020 Sprint 2).
-		TypePlan,
-		// An identified plan is the same kind of snapshot, one per plan ID, and a
-		// dropped removal would leave a withdrawn plan on screen (MADR 0192 D3).
-		TypeIdentifiedPlan,
-		// An artifact creates a transcript row; dropping one loses a file the
-		// agent produced, with nothing later to re-announce it. Their rate is
-		// bounded by actual file output.
-		TypeArtifact,
-		// A dropped tombstone is unrecoverable: the client would keep rendering
-		// content the agent withdrew, with nothing later to correct it. Their
-		// rate is bounded by actual retractions, so blocking delivery is safe.
-		TypeTranscriptRemove,
-		// Session title updates are low-rate metadata; dropping one leaves the
-		// UI showing a stale title until the next update.
-		TypeSessionTitle,
-		// Approval summaries and the sub-agent set are low-rate replace
-		// snapshots. Dropping the last one leaves a stale card (a short
-		// approval list) or a panel showing sub-agents that already finished
-		// (MADR 0051).
-		TypeApprovalSummary,
-		TypeSubagents,
-		TypeCollaboration,
-		TypeGoal,
-		TypeCodexProgress,
-		TypeCodexWarning,
-		TypeCodexModelReroute,
-		TypeCodexModelVerification,
-		TypeCodexTerminalInteraction,
-		TypeCodexUnsupportedItem:
-		return true
-	default:
-		return false
-	}
+	return semantics[t].control
 }
 
 // IsInPlaceUpdate reports control events that mutate an existing transcript

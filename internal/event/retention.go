@@ -54,66 +54,13 @@ func (c Class) String() string {
 // TestClassOfIsExhaustive — an unclassified new type would otherwise fall to
 // the default and be evicted first, which is the wrong answer for anything
 // worth adding.
+//
+// Each type's class, and the reason for it, is its variant's x-mcr-retention
+// and description in schema/mcremote-wire.schema.json; ClassOf reads the table
+// generated from them into semantics_gen.go (0251 AD4, AD49). A type the table
+// does not hold is ClassTelemetry.
 func ClassOf(t Type) Class {
-	switch t {
-	// Anchors: the conversation's own structure.
-	case TypeUserMessage,
-		TypeTurnComplete,
-		TypeError,
-		TypePermission,
-		TypePermissionResolved,
-		TypeQuestion,
-		TypeQuestionResolved,
-		// A tombstone withdraws content. Evicting it would resurrect what the
-		// agent retracted, which is worse than losing the retraction.
-		TypeTranscriptRemove:
-		return ClassAnchor
-
-	// Content: what the agent said and did.
-	case TypeAssistantChunk,
-		TypeToolCall,
-		TypeArtifact,
-		TypeSessionTitle,
-		TypeGoal,
-		TypeCodexModelReroute,
-		TypeCodexTerminalInteraction,
-		// An agent's notice is kept for a phone that was not watching when it
-		// arrived; evicting it first would defeat that (MADR 0188 D2).
-		TypeAgentNotice,
-		// A compaction's summary is what the agent kept of the conversation.
-		TypeCompaction:
-		return ClassContent
-
-	// Progress: detail that made sense while the turn ran.
-	case TypeThoughtChunk,
-		TypeToolUpdate,
-		TypePlan,
-		TypeIdentifiedPlan,
-		TypeSessionStatus,
-		TypeSubagents,
-		TypeCodexProgress,
-		TypeCodexUnsupportedItem:
-		return ClassProgress
-
-	// Telemetry: restated by the next report.
-	case TypeAvailableCommands,
-		TypeRemoteCommands,
-		TypeNotice,
-		// An engine result replaces the notice `/usage` and `/status` used to
-		// send, and running the command again restates it.
-		TypeEngineResult,
-		TypeUsage,
-		TypeMode,
-		TypeSessionConfig,
-		TypeSessionCapabilities,
-		TypeDiagnosticsChanged,
-		TypeApprovalSummary,
-		TypeCollaboration,
-		TypeCodexWarning,
-		TypeCodexModelVerification:
-		return ClassTelemetry
-	}
-	return ClassTelemetry
+	return semantics[t].class
 }
 
 // eventHeaderBytes is the in-memory size of an Event's fixed part: 44 fields of
