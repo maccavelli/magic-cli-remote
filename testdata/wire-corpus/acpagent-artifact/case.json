@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP schema tool_call_update with image content blocks (acp-go-sdk2 ToolCallUpdate, ContentBlockImage): inline data, then an https uri and no data (MADR 0254 AD1 to AD4)"
+}

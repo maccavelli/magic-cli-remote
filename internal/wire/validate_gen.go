@@ -4636,6 +4636,7 @@ func (c *checker) d_variant_artifact(p string, v any) {
 	if !ok {
 		return
 	}
+	c.required(p, m, "session_id", "timestamp", "type")
 	for _, k := range sortedKeys(m) {
 		x := m[k]
 		q := c.at(p, k)

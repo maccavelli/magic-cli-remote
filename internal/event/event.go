@@ -85,10 +85,10 @@ const (
 	// leak exactly what the sanitized diagnostics report exists to withhold
 	// (MADR 0112 A6).
 	TypeDiagnosticsChanged Type = "diagnostics_changed"
-	// TypeArtifact carries a file the agent produced — an assistant FilePart or
-	// a completed tool's attachment. It uses the same native identity as every
-	// other transcript row, so replay deduplicates it and a tombstone removes
-	// it (MADR 0112 A3).
+	// TypeArtifact carries a file the agent produced: an image block in an ACP
+	// tool call's content, as OpenCode v2 sends a tool's image. Its native
+	// identity is the tool call's id and the image's ordinal, so a re-sent
+	// update or a replay replaces it (MADR 0254 AD2).
 	TypeArtifact Type = "artifact"
 	// TypeTranscriptRemove deletes already-delivered transcript content by
 	// native identity: NativeMessageID alone removes the whole message,

@@ -1526,13 +1526,13 @@ final class WireApprovalSummaryEvent extends WireEvent {
   );
 }
 
-/// TypeArtifact carries a file the agent produced — an assistant FilePart or a
-/// completed tool's attachment. It uses the same native identity as every other
-/// transcript row, so replay deduplicates it and a tombstone removes it (MADR
-/// 0112 A3). Delivery: An artifact creates a transcript row; dropping one loses
-/// a file the agent produced, with nothing later to re-announce it. Their rate
-/// is bounded by actual file output. Retention: Content: what the agent said
-/// and did.
+/// TypeArtifact carries a file the agent produced: an image block in an ACP
+/// tool call's content, as OpenCode v2 sends a tool's image. Its native
+/// identity is the tool call's id and the image's ordinal, so a re-sent update
+/// or a replay replaces it (MADR 0254 AD2). Delivery: An artifact creates a
+/// transcript row; dropping one loses a file the agent produced, with nothing
+/// later to re-announce it. Their rate is bounded by actual file output.
+/// Retention: Content: what the agent said and did.
 final class WireArtifactEvent extends WireEvent {
   const WireArtifactEvent({
     this.sessionId,

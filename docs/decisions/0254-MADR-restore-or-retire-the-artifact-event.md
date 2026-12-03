@@ -542,3 +542,17 @@ The installed 2.4.4 binary's bundled code, read earlier with `strings`, agrees
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | R8 | `KnownGoodVersion` | moves from 2.2.3 to 2.4.4 under [0255-MADR-re-pin-opencode-to-2.4.4.md](0255-MADR-re-pin-opencode-to-2.4.4.md); this record's P0 resumes only after that record's last phase commits | 0255's rows | — | decided (owner) |
 | R9 | the 2.4.4 source evidence | the file:line list above; the bundle evidence kept | review | — | decided |
+
+### Amendment D, 2026-12-03: two cases the code review found (PLAN Deviation 5)
+
+The owner's rulings, quoted exactly with their option text:
+
+1. "Record it as out of scope, with that reason (Recommended)". "No agent we drive does it; revisit if one
+   does."
+2. "Emit no artifact when the tool call has no id (Recommended)". "One row, a test and a deliberate break;
+   the tool card still shows [image]."
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| A30 | a tool call or update whose id is empty, with an image block | no artifact; the tool event still carries `[image]` | `TestToolImageWithoutIDMakesNoArtifact` (new) | remove the empty-id guard | decided (owner) |
+| A31 | a later update of one tool call with fewer image blocks than before | the earlier rows stay; nothing removes them | — | — | out of scope (owner): no agent Magic drives does it (OpenCode 2.4.4 sends images only on the completed or failed update); revisit if one does |

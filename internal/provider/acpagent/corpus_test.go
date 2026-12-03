@@ -86,6 +86,12 @@ func TestCorpusMatchesProducers(t *testing.T) {
 				s.noteAutoApproval(acp.RequestPermissionRequest{SessionId: "agent-1",
 					ToolCall: acp.ToolCallUpdate{ToolCallId: "call-1", Title: &title}})
 			}},
+		{"acpagent-artifact", "ACP schema tool_call_update with image content blocks (acp-go-sdk2 ToolCallUpdate, ContentBlockImage): inline data, then an https uri and no data (MADR 0254 AD1 to AD4)",
+			func(t *testing.T, s *session) {
+				deliver(t, s, toolUpdate("call-1", "completed", artTextBlock("Image read successfully"),
+					imageBlock(pixel, "image/png", "")))
+				deliver(t, s, toolUpdate("call-2", "completed", imageBlock("", "image/png", "https://example.com/shots/chart.png")))
+			}},
 		{"acpagent-subagents", "acpagent Host sub-agent hook (MADR 0051 Part II), fed a child session",
 			func(t *testing.T, s *session) {
 				s.noteSubagent("child-1", "explore", "Find the callers", event.SubagentStatusRunning)

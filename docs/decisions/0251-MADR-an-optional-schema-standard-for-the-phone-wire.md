@@ -1214,12 +1214,13 @@ OpenCode's producer comes back or the type is removed."
 * **AD59.** `artifact` is the one type S6t exempts, and the test names it with the reason "no producer (MADR 0112
   A3's OpenCode FilePart and tool-attachment path is absent)". Its variant stays as P1 drew it, and S6, S6v and S6r do
   not check it. A separate record, outside 0251 and drafted by the coordinator, decides whether to restore OpenCode's
-  producer or retire the type. It is a follow-up, not part of this record.
+  producer or retire the type. It is a follow-up, not part of this record. *(Superseded by Amendment U,
+  2026-12-03: `artifact` has a producer and no exemption.)*
 
 | Row | Condition | Outcome | Test | Plant |
 | --- | --- | --- | --- | --- |
 | W23 | The ruling above | AD59 | S6x | S6x's |
-| S6x | P3: S6t's exemption list | Exactly `artifact`, with its reason; any other type missing from the corpus fails S6t | `TestCorpusCoversEveryType` | exempt a second type |
+| S6x | P3: S6t's exemption list | ~~Exactly `artifact`, with its reason; any other type missing from the corpus fails S6t~~ superseded by Amendment U | `TestCorpusCoversEveryType` | exempt a second type |
 
 Rows now: 187 live (185 + 2). Open: none.
 
@@ -1458,3 +1459,23 @@ the PLAN; P4 closes." Two more plants count as caught by their own row plus the 
 two rows check the same encoder or decoder:
 * `x5c-json-encode` (X5c) is caught by X5c and NT1.
 * `nt1-number-field-as-double` (NT1) is caught by NT1, D1 and X5c.
+
+### Amendment U, 2026-12-03: `artifact` has a producer; S6t exempts nothing
+
+[0254-MADR-restore-or-retire-the-artifact-event.md](0254-MADR-restore-or-retire-the-artifact-event.md) (accepted)
+restored `artifact`'s producer: `acpagent` turns an image block in an ACP tool call's content into an artifact event.
+Its owner ruling R2, quoted exactly with its option text: "After 0251's current phase commits, before its P16
+(Recommended)"; "0254's builder writes 0251's amendment lifting the exemption; no file conflicts." Written by the
+0254 builder, after 0251 P4 (`9aad31d5`) and before 0251 P16.
+
+* **AD59 is superseded.** `artifact` has a corpus case of its own, `acpagent-artifact` (provenance `input`), and
+  S6, S6v and S6r check its frames as they check every other type's. `--derive-required` gave `variant.artifact` a
+  `required` list.
+* **S6t exempts nothing.** `internal/wire/corpus_test.go`'s `exempt` map is empty and its count check requires zero.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W23, superseded | 0254 MADR rows A19 and A25 | AD59 no longer holds | S6x as amended | S6x's |
+| S6x, amended | P3: S6t's exemption list | Empty: every `event.Types()` entry has a corpus frame, `artifact` from `acpagent-artifact` | `TestCorpusCoversEveryType` | delete `acpagent-artifact/events.jsonl` on a copy (fails "no corpus frame of artifact"); exempt a type (fails "1 exemptions") |
+
+Rows now: 187 live (two amended). Open: none.

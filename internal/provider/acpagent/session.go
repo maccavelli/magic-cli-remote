@@ -2055,6 +2055,7 @@ func (s *session) SessionUpdate(ctx context.Context, params acp.SessionNotificat
 			Text:  s.toolEventText(tc.Content, tc.RawInput, nil),
 			Diffs: toolDiffs(tc.Content),
 		})
+		s.emitToolArtifacts(string(tc.ToolCallId), tc.Content, now)
 	case u.ToolCallUpdate != nil:
 		tu := u.ToolCallUpdate
 		status := ""
@@ -2080,6 +2081,7 @@ func (s *session) SessionUpdate(ctx context.Context, params acp.SessionNotificat
 			Text:      s.toolEventText(tu.Content, tu.RawInput, tu.RawOutput),
 			Diffs:     toolDiffs(tu.Content),
 		})
+		s.emitToolArtifacts(string(tu.ToolCallId), tu.Content, now)
 	case u.AvailableCommandsUpdate != nil:
 		// Forward ACP slash commands so the phone can autocomplete /invoke them.
 		// Invoking is still a normal session/prompt with text like "/web query".

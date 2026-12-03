@@ -312,3 +312,123 @@ continues". `KnownGoodVersion` moves from 2.2.3 to 2.4.4 under
 last phase commits. P0 then resumes at step 3, the probe; steps 1 and 2 are
 re-checked against the new HEAD first, since 0255 changes
 `internal/provider/opencode/`.
+
+### P0, pass 2, 2026-12-03, from master `ebbd3a8f`
+
+* **The second gate (R8): met.** 0255 is committed and pushed at `ebbd3a8f`, its PLAN complete;
+  `KnownGoodVersion` is 2.4.4. 0251 P16 has not started (`git log 9aad31d5..HEAD`: `2075464e`,
+  `ebbd3a8f`, neither 0251's). The only uncommitted change was 0255's PLAN record.
+* **Step 2, re-ground:** `git diff --stat 9aad31d5 HEAD` over `internal/event`, `internal/wire`,
+  `internal/provider/acpagent`, `internal/ws`, `schema`, `apps/mobile`, `protocol-v1.md` and `testdata`:
+  empty. Every line pass 1 cites holds.
+* **Step 3, the probe: from 0255's capture, no further live run.** The owner's ruling for the probe was
+  2.4.4 (Amendment A); 0255's committed recording of OpenCode 2.4.4's `read` tool on a 1×1 PNG holds the
+  frame: `internal/provider/opencode/testdata/wire/2.4.4/frames.jsonl:100`, a `tool_call_update`,
+  status `completed`, content `[text, {"type":"content","content":{"type":"image","mimeType":"image/png",
+  "data":<92 base64 bytes>}}]`, no `uri`. That is AD1's input shape, so P0 passes.
+
+### P1, pass 1
+
+* Red first (new `internal/provider/acpagent/artifact_test.go` at HEAD, before `artifact.go`): every row
+  but A13 and A15 failed, e.g. `[A1] 0 artifact event(s), want 1; events [tool_call_update]`,
+  `[A5] 0 artifacts, want 2`, `[A8] file: artifacts [], want truncated with no url`. A13 (the
+  placeholder) and A15 (no artifact for other blocks) hold at HEAD by construction; their plants are
+  their failing evidence.
+* Built: `artifact.go` (`toolArtifacts`, `artifactFromImage`, `emitToolArtifacts`, the 1.x checks
+  ported), both tool cases in `session.go` emit after the tool event; `internal/ws/artifact_frame_test.go`
+  (A17). The comments name no agent: `TestNoProviderIsNamedInAcpagent` refused "OpenCode" in
+  `acpagent`, so the source and the recording are cited from the MADR, not the code.
+* AD10: `TypeArtifact`'s comment and `variant.artifact`'s description say what produces the event;
+  `make wiregen` rewrote `semantics_gen.go` and `wire_gen.dart`'s doc comment (MADR row R7).
+  `make wiregen-check-go`, `make wiregen-check-dart`: exit 0.
+* `make pre-add-check` over the nine Go files: clean (after `clipRunes`'s `max` was renamed `limit`, a
+  revive finding).
+
+### P2, pass 1
+
+* `acpagent-artifact` corpus case (provenance `input`): red first, `[S6c] acpagent-artifact/case.json:
+  … no such file`; then `-update-corpus` wrote it: four frames, two tool updates and two artifacts (the
+  inline PNG, 69 bytes; the https uri, `chart.png`, no data). Its source names the ACP schema and
+  `acp-go-sdk2` types, not OpenCode, for the same neutrality test (P2 step 1's wording changed only).
+* `python3 scripts/wiregen.py --derive-required`, `make wiregen`: `variant.artifact` gained a `required`
+  list; `validate_gen.go` one line.
+* `internal/wire/corpus_test.go`: `exempt` is empty, its count check wants zero (`[S6t,S6x,A19]`).
+* 0251's MADR Amendment U supersedes AD59 and row S6x (AD59 and S6x annotated in place).
+* `go test` of `internal/event`, `internal/wire/...`, `internal/provider/acpagent`, `internal/ws`: ok.
+  Dart: `flutter test test/wire_corpus_test.dart test/wire_gen_parity_test.dart
+  test/artifact_render_test.dart`: "All tests passed!" (315), the new frames round-tripped.
+
+### Plants, P1 and P2
+
+go-shared `plant.py` at `e4deec5`, 20 plants, one per row A1 to A20, on scratch clones. Pass 1 found
+four plants that tested nothing or too much, and they were redone: A5's `EncodedLen(max-1)` equals
+`EncodedLen(max)` (the bound moved to the decoded-size check, `>=`); A11's inputs put each limit on a
+rune boundary (the test now uses odd-length prefixes); A1's "remove the emit" and A3's per-run id
+failed most rows (now: the artifact emitted before the tool update; a repeated id in one session).
+Pass 2: `plants: 20 run, 15 caught, 5 not caught`. Caught alone: A2 to A6, A8 to A12, A14, A15, A17,
+A18, A19, e.g. `[A5] at the bound: truncated=true bytes=0, want carried`, `[A15] audio in a tool made 1
+artifact(s)`, `[A17] an artifact at the inline bound is a 1399007-byte frame; the cap is 1048576`,
+`[S6t,S6x,A19] 1 exemptions; 0254 MADR row A19 allows none`.
+
+**Caught by their own row and another, by design** (0251's ruled overlaps, "Count it as caught by both
+rows by design, as with CG1"): each also changes a frame the `acpagent-artifact` corpus case pins, so
+`TestCorpusMatchesProducers` (`[S6c]`) fails too; and A20's string `bytes` fails the round trip
+(`[D5,D5c]`) as well as the validator. Each own test, run alone in its kept clone, failed with its tag:
+
+* A1 `[A1] events [artifact tool_call_update], want the tool update first and the artifact after it`
+* A7 `[A7] artifacts [{… Truncated:true …}]` for the https uri
+* A13 `[A13] tool text "Image read successfully", want the [image] placeholder kept`
+* A16 `[A16] an artifact carries tool_id "call-16", which variant.artifact does not allow`
+* A20 `[S6,S6v,GV1] acpagent-artifact:2 (artifact): /artifact/bytes: want an integer`
+
+### Code review, pass 1
+
+`code-reviewer`: FIX REQUIRED, no Critical. Fixed, each red first:
+
+* The URL bound counted the raw input while the re-encoded URL was forwarded (2,018 bytes in, 6,018
+  out). It now also holds for what is forwarded: `[A8] too long encoded: artifacts [{…}]` before; and a
+  test at exactly 2,048 and 2,049 bytes, `TestArtifactURLBoundIsOnWhatIsForwarded`.
+* A Windows path kept its directories in the filename: `[A8] windows file path: filename
+  "C:\\Users\\alice\\shot.png" carries a directory`. The name is now cut at the last backslash too, and a
+  path ending in a separator gives no name.
+* A filename could carry controls and bidi overrides, which the phone shows as row text: dropped,
+  `TestArtifactFilenameIsPlainText` (`[A11]`).
+* A13 counts the tool updates it checks; A15 also feeds a replayed user message's image.
+
+Plants added: `a8-raw-bound-only`, `a8-slash-only`, `a11-controls-kept`, `a11-directory-as-name`.
+The bound test's 2,048-byte half is A7's (forwarded) and its 2,049-byte half A8's (refused), tagged so.
+Final run, 24 plants: 19 caught by their own row alone; A1, A7, A13 and A16 caught by their own row and
+`[S6c]`, A20 by its own and `[D5,D5c]`, by design as above. New lines: `[A8] too long encoded:
+artifacts [{…}]`, `[A8] windows file path: filename "C:\\Users\\alice\\shot.png" carries a directory`,
+`[A11] https://example.com/x%E2%80%AEc.png: filename [{…}]`, `[A11] file:///home/alice/: filename [{…}]`.
+`make pre-add-check` on the two files: clean.
+
+The Windows gate then failed one test, `internal`'s `TestTrackedFilesUseOnlyPlaceholderHomes`: `home path
+account "bob" is not a placeholder` (this PLAN's review entry). The made-up accounts in the new test and
+this record are now `alice`, one of the guard's placeholders; the guard, run on a scratch clone with the
+new files tracked, passes.
+
+Not changed, as the review's open questions: an IDN host forwarded percent-encoded (inherited from 1.x;
+punycode needs `golang.org/x/net/idna`); interior line breaks in base64 count against the pre-decode
+bound, so a payload at the bound with breaks is withheld (conservative). Two are new cases the MADR does
+not decide: Deviation 5.
+
+#### Deviation 5, 2026-12-03 (resolved, MADR Amendment D): two cases the MADR's table does not decide
+
+* **A tool update that shrinks its images.** A later `tool_call_update` with fewer image blocks (two,
+  then one or none) leaves `#1` on the phone: nothing removes it. OpenCode 2.4.4 sends images only on a
+  completed or failed update (`tool.ts:100-157`), so it does not shrink; another ACP agent might.
+* **A tool call with no id.** `native_message_id` is then "" and `native_part_id` "#0"; the phone's
+  `_reduceArtifact` needs both ids to replace, so every re-send appends a row.
+
+Owner decision pending.
+
+*Resolved 2026-12-03:* the shrinking update is out of scope, "No agent we drive does it; revisit if one
+does" (row A31); a tool call with no id makes no artifact (row A30). Built, red first:
+`artifact_test.go:389: [A30] a tool call with no id made 1 artifact(s): [tool_call_update artifact]`; then
+`toolArtifacts` returns none for an empty id. Plants: `plants: 25 run, 20 caught, 5 not caught`, A30's
+`a30-no-id-guard` caught alone (`[A30] a tool call with no id made 1 artifact(s)`), the five others the
+overlaps by design recorded above. `make pre-add-check` on `artifact.go` and its test: clean. This Mac,
+`run-heavy -- timeout -k 60 5400 make preflight`: exit 0, "preflight passed" (340 s, started after the
+last code change). Linux and Windows were not rerun: only `artifact.go`, its test and the records
+changed since their passing runs.

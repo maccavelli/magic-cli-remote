@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 date: 2026-12-03
 associated-madr: "0255-MADR-re-pin-opencode-to-2.4.4.md"
 ---
@@ -340,3 +340,19 @@ and F13, rows P23 to P25, in the MADR. Files added to scope: `acp_auth.go`, `acp
 * Plants: `plants: 19 run, 19 caught, 0 not caught`, with `p23-settle-from-the-request` (the clock back
   at the request): `[P23] a sign-in after a slow cold start: opencode has no provider "vendor"`.
   `make pre-add-check` on the three files: clean; `go test -race -run TestACPAuth -count=3`: ok.
+
+### Gates on the final tree, and the commit
+
+* `make live-opencode`, this Mac: `ok … 73.345s`, 11 `TestLiveV2…` passing.
+* Windows `make ci-windows` (laptop, `run-on-host`): exit 0, "ALL SELECTED CHECKS PASSED".
+* Linux `make preflight` (`run-on-host --need linux --race`): exit 0, "preflight passed".
+* This Mac, `run-heavy -- timeout -k 60 5400 make preflight`: exit 0 twice ("preflight passed", 530 s
+  and 349 s), both started after the last change.
+* Committed and pushed by the coordinator: master `ebbd3a8f`, after its clean-clone gate
+  (check-records, test-scripts, preflight with 1,837 Flutter tests, the home-path guard, and
+  `TestCommittedFixturesCarryNoIdentifiers`).
+
+Every decided row is tested and its plant caught (P5, P6 and P12 have no plant, as the MADR says; P24
+and P25 were seen failing on 2.4.4 before their re-pin); P18's review: the README, `docs/guides/config.md`
+and the example configs still name the floor 2.1.0. P19: 0254's PLAN records `ebbd3a8f` as the commit
+that releases its gate. This plan is complete.

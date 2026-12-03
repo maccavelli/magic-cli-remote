@@ -19,10 +19,11 @@ import (
 // D6, AD53 to AD59). The producers' own tests write and check the corpus
 // (row S6c); these read it.
 
-// exempt is S6t's one exemption (AD59, row S6x).
-var exempt = map[string]string{
-	"artifact": "no producer (MADR 0112 A3's OpenCode FilePart and tool-attachment path is absent)",
-}
+// exempt is S6t's exemptions: none. AD59 exempted artifact while it had no
+// producer; 0254-MADR-restore-or-retire-the-artifact-event.md gave it one
+// (acpagent's tool images) and superseded AD59 and row S6x (0251 MADR
+// Amendment U).
+var exempt = map[string]string{}
 
 // keyed are the keyed types (P5's list); each needs an acpagent or codex
 // frame, or the session manager's for remote_commands (AD53, row S6t).
@@ -223,8 +224,8 @@ func TestCorpusCoversEveryType(t *testing.T) {
 		}
 		producers[typ][l.c.Producer] = true
 	}
-	if len(exempt) != 1 {
-		t.Errorf("[S6t,S6x] %d exemptions; AD59 allows exactly one, artifact", len(exempt))
+	if len(exempt) != 0 {
+		t.Errorf("[S6t,S6x,A19] %d exemptions; 0254 MADR row A19 allows none", len(exempt))
 	}
 	for _, typ := range event.Types() {
 		reason, isExempt := exempt[string(typ)]
