@@ -497,6 +497,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0253 | PLAN | Implement removing the linux/arm64 and windows/arm64 build targets | [0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
 | 0254 | MADR | Restore or retire the `artifact` event | [0254-MADR-restore-or-retire-the-artifact-event.md](decisions/0254-MADR-restore-or-retire-the-artifact-event.md) |
 | 0254 | PLAN | Implement restoring the `artifact` event from ACP tool images | [0254-PLAN-restore-or-retire-the-artifact-event.md](decisions/0254-PLAN-restore-or-retire-the-artifact-event.md) |
+| 0255 | MADR | Re-pin OpenCode to 2.4.4 | [0255-MADR-re-pin-opencode-to-2.4.4.md](decisions/0255-MADR-re-pin-opencode-to-2.4.4.md) |
+| 0255 | PLAN | Implement re-pinning OpenCode to 2.4.4 | [0255-PLAN-re-pin-opencode-to-2.4.4.md](decisions/0255-PLAN-re-pin-opencode-to-2.4.4.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…

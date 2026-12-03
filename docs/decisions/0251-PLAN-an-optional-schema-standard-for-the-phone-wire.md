@@ -1941,3 +1941,7 @@ the coordinator's check.
 * Python: 7 of 7 caught.
 * Dart: 10 of 10 caught under AD67 as extended.
 * Gates as recorded above.
+
+**P4 committed, 2026-12-03: master `9aad31d5`.** The coordinator's clean-clone gate passed: records, the Go and Dart
+drift checks, test-scripts, preflight with 1,837 Flutter tests, and the home-path guard. P5 waits for 0254, which
+restores `artifact` and supersedes AD59 and S6x, then starts with its re-ground on top of 0254.

@@ -1,6 +1,6 @@
 ---
-status: accepted
-date: 2026-12-02
+status: in-progress
+date: 2026-12-03
 associated-madr: "0254-MADR-restore-or-retire-the-artifact-event.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -18,6 +18,12 @@ P0.
 committed before 0251 P16 starts. If 0251 P16 has started or landed when P0
 runs, stop: that is a deviation for the owner, not something to adapt to. The
 0254 builder writes 0251's amendment superseding AD59 and row S6x (P2 step 4).
+
+**Second gate (R8, added 2026-12-03):** P0 resumes only after
+[0255-PLAN-re-pin-opencode-to-2.4.4.md](0255-PLAN-re-pin-opencode-to-2.4.4.md)
+has committed its last phase, so the probe and the live pin run against
+`KnownGoodVersion` 2.4.4 (Deviation 4). 0251 P16 stays held until 0254's P2
+commits, as R2 says.
 
 ## Goal
 
@@ -40,7 +46,9 @@ In:
   changed to zero (A19).
 * `schema/mcremote-wire.schema.json`: `variant.artifact`'s `description`, and
   any `required` that `--derive-required` adds; regenerated
-  `internal/event/semantics_gen.go` and `internal/wire/validate_gen.go`.
+  `internal/event/semantics_gen.go` and `internal/wire/validate_gen.go`; and,
+  added by Deviation 2, the regenerated
+  `apps/mobile/lib/data/protocol/wire_gen.dart` doc comment.
 * `internal/event/event.go:88-91`: `TypeArtifact`'s comment.
 * `internal/ws/`: one test (A17).
 * `internal/provider/opencode/live_v2_artifact_test.go` (new, `live` tag) and a
@@ -50,7 +58,7 @@ In:
   superseding AD59 and row S6x (A25). Both record edits are made under this
   plan, in the phase that changes the test they describe.
 
-Out: the phone (A22: no change), kilo and codex (A26, A27), the inline bound
+Out: the phone (A22: no hand-written change; the generated `wire_gen.dart` doc comment is in, Deviation 2), kilo and codex (A26, A27), the inline bound
 (A28), every block outside tool content (A15).
 
 ## Implementation Steps
@@ -71,7 +79,7 @@ session host. Plants run on a scratch copy of the tree, never on it.
    `prepareEvent` and the two tool cases, the phone files, `protocol-v1.md`).
    Record moved lines in the execution record; a changed fact is a deviation.
 3. Probe (R3): on the macOS host, in an isolated home with the free model and
-   the environment key only, run OpenCode `KnownGoodVersion` over ACP and ask
+   the environment key only, run OpenCode ~~`KnownGoodVersion`~~ v2.4.4 (Deviation 1) over ACP and ask
    it to read a 1×1 PNG with its `read` tool. Keep the `tool_call_update`
    frames in the session scratchpad, redacted (paths as `<cwd>`,
    `/home/<user>`). The phase passes only if a completed update holds
@@ -173,8 +181,10 @@ follow-ups unless the owner pulls them in.
 * Rows A1 to A21 and A25: the tests named in P1 to P3, each seen failing on
   its plant, recorded with the failure text in the execution record.
 * A22: `run-heavy -- flutter test test/artifact_render_test.dart` from
-  `apps/mobile`, exit 0, no phone file changed (`git diff --stat
-  apps/mobile` empty).
+  `apps/mobile`, exit 0, ~~no phone file changed (`git diff --stat
+  apps/mobile` empty)~~ no hand-written phone file changed: `git diff --stat
+  apps/mobile` lists only the generated `wire_gen.dart`, and
+  `make wiregen-check-dart` passes (Deviation 2, MADR row R7).
 * A23: covered by A1, which runs with no Spec.
 * A24: review, `make check-records`, `make markdownlint-docs`.
 * The whole: `make preflight` on the host `pick-host` names, and `make race`
@@ -191,6 +201,114 @@ follow-ups unless the owner pulls them in.
 
 ## Execution record
 
-Not started. Each phase's passes are numbered here as they run, with the
-verification output, every plant's failure text, and a dated entry for each
-deviation.
+Each phase's passes are numbered here as they run, with the verification
+output, every plant's failure text, and a dated entry for each deviation.
+
+### P0, pass 1, 2026-12-03, from master `9aad31d5`
+
+**Step 1, the build gate (R2): met.** 0251 P4 is committed at `9aad31d5`
+("feat(wire): generate phone wire types and Dart parity checks"). The
+coordinator reports 0251 P16 not started and 0251's builder paused until 0254
+commits. The only uncommitted change in the tree is four lines appended to
+`0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md` (P4's commit
+note); none touches `internal/wire/corpus_test.go`, `testdata/wire-corpus/`,
+the schema or `internal/provider/acpagent/`.
+
+**Step 2, re-ground.** At `9aad31d5`:
+
+* Unchanged: `event.go:88-92, 175, 464-483, 806`; `retention.go:164`;
+  `semantics_gen.go:38`; `validate_gen.go:10, 155, 205-206, 307-308,
+  575-576, 4633-4646`; `acpagent/session.go:1574` (`emit`), `:1768, 1776`
+  (`prepareEvent`, the replay flag), `:2043, 2058` (the two tool cases),
+  `:3002` (`contentText`), `:3131` (`toolText`); `ws/server.go:3645`;
+  `opencode/version.go:10` (2.2.3); `protocol-v1.md:1788, 1942`;
+  `wire/corpus_test.go:22-25, 226-227`. `git diff --stat 6cd60e5e 9aad31d5`
+  over the phone's chat and feature files, `models.dart`, `internal/provider`,
+  `internal/event` and `protocol-v1.md` is empty.
+* Moved by 0251 P4's schema growth: `event.Artifact` 138 → 143;
+  `Event.artifact` 399 → 469; `variant.artifact` 4197 → 5203. New:
+  `"artifact"` at schema `:826` (a field-order list).
+* New since the MADR: `apps/mobile/lib/data/protocol/wire_gen.dart:1529`, the
+  generated Dart doc comment of `variant.artifact`, and
+  `apps/mobile/test/wire_gen_parity_test.dart:96, 139-141`, a parity case for
+  `artifact`. `apps/mobile/test/wire_corpus_test.dart` round-trips every
+  corpus frame, so P2's new case will also be read by Dart.
+
+**Step 3, the probe: not run.** See Deviations 1 and 3.
+
+#### Deviation 1, 2026-12-03 (resolved, MADR Amendment A): no host has OpenCode 2.2.3
+
+`KnownGoodVersion` is 2.2.3 (`internal/provider/opencode/version.go:10`), and
+R3's option text is "Two free-model prompts against the pinned binary". The
+installed binaries are: this Mac `opencode v2.4.1`, the Linux host `v2.3.2`,
+the Windows laptop `v2.4.3` (`opencode --version` on each, 2026-12-03). The
+live helpers run whatever `opencode` is on `PATH` and require only `v2.`
+(`live_v2_gates_test.go:120-126`). P0 stopped before any prompt.
+
+*Resolved 2026-12-03.* The owner, quoted exactly: "i upgraded opencode across
+the hosts to v2.4.4. i also synched the local repo in gitrepos. probe and pin
+against 2.4.4." Checked the same day: `opencode v2.4.4` on this Mac
+(`opencode --version`), on the Linux host and on the Windows laptop (each
+`run-on-host … -- sh -c 'opencode --version'`, exit 0). P0 step 3 and P3's live
+pin run against 2.4.4 (MADR rows R5, A21 as amended). `KnownGoodVersion` stays
+2.2.3 (row R6).
+
+#### Deviation 2, 2026-12-03 (resolved, MADR Amendment B): the schema description now generates Dart
+
+0251 P4 made `scripts/wiregen.py` emit each variant's `description` as a Dart
+doc comment. On a scratch clone at `9aad31d5`, P1 step 3's description edit
+followed by `python3 scripts/wiregen.py` changed
+`apps/mobile/lib/data/protocol/wire_gen.dart` (4 lines, the doc comment),
+`internal/event/semantics_gen.go` (10 lines) and the schema. Adding a
+`required` list to `variant.artifact` (P2's `--derive-required`) changed only
+`internal/wire/validate_gen.go` (1 line) and the schema; no Dart. So P1 step 3
+contradicts row A22's check that `git diff --stat apps/mobile` is empty, and
+puts a generated phone file outside this plan's scope. Nothing after P0 step 2
+ran.
+
+*Resolved 2026-12-03.* The owner: "Allow the generated doc-comment change;
+reword the row to 'no hand-written phone change' (Recommended)". Option text:
+"Checked by the Dart drift check; two-line amendment." Added to P1's scope:
+`apps/mobile/lib/data/protocol/wire_gen.dart`, generated only. Verification's
+A22 bullet becomes `make wiregen-check-dart` plus `git diff --stat apps/mobile`
+listing that one file (MADR row R7).
+
+#### Deviation 3, 2026-12-03 (resolved, MADR Amendment C): the upstream checkout is a different project
+
+Deviation 1's ruling asks for the image path re-read in the synced upstream
+checkout at the 2.4.4 tag. The checkout under the owner's `gitrepos` was
+re-cloned at 09:19 on 2026-12-03 (its reflog's only entry) from
+`opencode-ai/opencode`, the archived Go project: HEAD `73ee493` (2025-09-17,
+"docs(readme): update archive note"), 55 tags, no `v2.4.4`, no
+`packages/cli/src/acp/`. The TypeScript OpenCode that the provider drives,
+read for this MADR at `2204311ec6` (2.4.1) and `v2.2.2`, is no longer checked
+out anywhere under `gitrepos`.
+
+Read-only evidence gathered instead, from the installed 2.4.4 binary's bundled
+JavaScript (`strings` of `opencode`, then a search for the tool image regex,
+5 hits): the minified `errorToolUpdate` and `toolContent` match the source the
+MADR cites (`tool.ts:127-157`) in logic:
+`content:[...Kr(e.content??[]),{type:"content",content:{type:"text",text:e.error}}]`
+and `function Kr(e){… let i=/^data:([^;,]+)(?:;[^,]*)*;base64,(.*)$/.exec(s.uri);
+if(!i?.[1]?.startsWith("image/")||i[2]===void 0)return[];
+return[{type:"content",content:{type:"image",mimeType:i[1],data:i[2]}}]}`.
+No file:line can be given from a bundle. P0 step 3 has not run. Owner decision
+pending.
+
+*Resolved 2026-12-03.* The owner: "i cloned the correct repo, check again".
+The checkout's origin is `anomalyco/opencode`, HEAD `b79bab9157`, tag `v2.4.4`
+at `5b84793fac`. Read there at `v2.4.4` with `git show` (nothing checked out):
+`tool.ts:100, 111, 120, 127, 143, 151, 155`, byte-identical to `v2.2.3`;
+`session-message.ts:205`; schema `tool.ts:124, 131`; `read.ts:386`;
+`mcp.ts:160`; `replay.ts:60` (MADR Amendment C, row R9). The bundle evidence
+above stays as a second source.
+
+#### Deviation 4, 2026-12-03 (ruled): the pin moves first, under 0255
+
+The owner, on MADR row R6: "Move it under its own record before 0254
+continues". `KnownGoodVersion` moves from 2.2.3 to 2.4.4 under
+[0255-PLAN-re-pin-opencode-to-2.4.4.md](0255-PLAN-re-pin-opencode-to-2.4.4.md)
+(MADR row R8). This plan's second gate, above, holds P0 until that record's
+last phase commits. P0 then resumes at step 3, the probe; steps 1 and 2 are
+re-checked against the new HEAD first, since 0255 changes
+`internal/provider/opencode/`.

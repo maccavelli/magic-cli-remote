@@ -101,6 +101,8 @@ and the relevant code is the same in both.
   pattern `"type":"text"` matches 26 lines of
   `testdata/wire/2.2.3/frames.jsonl`). The claim above rests on source
   reading, not on a probe of the 2.2.3 binary; the PLAN's P0 probes it.
+  *(Amendment A, 2026-12-03: no host had 2.2.3; the owner upgraded every host
+  to 2.4.4, and the probe and the live pin run against 2.4.4.)*
 
 ### The phone today
 
@@ -321,8 +323,8 @@ scratch copy.
 | A18 | debug logging while an image update is handled | no log record contains the base64 payload | `TestArtifactPayloadNeverLogged` | log `Data` at debug | decided |
 | A19 | the wire corpus | an `acpagent-artifact` case exists; `exempt` is empty; S6t fails if `artifact` has no frame | `TestCorpusCoversEveryType` (existing, amended), `TestCorpusMatchesProducers` (existing) | delete the case's `events.jsonl` | decided |
 | A20 | 0251's schema checks on the new frames | S6, S6v and S6r pass; `--derive-required` may add `required` to `variant.artifact` | `TestCorpusAndGoldensValidate`, `TestCorpusRoundTrip`, `TestRequiredFromCorpus` (existing, `internal/wire/corpus_test.go:78, 94, 127`) | flip `bytes` to a string in a scratch corpus copy | decided |
-| A21 | live OpenCode `KnownGoodVersion` reads a committed 1×1 PNG with its `read` tool | an `artifact` with `mime` `image/png` whose `data` decodes to the fixture | `TestLiveV2ReadImageEmitsArtifact` (`live` tag, macOS host) | disable the mapping | decided (R3) |
-| A22 | the phone | no change; `artifact_render_test.dart` (existing) passes | `flutter test test/artifact_render_test.dart` | none: existing tests, no new assertion | decided |
+| A21 | live OpenCode ~~`KnownGoodVersion`~~ v2.4.4, the release on every host (Amendment A), reads a committed 1×1 PNG with its `read` tool | an `artifact` with `mime` `image/png` whose `data` decodes to the fixture | `TestLiveV2ReadImageEmitsArtifact` (`live` tag, macOS host) | disable the mapping | decided (R3) |
+| A22 | the phone | ~~no change~~ no hand-written phone change; the generated doc comment follows the schema (Amendment B); `artifact_render_test.dart` (existing) passes | `flutter test test/artifact_render_test.dart`; `make wiregen-check-dart` | none: existing tests, no new assertion | decided |
 | A23 | grok and gobble | same mapping, no switch (AD8) | covered by A1 (no Spec) | none | decided |
 | A24 | `protocol-v1.md`, the schema description, `TypeArtifact`'s comment, 0214 D11, CHANGELOG | say what produces the event (AD10); `TestEventTypesAreDocumented` (existing) passes | review; `make check-records`; `make markdownlint-docs` | none | decided |
 | A25 | 0251's AD59 and S6x | superseded by this record through a 0251 amendment | `make check-records` | none | decided (R2) |
@@ -485,3 +487,58 @@ record when wanted.
   and would need the daemon to read a file, which `event.Artifact`'s contract
   rules out.
 * A larger inline bound, or a fetch-by-reference design (A28).
+
+### Amendment A, 2026-12-03: probe and pin against OpenCode 2.4.4 (PLAN Deviation 1)
+
+P0 found no host with `KnownGoodVersion` 2.2.3 (this Mac v2.4.1, the Linux
+host v2.3.2, the Windows laptop v2.4.3). The owner's answer, quoted exactly:
+"i upgraded opencode across the hosts to v2.4.4. i also synched the local repo
+in gitrepos. probe and pin against 2.4.4."
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| R5 | the release P0 probes and A21 pins | OpenCode v2.4.4, verified with `opencode --version` on all three hosts on 2026-12-03 (the two remote hosts through `run-on-host`) | A21 | as A21 | decided |
+| R6 | `KnownGoodVersion` (`internal/provider/opencode/version.go:10`, 2.2.3) | unchanged. It names the release whose recording is `testdata/wire/2.2.3` (read by `acp_frames_test.go:55`), and seven offline test files in `internal/provider/opencode/` cite or embed 2.2.3 answers; a differing engine only logs a warning (`internal/provider/acpagent/version.go:41-55`). The live pin runs the `opencode` on `PATH` and requires only `v2.`, as every v2 live helper does (`live_v2_gates_test.go:120-126`), so it pins 2.4.4 without moving the constant. Moving it is a re-recording of its own | — | — | ~~decided (drafter); flagged to the owner~~ superseded by R8 (Amendment C) |
+
+### Amendment B, 2026-12-03: the generated Dart doc comment (PLAN Deviation 2)
+
+0251 P4 made `scripts/wiregen.py` emit each variant's `description` as a Dart
+doc comment, so AD10's description change regenerates
+`apps/mobile/lib/data/protocol/wire_gen.dart`. The owner's ruling, quoted
+exactly: "Allow the generated doc-comment change; reword the row to 'no
+hand-written phone change' (Recommended)". Option text: "Checked by the Dart
+drift check; two-line amendment."
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| R7 | the phone tree after P1 | no hand-written phone change; the generated doc comment in `wire_gen.dart` follows the schema (A22 as reworded) | `make wiregen-check-dart` | none: the existing drift check | decided |
+
+### Amendment C, 2026-12-03: the pin moves first; the source re-read at v2.4.4 (PLAN Deviation 3)
+
+Two owner answers, quoted exactly. On R6: **"Move it under its own record
+before 0254 continues"**. On the upstream checkout (PLAN Deviation 3): **"i
+cloned the correct repo, check again"**. The checkout's origin is now
+`anomalyco/opencode`, with tag `v2.4.4` at `5b84793fac`.
+
+The image path, re-read there at `v2.4.4` (read-only, `git show`), is what
+this MADR's Context cites, unchanged:
+
+* `packages/cli/src/acp/tool.ts`: `completedToolUpdate` at `:100`, its images
+  at `:111` and `content: [...primary, ...images]` at `:120`;
+  `errorToolUpdate` at `:127`, `content: [...toolContent(…), …]` at `:143`;
+  `toolContent` at `:151`, keeping only `data:image/*` at `:155`. The file is
+  byte-identical between `v2.2.3` and `v2.4.4`.
+* `packages/schema/src/session-message.ts:205`: assistant content is still
+  text, reasoning or tool. `packages/schema/src/tool.ts:124, 131`: a tool's
+  `FileContent` and `Content`.
+* `packages/core/src/tool/plugin/read.ts:386` (the `read` tool's `data:` URI)
+  and `packages/core/src/tool/mcp.ts:160` (an MCP tool's media).
+* `packages/cli/src/acp/replay.ts:60`: replay emits no assistant file part.
+
+The installed 2.4.4 binary's bundled code, read earlier with `strings`, agrees
+(PLAN Deviation 3).
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| R8 | `KnownGoodVersion` | moves from 2.2.3 to 2.4.4 under [0255-MADR-re-pin-opencode-to-2.4.4.md](0255-MADR-re-pin-opencode-to-2.4.4.md); this record's P0 resumes only after that record's last phase commits | 0255's rows | — | decided (owner) |
+| R9 | the 2.4.4 source evidence | the file:line list above; the bundle evidence kept | review | — | decided |
