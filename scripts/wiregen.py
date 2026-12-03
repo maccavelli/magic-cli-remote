@@ -45,7 +45,7 @@ DELIVERY = ("control", "droppable")
 CLASSES = {"anchor": "ClassAnchor", "content": "ClassContent", "progress": "ClassProgress",
            "telemetry": "ClassTelemetry"}
 MCR_KEYWORDS = {"x-mcr-op", "x-mcr-op-when", "x-mcr-key", "x-mcr-delivery", "x-mcr-retention", "x-mcr-batch",
-                "x-mcr-bound", "x-mcr-open", "x-mcr-omit", "x-mcr-raw", "x-mcr-legacy", "x-mcr-redact",
+                "x-mcr-bound", "x-mcr-open", "x-mcr-omit", "x-mcr-raw", "x-mcr-legacy", "x-mcr-redact", "x-mcr-order",
                 "x-mcr-feature", "x-mcr-go-only"}
 NODE_KEYWORDS = {"type", "properties", "items", "additionalProperties", "format", "contentEncoding", "$ref", "enum",
                  "const", "oneOf", "description", "required"} | MCR_KEYWORDS
@@ -92,7 +92,35 @@ def validate(schema: dict) -> list:
         _node(schema, node, path, errs)
         if name.startswith("variant."):
             _variant(node, name[len("variant."):], path, errs)
+        _order(node, name, path, errs)
     return errs
+
+
+def _order(node, name: str, path: str, errs: list) -> None:
+    """Row OR1 (AD63): an object def lists its keys in Go's order; a variant follows event.Event's."""
+    if not isinstance(node, dict) or not isinstance(node.get("properties"), dict):
+        return
+    order = node.get("x-mcr-order")
+    if name.startswith("variant."):
+        if order is not None:
+            errs.append(f"{path}: a variant takes event.Event's x-mcr-order, not its own")
+        return
+    if order is None:
+        errs.append(f"{path}: an object def needs x-mcr-order (AD63)")
+        return
+    if not isinstance(order, list) or not all(isinstance(k, str) for k in order):
+        errs.append(f"{path}: x-mcr-order must be a list of property names")
+        return
+    props = node["properties"]
+    seen: set = set()
+    for k in order:
+        if k in seen:
+            errs.append(f"{path}: x-mcr-order must list each property exactly once; twice {k}")
+        elif k not in props:
+            errs.append(f"{path}: x-mcr-order must list each property exactly once; unknown {k}")
+        seen.add(k)
+    for k in sorted(set(props) - seen):
+        errs.append(f"{path}: x-mcr-order must list each property exactly once; missing {k}")
 
 
 def type_const(node) -> "str | None":
@@ -509,6 +537,734 @@ def format_dart(text: str, language_version: str, which=shutil.which, run=subpro
     return run_formatter("dart format", [exe, "format", "--language-version", language_version], text, run)
 
 
+# --- the Dart target (P4: MADR AD62 to AD66) ---------------------------------------------------------------------
+
+DART_WIRE = "apps/mobile/lib/data/protocol/wire_gen.dart"
+CI_WORKFLOW = ".github/workflows/ci.yml"
+
+# AD65: each event.Event key and the SessionEvent parameter it fills. Keys SessionEvent does not carry are listed in
+# SESSION_EVENT_SKIPPED; the generator fails on a key in neither.
+SESSION_EVENT_PARAMS = {
+    "type": "type", "session_id": "sessionId", "timestamp": "timestamp", "status": "status", "title": "title",
+    "notice_severity": "noticeSeverity", "notice_title": "noticeTitle", "notice_description": "noticeDescription",
+    "result_method": "resultMethod", "compaction_id": "compactionId", "compaction_status": "compactionStatus",
+    "compaction_summary": "compactionSummary", "compaction_error": "compactionError",
+    "compaction_truncated": "compactionTruncated", "plan_id": "planId", "plan_kind": "planKind",
+    "plan_content": "planContent", "plan_truncated": "planTruncated", "plan_removed": "planRemoved", "text": "text",
+    "tool_id": "toolId", "tool_name": "toolName", "tool_kind": "toolKind", "truncated": "toolTruncated",
+    "diffs": "diffs", "error": "error", "error_kind": "errorKind", "retry_at": "retryAt", "limit_scope": "limitScope",
+    "limit_window_minutes": "limitWindowMinutes", "limit_provider": "limitProvider", "limit_code": "limitCode",
+    "permission_id": "permissionId", "options": "options", "question_id": "questionId", "questions": "questions",
+    "allow_decline": "allowDecline", "commands": "commands", "remote_commands": "remoteCommands", "entries": "plan",
+    "subagents": "subagents", "approval_group_id": "approvalGroupId", "approvals": "approvals",
+    "agent_session_id": "agentSessionId", "stop_reason": "stopReason", "usage": "usage",
+    "capabilities": "capabilities", "modes": "modes", "current_mode_id": "currentModeId",
+    "collaboration_modes": "collaborationModes", "current_collaboration_mode_id": "currentCollaborationModeId",
+    "goal": "goal", "config_options": "configOptions", "attachments": "attachments", "seq": "seq",
+    "replay": "replay", "timed_out": "timedOut", "codex": "codex", "native_message_id": "nativeMessageId",
+    "native_part_id": "nativePartId", "remove_from_seq": "removeFromSeq", "remove_to_seq": "removeToSeq",
+    "replace": "replace", "artifact": "artifact",
+}
+SESSION_EVENT_SKIPPED = {"approvals_reviewer", "device_id", "option_id", "remove_turns", "steer_message",
+                         "title_generated"}
+# SessionEvent's int parameters that default to 0 rather than null.
+SESSION_EVENT_INT_ZERO = {"seq", "removeFromSeq", "removeToSeq"}
+# A nested event def and the hand-written class whose fromJson reads it; the rest drop the "event." prefix.
+DART_HAND_CLASS = {"event.Capabilities": "SessionCapabilities", "event.Goal": "SessionGoal",
+                   "event.Artifact": "ArtifactInfo", "event.CodexPayload": "CodexEventPayload"}
+GO_ZERO_TIME = "0001-01-01T00:00:00Z"
+DART_RESERVED = {
+    "abstract", "as", "assert", "async", "await", "base", "break", "case", "catch", "class", "const", "continue",
+    "covariant", "default", "deferred", "do", "dynamic", "else", "enum", "export", "extends", "extension",
+    "external", "factory", "false", "final", "finally", "for", "function", "get", "hide", "if", "implements",
+    "import", "in", "interface", "is", "late", "library", "mixin", "new", "null", "of", "on", "operator", "part",
+    "required", "rethrow", "return", "sealed", "set", "show", "static", "super", "switch", "sync", "this", "throw",
+    "true", "try", "type", "typedef", "var", "void", "when", "while", "with", "yield", "values",
+}
+
+DART_RUNTIME = r'''
+/// A JSON number, kept as the text received, so it is written back unchanged
+/// (AD64, row NT1).
+final class WireNumber {
+  const WireNumber(this.text);
+
+  final String text;
+
+  /// The value, as `jsonDecode` would give it.
+  num get value => int.tryParse(text) ?? double.parse(text);
+
+  @override
+  bool operator ==(Object other) => other is WireNumber && other.text == text;
+
+  @override
+  int get hashCode => text.hashCode;
+
+  @override
+  String toString() => text;
+}
+
+/// Decodes one JSON text, keeping every number's text and every object's key
+/// order (AD64). Throws [FormatException] on text that is not JSON.
+Object? wireDecode(String source) {
+  final r = _WireReader(source);
+  r.space();
+  final v = r.value();
+  r.space();
+  if (r.i != source.length) r.fail('trailing text');
+  return v;
+}
+
+final class _WireReader {
+  _WireReader(this.s);
+
+  final String s;
+  int i = 0;
+
+  Never fail(String why) => throw FormatException('wire JSON: $why', s, i);
+
+  int get _c => i < s.length ? s.codeUnitAt(i) : -1;
+
+  bool _digit() => _c >= 0x30 && _c <= 0x39;
+
+  void space() {
+    while (_c == 0x20 || _c == 0x09 || _c == 0x0a || _c == 0x0d) {
+      i++;
+    }
+  }
+
+  Object? value() {
+    switch (_c) {
+      case 0x7b:
+        return object();
+      case 0x5b:
+        return array();
+      case 0x22:
+        return string();
+      case 0x74:
+        return literal('true', true);
+      case 0x66:
+        return literal('false', false);
+      case 0x6e:
+        return literal('null', null);
+      case -1:
+        fail('unexpected end');
+      default:
+        if (_c == 0x2d || _digit()) return number();
+        fail('unexpected character');
+    }
+  }
+
+  Object? literal(String word, Object? v) {
+    if (!s.startsWith(word, i)) fail('bad literal');
+    i += word.length;
+    return v;
+  }
+
+  Map<String, Object?> object() {
+    i++;
+    final m = <String, Object?>{};
+    space();
+    if (_c == 0x7d) {
+      i++;
+      return m;
+    }
+    while (true) {
+      space();
+      if (_c != 0x22) fail('expected a key');
+      final k = string();
+      space();
+      if (_c != 0x3a) fail('expected a colon');
+      i++;
+      space();
+      m[k] = value();
+      space();
+      final c = _c;
+      i++;
+      if (c == 0x7d) return m;
+      if (c != 0x2c) fail('expected a comma or a closing brace');
+    }
+  }
+
+  List<Object?> array() {
+    i++;
+    final l = <Object?>[];
+    space();
+    if (_c == 0x5d) {
+      i++;
+      return l;
+    }
+    while (true) {
+      space();
+      l.add(value());
+      space();
+      final c = _c;
+      i++;
+      if (c == 0x5d) return l;
+      if (c != 0x2c) fail('expected a comma or a closing bracket');
+    }
+  }
+
+  String string() {
+    i++;
+    final b = StringBuffer();
+    var start = i;
+    while (true) {
+      final c = _c;
+      if (c == -1) fail('unterminated string');
+      if (c == 0x22) {
+        b.write(s.substring(start, i));
+        i++;
+        return b.toString();
+      }
+      if (c < 0x20) fail('a control character in a string');
+      if (c != 0x5c) {
+        i++;
+        continue;
+      }
+      b.write(s.substring(start, i));
+      i++;
+      final e = _c;
+      i++;
+      switch (e) {
+        case 0x22 || 0x5c || 0x2f:
+          b.writeCharCode(e);
+        case 0x62:
+          b.writeCharCode(0x08);
+        case 0x66:
+          b.writeCharCode(0x0c);
+        case 0x6e:
+          b.writeCharCode(0x0a);
+        case 0x72:
+          b.writeCharCode(0x0d);
+        case 0x74:
+          b.writeCharCode(0x09);
+        case 0x75:
+          var h = 0;
+          for (var n = 0; n < 4; n++) {
+            final d = _c;
+            final v = d >= 0x30 && d <= 0x39
+                ? d - 0x30
+                : (d | 0x20) >= 0x61 && (d | 0x20) <= 0x66
+                ? (d | 0x20) - 0x57
+                : -1;
+            if (v < 0) fail('a bad \\u escape');
+            h = h * 16 + v;
+            i++;
+          }
+          b.writeCharCode(h);
+        default:
+          fail('a bad escape');
+      }
+      start = i;
+    }
+  }
+
+  WireNumber number() {
+    final start = i;
+    if (_c == 0x2d) i++;
+    if (_c == 0x30) {
+      i++;
+    } else if (_digit()) {
+      while (_digit()) {
+        i++;
+      }
+    } else {
+      fail('a bad number');
+    }
+    if (_c == 0x2e) {
+      i++;
+      if (!_digit()) fail('a bad number');
+      while (_digit()) {
+        i++;
+      }
+    }
+    if (_c == 0x65 || _c == 0x45) {
+      i++;
+      if (_c == 0x2b || _c == 0x2d) i++;
+      if (!_digit()) fail('a bad number');
+      while (_digit()) {
+        i++;
+      }
+    }
+    return WireNumber(s.substring(start, i));
+  }
+}
+
+/// Encodes [v] as Go's `encoding/json` writes it: map keys in the map's own
+/// order, numbers as their kept text, and Go's string escapes (AD64; X5c's
+/// Go-wire form, not AD13's hash form).
+String wireEncode(Object? v) {
+  final b = StringBuffer();
+  _write(b, v);
+  return b.toString();
+}
+
+void _write(StringBuffer b, Object? v) {
+  switch (v) {
+    case null:
+      b.write('null');
+    case bool():
+      b.write(v ? 'true' : 'false');
+    case int():
+      b.write(v);
+    case WireNumber():
+      b.write(v.text);
+    case String():
+      _writeString(b, v);
+    case List<Object?>():
+      b.writeCharCode(0x5b);
+      for (var n = 0; n < v.length; n++) {
+        if (n > 0) b.writeCharCode(0x2c);
+        _write(b, v[n]);
+      }
+      b.writeCharCode(0x5d);
+    case Map<String, Object?>():
+      b.writeCharCode(0x7b);
+      var first = true;
+      for (final MapEntry(:key, :value) in v.entries) {
+        if (!first) b.writeCharCode(0x2c);
+        first = false;
+        _writeString(b, key);
+        b.writeCharCode(0x3a);
+        _write(b, value);
+      }
+      b.writeCharCode(0x7d);
+    default:
+      throw ArgumentError.value(v, 'v', 'not a wire JSON value');
+  }
+}
+
+const _hex = '0123456789abcdef';
+
+void _writeString(StringBuffer b, String s) {
+  b.writeCharCode(0x22);
+  for (var n = 0; n < s.length; n++) {
+    final c = s.codeUnitAt(n);
+    if (c >= 0xd800 && c <= 0xdbff && n + 1 < s.length) {
+      final d = s.codeUnitAt(n + 1);
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        b.writeCharCode(c);
+        b.writeCharCode(d);
+        n++;
+        continue;
+      }
+    }
+    switch (c) {
+      case >= 0xd800 && <= 0xdfff:
+        b.write(r'\ufffd');
+      case 0x22:
+        b.write(r'\"');
+      case 0x5c:
+        b.write(r'\\');
+      case 0x08:
+        b.write(r'\b');
+      case 0x0c:
+        b.write(r'\f');
+      case 0x0a:
+        b.write(r'\n');
+      case 0x0d:
+        b.write(r'\r');
+      case 0x09:
+        b.write(r'\t');
+      case < 0x20 || 0x3c || 0x3e || 0x26 || 0x2028 || 0x2029:
+        b.write(r'\u');
+        b.write(_hex[(c >> 12) & 15]);
+        b.write(_hex[(c >> 8) & 15]);
+        b.write(_hex[(c >> 4) & 15]);
+        b.write(_hex[c & 15]);
+      default:
+        b.writeCharCode(c);
+    }
+  }
+  b.writeCharCode(0x22);
+}
+
+/// [v] with every [WireNumber] turned into the number `jsonDecode` would give,
+/// for the hand-written `fromJson` constructors.
+Object? wirePlain(Object? v) => switch (v) {
+  WireNumber() => v.value,
+  List<Object?>() => [for (final e in v) wirePlain(e)],
+  Map<String, Object?>() => <String, dynamic>{
+    for (final MapEntry(:key, :value) in v.entries) key: wirePlain(value),
+  },
+  _ => v,
+};
+
+Map<String, dynamic> _plainMap(Map<String, Object?> m) =>
+    wirePlain(m)! as Map<String, dynamic>;
+
+String? _str(Object? v) => v is String ? v : null;
+
+bool? _bool(Object? v) => v is bool ? v : null;
+
+int? _int(Object? v) => v is WireNumber ? int.tryParse(v.text) : null;
+
+WireNumber? _num(Object? v) => v is WireNumber ? v : null;
+
+Map<String, Object?>? _obj(Object? v) => v is Map<String, Object?> ? v : null;
+
+List<T>? _list<T extends Object>(Object? v, T? Function(Object?) read) =>
+    v is List<Object?> ? [for (final e in v) ?read(e)] : null;
+
+DateTime? _time(String? s) => s == null ? null : DateTime.tryParse(s);
+
+T? _hand<T>(Map<String, Object?>? m, T Function(Map<String, dynamic>) read) =>
+    m == null ? null : read(_plainMap(m));
+'''
+
+
+def dart_pascal(text: str) -> str:
+    return "".join(p[:1].upper() + p[1:] for p in re.split(r"[^A-Za-z0-9]+", text) if p)
+
+
+def dart_camel(text: str) -> str:
+    p = dart_pascal(text)
+    name = p[:1].lower() + p[1:]
+    if not name or name[0].isdigit():
+        name = "v" + p
+    return name + "_" if name in DART_RESERVED else name
+
+
+def dart_def_class(def_name: str) -> str:
+    return "Wire" + def_name.split(".", 1)[1]
+
+
+def dart_variant_class(typ: str) -> str:
+    return "Wire" + dart_pascal(typ) + "Event"
+
+
+def dart_doc(text: str, indent: str = "") -> list:
+    """A /// comment of text, wrapped at 80 columns."""
+    out, line = [], ""
+    width = 80 - len(indent) - 4
+    for word in text.split():
+        if line and len(line) + 1 + len(word) > width:
+            out.append(f"{indent}/// {line}")
+            line = word
+        else:
+            line = f"{line} {word}" if line else word
+    if line:
+        out.append(f"{indent}/// {line}")
+    return out
+
+
+class DartField:
+    """One property of a generated Dart class: its key, Dart name, shape and Go omission."""
+
+    def __init__(self, schema: dict, key: str, node: dict, path: str, enums: dict, enum_owner: str):
+        self.key = key
+        self.name = dart_camel(key)
+        target = node
+        if "$ref" in node and "/properties/" in node["$ref"]:
+            target = resolve(schema, node["$ref"]) or {}
+        merged = dict(target)
+        merged.update({k: v for k, v in node.items() if k != "$ref"})
+        self.omit = merged.get("x-mcr-omit")
+        if "x-mcr-legacy" in merged:
+            # AD66 reads a legacy shape on receipt; no event def has one, and P7 builds it with the payloads.
+            raise GenError(f"{path}: the Dart target reads no x-mcr-legacy shape yet (P7)")
+        typ = merged.get("type")
+        # [T, "null"] (AD44): Go writes null for it, so a null field is written as null, never as T's zero.
+        self.nullable = isinstance(typ, list) and "null" in typ
+        self.enum_class = None
+        self.ref = None
+        self.item = None
+        self.kind = self._kind(schema, merged, path)
+        if "enum" in merged:
+            values = tuple(merged["enum"])
+            self.enum_class = enums.setdefault((key, values), "Wire" + enum_owner + dart_pascal(key))
+
+    def _kind(self, schema: dict, node: dict, path: str) -> str:
+        if node.get("x-mcr-raw"):
+            return "raw"
+        typ = node.get("type")
+        if isinstance(typ, list):
+            typ = next((t for t in typ if t != "null"), None)
+        if "$ref" in node:
+            self.ref = node["$ref"].split("/")[-1]
+            return "ref"
+        if typ == "string":
+            return "time" if node.get("format") == "date-time" else "string"
+        if typ in ("boolean", "integer", "number"):
+            return typ
+        if typ == "array":
+            items = node.get("items", {})
+            if "$ref" in items:
+                self.ref = items["$ref"].split("/")[-1]
+                return "refs"
+            if items.get("type") == "string":
+                return "strings"
+        raise GenError(f"{path}: the Dart target has no shape for this property yet")
+
+    @property
+    def dart_type(self) -> str:
+        return {
+            "raw": "Object?", "string": "String?", "time": "String?", "boolean": "bool?", "integer": "int?",
+            "number": "WireNumber?", "strings": "List<String>?",
+            "ref": f"{dart_def_class(self.ref or 'x.x')}?", "refs": f"List<{dart_def_class(self.ref or 'x.x')}>?",
+        }[self.kind]
+
+    def reader(self, src: str) -> str:
+        return {
+            "raw": src, "string": f"_str({src})", "time": f"_str({src})", "boolean": f"_bool({src})",
+            "integer": f"_int({src})", "number": f"_num({src})", "strings": f"_list({src}, _str)",
+            "ref": f"{dart_def_class(self.ref or 'x.x')}.fromWire({src})",
+            "refs": f"_list({src}, {dart_def_class(self.ref or 'x.x')}.fromWire)",
+        }[self.kind]
+
+    def writer(self, v: str) -> str:
+        if self.kind == "ref":
+            return f"{v}.toWire()"
+        if self.kind == "refs":
+            return f"[for (final e in {v}) e.toWire()]"
+        return v
+
+    def nullable_writer(self) -> str:
+        """The written value, or null when the field is null, for a null-aware map element."""
+        if self.kind == "ref":
+            return f"{self.name}?.toWire()"
+        if self.kind == "refs":
+            return f"{self.name}?.map((e) => e.toWire()).toList()"
+        return self.name
+
+    def zero(self) -> str:
+        return {
+            "raw": "null", "string": "''", "time": f"'{GO_ZERO_TIME}'", "boolean": "false", "integer": "0",
+            "number": "const WireNumber('0')", "strings": "const <String>[]",
+            "ref": f"const {dart_def_class(self.ref or 'x.x')}().toWire()", "refs": "const <Object?>[]",
+        }[self.kind]
+
+    def entry(self) -> str:
+        """The collection element that writes this field in Go's form (AD64)."""
+        if self.omit:
+            return f"'{self.key}': ?{self.nullable_writer()},"
+        if self.nullable:
+            return f"'{self.key}': {self.nullable_writer()},"
+        if self.kind == "raw":
+            return f"'{self.key}': {self.name},"
+        if self.kind in ("ref", "refs"):
+            return f"'{self.key}': switch ({self.name}) {{ final v? => {self.writer('v')}, null => {self.zero()} }},"
+        return f"'{self.key}': {self.name} ?? {self.zero()},"
+
+
+def dart_class(name: str, fields: list, order: list, doc: str, extends: str = "", typ: str = "") -> list:
+    by_key = {f.key: f for f in fields}
+    lines = [""] + dart_doc(doc)
+    lines.append(f"final class {name}{' extends ' + extends if extends else ''} {{")
+    params = ", ".join(f"this.{f.name}" for f in fields)
+    lines.append(f"  const {name}({{{params}}});" if fields else f"  const {name}();")
+    lines.append("")
+    lines.append(f"  /// Reads a decoded object; null when [v] is not one.")
+    lines.append(f"  static {name}? fromWire(Object? v) {{")
+    lines.append("    final m = _obj(v);")
+    lines.append("    if (m == null) return null;")
+    args = ", ".join(f"{f.name}: {f.reader('m[' + dart_str(f.key) + ']')}" for f in fields)
+    lines.append(f"    return {name}({args});")
+    lines.append("  }")
+    if typ:
+        lines += ["", "  @override", f"  String get type => {dart_str(typ)};"]
+    for f in fields:
+        lines += ["", f"  final {f.dart_type} {f.name};"]
+        if f.kind == "time":
+            lines += ["", f"  /// [{f.name}] as a [DateTime]; null when absent or not a date-time (AD64).",
+                      f"  DateTime? get {f.name}Time => _time({f.name});"]
+    lines += ["", "  /// This value in Go's wire form, keys in Go's order (AD63, AD64)."]
+    if typ:
+        lines.append("  @override")
+    lines.append("  Map<String, Object?> toWire() => <String, Object?>{")
+    for key in order:
+        if key == "type" and typ:
+            lines.append(f"    'type': {dart_str(typ)},")
+        elif key in by_key:
+            lines.append("    " + by_key[key].entry())
+    lines.append("  };")
+    return lines
+
+
+def dart_str(text: str) -> str:
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$") + "'"
+
+
+def session_event_args(typ: str, fields: list, schema: dict) -> list:
+    args = [f"type: {dart_str(typ)}"]
+    for f in fields:
+        if f.key in SESSION_EVENT_SKIPPED:
+            continue
+        param = SESSION_EVENT_PARAMS[f.key]
+        if f.key == "session_id":
+            args.append(f"{param}: {f.name} ?? ''")
+        elif f.kind == "time":
+            args.append(f"{param}: _time({f.name})")
+        elif f.kind == "boolean":
+            args.append(f"{param}: {f.name} ?? false")
+        elif f.kind == "integer":
+            args.append(f"{param}: {f.name}" + (" ?? 0" if param in SESSION_EVENT_INT_ZERO else ""))
+        elif f.kind == "ref":
+            hand = DART_HAND_CLASS.get(f.ref, f.ref.split(".", 1)[1])
+            args.append(f"{param}: _hand({f.name}?.toWire(), {hand}.fromJson)")
+        elif f.kind == "refs":
+            hand = DART_HAND_CLASS.get(f.ref, f.ref.split(".", 1)[1])
+            args.append(f"{param}: [for (final e in {f.name} ?? const <{dart_def_class(f.ref)}>[]) "
+                        f"{hand}.fromJson(_plainMap(e.toWire()))]")
+        elif f.kind == "string":
+            args.append(f"{param}: {f.name}")
+        else:
+            raise GenError(f"$defs/event.Event/properties/{f.key}: no SessionEvent reading for a {f.kind}")
+    return args
+
+
+def dart_wire(schema: dict) -> str:
+    """apps/mobile/lib/data/protocol/wire_gen.dart: the event types, the decoder and the encoders (P4)."""
+    defs = schema["$defs"]
+    event = defs["event.Event"]
+    props = set(event["properties"])
+    unknown = sorted(props - set(SESSION_EVENT_PARAMS) - SESSION_EVENT_SKIPPED)
+    if unknown:
+        raise GenError("$defs/event.Event: no SessionEvent parameter or skip entry for " + ", ".join(unknown)
+                       + " (AD65)")
+    stale = sorted((set(SESSION_EVENT_PARAMS) | SESSION_EVENT_SKIPPED) - props)
+    if stale:
+        raise GenError("the SessionEvent map names keys event.Event lacks: " + ", ".join(stale) + " (AD65)")
+    variants = sorted(n for n in defs if n.startswith("variant."))
+    reached: list = []
+
+    def reach(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/event.") and "/properties/" not in ref:
+                name = ref[len("#/$defs/"):]
+                if name not in reached:
+                    reached.append(name)
+                    reach(defs[name])
+            for v in node.values():
+                reach(v)
+        elif isinstance(node, list):
+            for v in node:
+                reach(v)
+
+    for v in variants:
+        for key, p in defs[v]["properties"].items():
+            reach(p)
+            if "$ref" in p and "/properties/" in p["$ref"]:
+                reach(resolve(schema, p["$ref"]))
+    enums: dict = {}
+    body: list = []
+    for name in sorted(reached):
+        node = defs[name]
+        owner = name.split(".", 1)[1]
+        fields = [DartField(schema, k, node["properties"][k], f"$defs/{name}/properties/{k}", enums, owner)
+                  for k in node["x-mcr-order"]]
+        doc = node.get("description") or f"The wire form of Go's {name}."
+        body += dart_class(dart_def_class(name), fields, node["x-mcr-order"], doc)
+        body.append("}")
+    union_cases = []
+    for v in variants:
+        typ = v[len("variant."):]
+        node = defs[v]
+        cls = dart_variant_class(typ)
+        keys = [k for k in event["x-mcr-order"] if k in node["properties"] and k != "type"]
+        fields = [DartField(schema, k, node["properties"][k], f"$defs/{v}/properties/{k}", enums, dart_pascal(typ))
+                  for k in keys]
+        body += dart_class(cls, fields, event["x-mcr-order"], node.get("description", typ), "WireEvent", typ)
+        body += ["", "  @override", "  SessionEvent toSessionEvent() => SessionEvent("]
+        body += [f"    {a}," for a in session_event_args(typ, fields, schema)]
+        body += ["  );", "}"]
+        union_cases.append(f"      {dart_str(typ)} => {cls}.fromWire(m)!,")
+    enum_lines = []
+    for (key, values), cls in sorted(enums.items(), key=lambda kv: kv[1]):
+        enum_lines += [""] + dart_doc(f"The values the schema lists for `{key}`. The enum is open: a value outside "
+                                      "them is kept as received (AD66).")
+        enum_lines.append(f"abstract final class {cls} {{")
+        names = []
+        for val in values:
+            n = dart_camel(val)
+            if n in names:
+                raise GenError(f"enum {cls}: two values name the constant {n}")
+            names.append(n)
+            enum_lines.append(f"  static const {n} = {dart_str(val)};")
+        enum_lines.append(f"  static const all = <String>[{', '.join(names)}];")
+        enum_lines.append("}")
+    head = [
+        "// Code generated by scripts/wiregen.py from schema/mcremote-wire.schema.json. DO NOT EDIT.",
+        "//",
+        "// The wire's event types for the phone, a decoder that keeps number text, Go's",
+        "// wire-form encoder and the bridge to today's SessionEvent",
+        "// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD62 to AD66).",
+        "// Plain Dart: no build_runner and no dependency (AD25, row W9).",
+        "",
+        "import 'models.dart';",
+        DART_RUNTIME.rstrip(),
+        "",
+        "/// One event on the wire. A type this build does not know is [WireUnknown],",
+        "/// kept whole, so a new type never breaks an old phone (AD66, row D4).",
+        "sealed class WireEvent {",
+        "  const WireEvent();",
+        "",
+        "  /// The event's `type`.",
+        "  String get type;",
+        "",
+        "  /// This event in Go's wire form.",
+        "  Map<String, Object?> toWire();",
+        "",
+        "  /// Today's [SessionEvent] for this event, as `SessionEvent.fromJson` gives it",
+        "  /// (AD65, row D1).",
+        "  SessionEvent toSessionEvent();",
+        "",
+        "  /// Reads a decoded frame; anything that is not an object is an empty [WireUnknown].",
+        "  static WireEvent fromWire(Object? v) {",
+        "    final m = _obj(v) ?? const <String, Object?>{};",
+        "    return switch (_str(m['type']) ?? '') {",
+        *union_cases,
+        "      final t => WireUnknown(t, m),",
+        "    };",
+        "  }",
+        "",
+        "  /// Decodes one frame's text.",
+        "  static WireEvent decode(String text) => fromWire(wireDecode(text));",
+        "}",
+        "",
+        "/// An event type this build does not know, kept as received (AD66, row D4).",
+        "final class WireUnknown extends WireEvent {",
+        "  const WireUnknown(this.type, this.raw);",
+        "",
+        "  @override",
+        "  final String type;",
+        "",
+        "  /// The frame as decoded.",
+        "  final Map<String, Object?> raw;",
+        "",
+        "  @override",
+        "  Map<String, Object?> toWire() => raw;",
+        "",
+        "  @override",
+        "  SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));",
+        "}",
+    ]
+    return "\n".join(head + enum_lines + body) + "\n"
+
+
+def flutter_pin_problem(root: Path, which, run) -> "str | None":
+    """Row DV1 (AD69): the Flutter `flutter --version` names, against ci.yml's FLUTTER_VERSION, or None."""
+    try:
+        ci = (root / CI_WORKFLOW).read_text(encoding="utf-8")
+    except OSError as exc:
+        return f"{CI_WORKFLOW}: {exc}"
+    want = re.search(r"^\s*FLUTTER_VERSION:\s*[\"']?([0-9][0-9.]*)[\"']?\s*$", ci, re.M)
+    if not want:
+        return f"{CI_WORKFLOW}: no FLUTTER_VERSION"
+    exe = which("flutter")
+    if not exe:
+        return "flutter not found on PATH"
+    proc = run([exe, "--version"], capture_output=True, text=True, check=False)
+    # The first line that names the version: Flutter may print a notice above it (AD69).
+    have = re.search(r"^Flutter\s+([0-9][0-9.]*)", proc.stdout or "", re.M)
+    if not have:
+        return f"cannot read a version from `flutter --version` (exit {proc.returncode})"
+    if have.group(1) != want.group(1):
+        return f"flutter {have.group(1)} differs from {CI_WORKFLOW}'s FLUTTER_VERSION {want.group(1)}"
+    return None
+
+
 # --- targets, writing and checking -------------------------------------------------------------------------------
 
 def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run) -> dict:
@@ -517,7 +1273,8 @@ def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run) -> dict:
         out[GO_SEMANTICS] = format_go(go_semantics(schema), which=which, run=run)
         out[GO_VALIDATE] = format_go(go_validators(schema), which=which, run=run)
     if dart:
-        pass  # the first Dart target arrives in P4 (row G6d)
+        lang = dart_language_version((root / PUBSPEC).read_text(encoding="utf-8"))
+        out[DART_WIRE] = format_dart(dart_wire(schema), lang, which=which, run=run)
     return out
 
 
@@ -589,6 +1346,10 @@ def main(argv=None, *, root=None, which=shutil.which, run=subprocess.run, versio
             print(f"wiregen: {e}", file=sys.stderr)
         return 1
     try:
+        if dart:
+            pin = flutter_pin_problem(root, which, run)
+            if pin:
+                raise GenError(pin)
         files = outputs(root, schema, go, dart, which, run)
         if not args.check:
             write_outputs(root, files)

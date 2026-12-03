@@ -133,7 +133,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "tool_name",
+        "detail",
+        "time"
+      ]
     },
     "event.Artifact": {
       "additionalProperties": false,
@@ -163,7 +168,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "filename",
+        "mime",
+        "bytes",
+        "url",
+        "data",
+        "truncated"
+      ]
     },
     "event.AttachmentInfo": {
       "additionalProperties": false,
@@ -176,7 +189,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "kind",
+        "mime_type"
+      ]
     },
     "event.AvailableCommand": {
       "additionalProperties": false,
@@ -193,7 +210,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "description",
+        "hint"
+      ]
     },
     "event.Capabilities": {
       "additionalProperties": false,
@@ -246,7 +268,23 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "image",
+        "audio",
+        "load_session",
+        "embedded_context",
+        "list_sessions",
+        "close_session",
+        "mcp_http",
+        "mcp_sse",
+        "mcp_acp",
+        "workspace_read",
+        "skill_refresh",
+        "share_state",
+        "share",
+        "shell"
+      ]
     },
     "event.CodexPayload": {
       "additionalProperties": false,
@@ -293,7 +331,19 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "key",
+        "kind",
+        "status",
+        "title",
+        "text",
+        "from_model",
+        "to_model",
+        "reason",
+        "values",
+        "resolved"
+      ]
     },
     "event.CollaborationMode": {
       "additionalProperties": false,
@@ -309,7 +359,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "description"
+      ]
     },
     "event.ConfigOption": {
       "additionalProperties": false,
@@ -352,7 +407,17 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "description",
+        "kind",
+        "category",
+        "current_value",
+        "bool_value",
+        "values"
+      ]
     },
     "event.ConfigOptionValue": {
       "additionalProperties": false,
@@ -368,7 +433,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "group"
+      ]
     },
     "event.Event": {
       "additionalProperties": false,
@@ -689,7 +759,79 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "type",
+        "session_id",
+        "timestamp",
+        "seq",
+        "replay",
+        "status",
+        "text",
+        "tool_id",
+        "tool_name",
+        "tool_kind",
+        "truncated",
+        "diffs",
+        "error",
+        "title",
+        "title_generated",
+        "notice_severity",
+        "notice_title",
+        "notice_description",
+        "result_method",
+        "compaction_id",
+        "compaction_status",
+        "compaction_summary",
+        "compaction_error",
+        "compaction_truncated",
+        "timed_out",
+        "error_kind",
+        "retry_at",
+        "limit_scope",
+        "limit_window_minutes",
+        "limit_provider",
+        "limit_code",
+        "steer_message",
+        "permission_id",
+        "options",
+        "device_id",
+        "option_id",
+        "question_id",
+        "questions",
+        "allow_decline",
+        "commands",
+        "entries",
+        "plan_id",
+        "plan_kind",
+        "plan_content",
+        "plan_truncated",
+        "plan_removed",
+        "approval_group_id",
+        "approvals",
+        "subagents",
+        "agent_session_id",
+        "stop_reason",
+        "usage",
+        "modes",
+        "current_mode_id",
+        "approvals_reviewer",
+        "collaboration_modes",
+        "current_collaboration_mode_id",
+        "config_options",
+        "capabilities",
+        "attachments",
+        "remote_commands",
+        "goal",
+        "artifact",
+        "codex",
+        "native_message_id",
+        "native_part_id",
+        "remove_turns",
+        "remove_from_seq",
+        "remove_to_seq",
+        "replace"
+      ]
     },
     "event.Goal": {
       "additionalProperties": false,
@@ -711,7 +853,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "objective",
+        "status",
+        "token_budget",
+        "token_usage"
+      ]
     },
     "event.PermissionOption": {
       "additionalProperties": false,
@@ -731,7 +879,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "option_id",
+        "name",
+        "kind",
+        "description"
+      ]
     },
     "event.PlanEntry": {
       "additionalProperties": false,
@@ -758,7 +912,12 @@
           "x-mcr-open": true
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "content",
+        "status",
+        "priority"
+      ]
     },
     "event.QuestionItem": {
       "additionalProperties": false,
@@ -842,7 +1001,27 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "header",
+        "text",
+        "multiple",
+        "custom",
+        "secret",
+        "options",
+        "kind",
+        "optional",
+        "default",
+        "min",
+        "max",
+        "min_length",
+        "max_length",
+        "min_items",
+        "max_items",
+        "format",
+        "pattern"
+      ]
     },
     "event.RemoteCommand": {
       "additionalProperties": false,
@@ -866,7 +1045,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "hint",
+        "description",
+        "available",
+        "reason"
+      ]
     },
     "event.SessionCost": {
       "additionalProperties": false,
@@ -878,7 +1064,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "amount",
+        "currency"
+      ]
     },
     "event.SessionMode": {
       "additionalProperties": false,
@@ -898,7 +1088,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "description",
+        "dangerous"
+      ]
     },
     "event.SubagentInfo": {
       "additionalProperties": false,
@@ -917,7 +1113,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "task",
+        "status"
+      ]
     },
     "event.ToolDiff": {
       "additionalProperties": false,
@@ -933,7 +1135,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "path",
+        "old_text",
+        "new_text"
+      ]
     },
     "event.Usage": {
       "additionalProperties": false,
@@ -973,7 +1180,18 @@
           "type": "integer"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "used",
+        "size",
+        "input",
+        "output",
+        "reasoning",
+        "cache_read",
+        "cache_write",
+        "cost_usd",
+        "session_cost"
+      ]
     },
     "picker.ModelInputs": {
       "additionalProperties": false,
@@ -999,7 +1217,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "pdf"
+      ]
     },
     "picker.Option": {
       "additionalProperties": false,
@@ -1054,7 +1279,20 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "label",
+        "description",
+        "group",
+        "enabled",
+        "meta",
+        "thinking_levels",
+        "inputs",
+        "attachment",
+        "toolcall",
+        "reasoning"
+      ]
     },
     "picker.ThinkingLevel": {
       "additionalProperties": false,
@@ -1075,7 +1313,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "label",
+        "description",
+        "default"
+      ]
     },
     "protocol.AgentSessionsListPayload": {
       "additionalProperties": false,
@@ -1084,7 +1328,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider"
+      ]
     },
     "protocol.AgentSessionsResultPayload": {
       "additionalProperties": false,
@@ -1102,7 +1349,11 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "sessions"
+      ]
     },
     "protocol.AgentsListPayload": {
       "additionalProperties": false,
@@ -1111,7 +1362,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider"
+      ]
     },
     "protocol.AuthCatalogPayload": {
       "additionalProperties": false,
@@ -1143,7 +1397,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "upstreams",
+        "offset",
+        "truncated",
+        "total",
+        "source"
+      ]
     },
     "protocol.AuthCatalogRequestPayload": {
       "additionalProperties": false,
@@ -1164,7 +1426,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "query",
+        "offset",
+        "limit"
+      ]
     },
     "protocol.AuthInputConditionPayload": {
       "additionalProperties": false,
@@ -1179,7 +1447,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "key",
+        "op",
+        "value"
+      ]
     },
     "protocol.AuthInputOptionPayload": {
       "additionalProperties": false,
@@ -1196,7 +1469,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "value",
+        "label",
+        "hint"
+      ]
     },
     "protocol.AuthInputPayload": {
       "additionalProperties": false,
@@ -1231,7 +1509,16 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "key",
+        "type",
+        "message",
+        "options",
+        "placeholder",
+        "required",
+        "when"
+      ]
     },
     "protocol.AuthMethodPayload": {
       "additionalProperties": false,
@@ -1265,7 +1552,16 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "type",
+        "label",
+        "inputs",
+        "available",
+        "reason",
+        "configured"
+      ]
     },
     "protocol.AuthOKPayload": {
       "additionalProperties": false,
@@ -1305,7 +1601,18 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "device_id",
+        "device_name",
+        "home_dir",
+        "display_name",
+        "protocol",
+        "caps",
+        "resume_token",
+        "resumed",
+        "resume_failed"
+      ]
     },
     "protocol.AuthPayload": {
       "additionalProperties": false,
@@ -1333,7 +1640,14 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "token",
+        "codex_surface_version",
+        "protocols",
+        "resume",
+        "resume_window_ms"
+      ]
     },
     "protocol.AuthResumePayload": {
       "additionalProperties": false,
@@ -1349,7 +1663,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "token",
+        "sessions"
+      ]
     },
     "protocol.Caps": {
       "additionalProperties": false,
@@ -1404,7 +1722,23 @@
           "type": "boolean"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "protocol",
+        "read_deadline_ms",
+        "ping_interval_ms",
+        "ws_ping_resets_deadline",
+        "resume",
+        "history_ring",
+        "history_budget_bytes",
+        "max_frame_bytes",
+        "tls_resumed",
+        "epoch",
+        "receipts",
+        "provider_auth",
+        "provider_auth_transactions",
+        "codex_surface"
+      ]
     },
     "protocol.ClearCredentialPayload": {
       "additionalProperties": false,
@@ -1420,7 +1754,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "upstream_id",
+        "method_id"
+      ]
     },
     "protocol.CodexExecutionReadPayload": {
       "additionalProperties": false,
@@ -1444,7 +1783,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "action",
+        "session_id",
+        "terminal_id",
+        "environment_id",
+        "after_sequence"
+      ]
     },
     "protocol.CodexExecutionReadResultPayload": {
       "additionalProperties": false,
@@ -1483,7 +1829,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "terminals",
+        "output",
+        "sequence_gap",
+        "environments",
+        "environment_status",
+        "environment_info"
+      ]
     },
     "protocol.CodexExecutionWritePayload": {
       "additionalProperties": false,
@@ -1579,7 +1933,29 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "action",
+        "session_id",
+        "terminal_id",
+        "argv",
+        "command",
+        "cwd",
+        "env",
+        "permission_profile_id",
+        "data_base64",
+        "close_stdin",
+        "tty",
+        "stream",
+        "rows",
+        "cols",
+        "output_bytes_cap",
+        "timeout_ms",
+        "environment_id",
+        "runtime_workspace_roots",
+        "disable_environment",
+        "confirm"
+      ]
     },
     "protocol.CodexExecutionWriteResultPayload": {
       "additionalProperties": false,
@@ -1604,7 +1980,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "ok",
+        "exec",
+        "execution",
+        "process",
+        "stopped"
+      ]
     },
     "protocol.CodexPermissionsWritePayload": {
       "additionalProperties": false,
@@ -1616,7 +1999,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "profile_id",
+        "reviewer"
+      ]
     },
     "protocol.CodexSurfaceCaps": {
       "additionalProperties": false,
@@ -1650,7 +2037,15 @@
           "type": "integer"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "version",
+        "operations",
+        "experimental",
+        "max_page_size",
+        "max_text_bytes",
+        "max_binary_chunk_bytes"
+      ]
     },
     "protocol.CodexTerminalOutputPayload": {
       "additionalProperties": false,
@@ -1663,7 +2058,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "output"
+      ]
     },
     "protocol.CodexThreadsReadPayload": {
       "additionalProperties": false,
@@ -1692,7 +2091,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "action",
+        "cursor",
+        "limit",
+        "archived",
+        "term",
+        "thread_id"
+      ]
     },
     "protocol.CodexThreadsReadResultPayload": {
       "additionalProperties": false,
@@ -1714,7 +2121,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "threads",
+        "sections",
+        "projects",
+        "delete_preview"
+      ]
     },
     "protocol.CodexThreadsWritePayload": {
       "additionalProperties": false,
@@ -1784,7 +2197,23 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "action",
+        "thread_id",
+        "name",
+        "section_id",
+        "before_id",
+        "project_id",
+        "project_set",
+        "icon",
+        "color",
+        "appearance_set",
+        "roots",
+        "thread_ids",
+        "metadata",
+        "confirm"
+      ]
     },
     "protocol.CodexThreadsWriteResultPayload": {
       "additionalProperties": false,
@@ -1809,7 +2238,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "ok",
+        "thread",
+        "section",
+        "project",
+        "delete"
+      ]
     },
     "protocol.CommandsListPayload": {
       "additionalProperties": false,
@@ -1822,7 +2258,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "session_id"
+      ]
     },
     "protocol.DeviceFlowPayload": {
       "additionalProperties": false,
@@ -1852,7 +2292,16 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "flow_id",
+        "provider_id",
+        "upstream_id",
+        "verification_uri",
+        "user_code",
+        "expires_in",
+        "interval"
+      ]
     },
     "protocol.DeviceFlowResultPayload": {
       "additionalProperties": false,
@@ -1888,7 +2337,17 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "flow_id",
+        "ok",
+        "error",
+        "error_kind",
+        "state",
+        "retryable",
+        "backup_state",
+        "recovery_available"
+      ]
     },
     "protocol.DeviceFlowUpdatePayload": {
       "additionalProperties": false,
@@ -1900,7 +2359,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "flow_id",
+        "state"
+      ]
     },
     "protocol.DeviceInfo": {
       "additionalProperties": false,
@@ -1915,7 +2378,12 @@
           "type": "boolean"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "device_id",
+        "name",
+        "self"
+      ]
     },
     "protocol.DevicesListResultPayload": {
       "additionalProperties": false,
@@ -1930,7 +2398,10 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "devices"
+      ]
     },
     "protocol.Envelope": {
       "additionalProperties": false,
@@ -2057,7 +2528,14 @@
           "type": "integer"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "v",
+        "type",
+        "id",
+        "payload",
+        "token"
+      ]
     },
     "protocol.ErrorPayload": {
       "additionalProperties": false,
@@ -2167,7 +2645,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "message",
+        "code"
+      ]
     },
     "protocol.EventPayload": {
       "additionalProperties": false,
@@ -2176,7 +2658,10 @@
           "$ref": "#/$defs/event.Event"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "event"
+      ]
     },
     "protocol.ModelsListPayload": {
       "additionalProperties": false,
@@ -2197,7 +2682,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "scope",
+        "model_provider",
+        "session_id"
+      ]
     },
     "protocol.ModelsResultPayload": {
       "additionalProperties": false,
@@ -2249,7 +2740,19 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "kind",
+        "source",
+        "options",
+        "default_ids",
+        "allow_custom",
+        "min_select",
+        "max_select",
+        "model_provider",
+        "truncated"
+      ]
     },
     "protocol.OAuthCancelPayload": {
       "additionalProperties": false,
@@ -2258,7 +2761,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "flow_id"
+      ]
     },
     "protocol.PairClaimPayload": {
       "additionalProperties": false,
@@ -2282,7 +2788,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "code",
+        "name",
+        "protocols",
+        "codex_surface_version"
+      ]
     },
     "protocol.PairOKPayload": {
       "additionalProperties": false,
@@ -2309,7 +2821,15 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "token",
+        "device_id",
+        "device_name",
+        "display_name",
+        "protocol",
+        "caps"
+      ]
     },
     "protocol.PermissionReceiptPayload": {
       "additionalProperties": false,
@@ -2324,7 +2844,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "permission_id",
+        "jws"
+      ]
     },
     "protocol.PermissionReceiptRequestPayload": {
       "additionalProperties": false,
@@ -2339,7 +2864,12 @@
           "x-mcr-raw": true
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "permission_id",
+        "statement"
+      ]
     },
     "protocol.PermissionRespondPayload": {
       "additionalProperties": false,
@@ -2359,7 +2889,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "permission_id",
+        "option_id",
+        "cancelled"
+      ]
     },
     "protocol.ProjectsListPayload": {
       "additionalProperties": false,
@@ -2368,7 +2904,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider"
+      ]
     },
     "protocol.ProjectsResultPayload": {
       "additionalProperties": false,
@@ -2386,7 +2925,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "projects"
+      ]
     },
     "protocol.PromptAttachment": {
       "additionalProperties": false,
@@ -2405,7 +2948,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "kind",
+        "mime_type",
+        "data",
+        "filename"
+      ]
     },
     "protocol.ProviderAuthPayload": {
       "additionalProperties": false,
@@ -2437,7 +2986,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "status",
+        "active_upstream",
+        "upstreams",
+        "upstream_switch_unsupported",
+        "backup_state",
+        "recovery_available"
+      ]
     },
     "protocol.ProviderInfoPayload": {
       "additionalProperties": false,
@@ -2456,7 +3013,13 @@
           "type": "boolean"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "ready",
+        "auth",
+        "prewarm"
+      ]
     },
     "protocol.ProvidersPrewarmPayload": {
       "additionalProperties": false,
@@ -2471,7 +3034,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "prewarm",
+        "engine"
+      ]
     },
     "protocol.ProvidersResultPayload": {
       "additionalProperties": false,
@@ -2486,7 +3054,10 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "providers"
+      ]
     },
     "protocol.ProvidersSetPrewarmPayload": {
       "additionalProperties": false,
@@ -2498,7 +3069,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "prewarm"
+      ]
     },
     "protocol.QuestionRespondPayload": {
       "additionalProperties": false,
@@ -2539,7 +3114,14 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "question_id",
+        "answers",
+        "cancelled",
+        "declined"
+      ]
     },
     "protocol.ReceiptsListResultPayload": {
       "additionalProperties": false,
@@ -2554,7 +3136,10 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "entries"
+      ]
     },
     "protocol.ResumeCaps": {
       "additionalProperties": false,
@@ -2563,7 +3148,10 @@
           "type": "integer"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "window_ms"
+      ]
     },
     "protocol.ResumedPayload": {
       "additionalProperties": false,
@@ -2578,7 +3166,10 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "sessions"
+      ]
     },
     "protocol.SeqBoundsPayload": {
       "additionalProperties": false,
@@ -2590,7 +3181,11 @@
           "type": "integer"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "first_seq",
+        "latest_seq"
+      ]
     },
     "protocol.SessionCreatePayload": {
       "additionalProperties": false,
@@ -2635,7 +3230,19 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider",
+        "name",
+        "cwd",
+        "model",
+        "thinking_level",
+        "permission_profile_id",
+        "approvals_reviewer",
+        "agent",
+        "agent_session_id",
+        "session_id"
+      ]
     },
     "protocol.SessionDiagnosticsResultPayload": {
       "additionalProperties": false,
@@ -2647,7 +3254,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "diagnostics"
+      ]
     },
     "protocol.SessionDiffPayload": {
       "additionalProperties": false,
@@ -2660,7 +3271,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "message_id"
+      ]
     },
     "protocol.SessionDiffResultPayload": {
       "additionalProperties": false,
@@ -2684,7 +3299,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "summary",
+        "base_sha",
+        "scope",
+        "truncated"
+      ]
     },
     "protocol.SessionForkPayload": {
       "additionalProperties": false,
@@ -2701,7 +3323,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "message_id",
+        "last_turn_id"
+      ]
     },
     "protocol.SessionHistoryPayload": {
       "additionalProperties": false,
@@ -2726,7 +3353,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "since_seq",
+        "before_seq",
+        "newest",
+        "limit"
+      ]
     },
     "protocol.SessionHistoryResultPayload": {
       "additionalProperties": false,
@@ -2764,7 +3398,16 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "events",
+        "truncated",
+        "next_since_seq",
+        "first_seq",
+        "latest_seq",
+        "prev_before_seq"
+      ]
     },
     "protocol.SessionIDPayload": {
       "additionalProperties": false,
@@ -2773,7 +3416,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id"
+      ]
     },
     "protocol.SessionListResultPayload": {
       "additionalProperties": false,
@@ -2810,7 +3456,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "sessions",
+        "complete",
+        "degraded",
+        "skipped",
+        "epoch",
+        "seqs"
+      ]
     },
     "protocol.SessionPendingAsksResultPayload": {
       "additionalProperties": false,
@@ -2825,7 +3479,10 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "events"
+      ]
     },
     "protocol.SessionPromptPayload": {
       "additionalProperties": false,
@@ -2844,7 +3501,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "text",
+        "attachments"
+      ]
     },
     "protocol.SessionRefreshSkillsPayload": {
       "additionalProperties": false,
@@ -2853,7 +3515,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id"
+      ]
     },
     "protocol.SessionReleasePayload": {
       "additionalProperties": false,
@@ -2866,7 +3531,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "to_device_id"
+      ]
     },
     "protocol.SessionRenamePayload": {
       "additionalProperties": false,
@@ -2878,7 +3547,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "name"
+      ]
     },
     "protocol.SessionRenameResultPayload": {
       "additionalProperties": false,
@@ -2887,7 +3560,10 @@
           "$ref": "#/$defs/session.Meta"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session"
+      ]
     },
     "protocol.SessionRevertPayload": {
       "additionalProperties": false,
@@ -2903,7 +3579,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "message_id",
+        "part_id"
+      ]
     },
     "protocol.SessionSetCollaborationPayload": {
       "additionalProperties": false,
@@ -2915,7 +3596,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "mode_id"
+      ]
     },
     "protocol.SessionSetConfigPayload": {
       "additionalProperties": false,
@@ -2933,7 +3618,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "option_id",
+        "kind",
+        "value"
+      ]
     },
     "protocol.SessionSetModePayload": {
       "additionalProperties": false,
@@ -2945,7 +3636,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "mode_id"
+      ]
     },
     "protocol.SessionSharePayload": {
       "additionalProperties": false,
@@ -2954,7 +3649,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id"
+      ]
     },
     "protocol.SessionShareStateResultPayload": {
       "additionalProperties": false,
@@ -2974,7 +3672,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "shared",
+        "url",
+        "disabled"
+      ]
     },
     "protocol.SessionShellPayload": {
       "additionalProperties": false,
@@ -2986,7 +3690,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "command"
+      ]
     },
     "protocol.SessionToolOutputPayload": {
       "additionalProperties": false,
@@ -2998,7 +3706,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "tool_call_id"
+      ]
     },
     "protocol.SessionToolOutputResultPayload": {
       "additionalProperties": false,
@@ -3021,7 +3733,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "tool_call_id",
+        "text",
+        "diffs"
+      ]
     },
     "protocol.SessionUnrevertPayload": {
       "additionalProperties": false,
@@ -3030,7 +3748,10 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id"
+      ]
     },
     "protocol.SetActiveUpstreamPayload": {
       "additionalProperties": false,
@@ -3042,7 +3763,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "upstream_id"
+      ]
     },
     "protocol.SetCredentialPayload": {
       "additionalProperties": false,
@@ -3068,7 +3793,14 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "upstream_id",
+        "method_id",
+        "secret",
+        "inputs"
+      ]
     },
     "protocol.StartAuthPayload": {
       "additionalProperties": false,
@@ -3090,7 +3822,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "provider_id",
+        "upstream_id",
+        "method_id",
+        "inputs"
+      ]
     },
     "protocol.UpstreamAuthPayload": {
       "additionalProperties": false,
@@ -3113,7 +3851,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "label",
+        "status",
+        "methods"
+      ]
     },
     "protocol.WorkspaceListPayload": {
       "additionalProperties": false,
@@ -3126,7 +3870,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "path"
+      ]
     },
     "protocol.WorkspaceListResultPayload": {
       "additionalProperties": false,
@@ -3147,7 +3895,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "path",
+        "entries"
+      ]
     },
     "protocol.WorkspaceReadPayload": {
       "additionalProperties": false,
@@ -3159,7 +3912,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "path"
+      ]
     },
     "protocol.WorkspaceReadResultPayload": {
       "additionalProperties": false,
@@ -3177,7 +3934,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "path",
+        "text",
+        "bytes"
+      ]
     },
     "protocol.WorkspaceSearchPayload": {
       "additionalProperties": false,
@@ -3192,7 +3955,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "kind",
+        "query"
+      ]
     },
     "protocol.WorkspaceSearchResultPayload": {
       "additionalProperties": false,
@@ -3220,7 +3988,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "kind",
+        "matches",
+        "cap",
+        "truncated"
+      ]
     },
     "provider.AgentSessionMeta": {
       "additionalProperties": false,
@@ -3319,7 +4094,32 @@
           "x-mcr-omit": "zero"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "cwd",
+        "title",
+        "preview",
+        "updated_at",
+        "created_at",
+        "native_status",
+        "archived",
+        "pinned",
+        "section_id",
+        "section_name",
+        "section_icon",
+        "section_color",
+        "parent_thread_id",
+        "forked_from_id",
+        "source",
+        "loaded",
+        "project_id",
+        "model_id",
+        "thinking_level",
+        "thinking_mutability",
+        "agent",
+        "aggregate"
+      ]
     },
     "provider.AgentSessionUsage": {
       "additionalProperties": false,
@@ -3349,7 +4149,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "input",
+        "output",
+        "reasoning",
+        "cache_read",
+        "cache_write",
+        "cost_usd"
+      ]
     },
     "provider.Diagnostics": {
       "additionalProperties": false,
@@ -3395,7 +4203,16 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "branch",
+        "default_branch",
+        "vcs",
+        "mcp",
+        "skills",
+        "lsp",
+        "formatters"
+      ]
     },
     "provider.EnvironmentInfo": {
       "additionalProperties": false,
@@ -3414,7 +4231,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "shell_name",
+        "shell_path",
+        "cwd"
+      ]
     },
     "provider.EnvironmentStatus": {
       "additionalProperties": false,
@@ -3430,7 +4253,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "status",
+        "error"
+      ]
     },
     "provider.ExecResult": {
       "additionalProperties": false,
@@ -3453,7 +4281,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "exit_code",
+        "stdout",
+        "stderr",
+        "label",
+        "audit_class"
+      ]
     },
     "provider.ExecutionEnvironment": {
       "additionalProperties": false,
@@ -3469,7 +4304,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "runtime_workspace_roots"
+      ]
     },
     "provider.ExecutionResult": {
       "additionalProperties": false,
@@ -3484,7 +4323,12 @@
           "type": "boolean"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "started",
+        "label",
+        "audit_class"
+      ]
     },
     "provider.FormatterInfo": {
       "additionalProperties": false,
@@ -3501,7 +4345,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "enabled",
+        "extensions"
+      ]
     },
     "provider.LSPStatus": {
       "additionalProperties": false,
@@ -3514,7 +4363,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "status"
+      ]
     },
     "provider.MCPServerStatus": {
       "additionalProperties": false,
@@ -3526,7 +4379,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "state"
+      ]
     },
     "provider.NativeThreadPage": {
       "additionalProperties": false,
@@ -3559,7 +4416,15 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "threads",
+        "next_cursor",
+        "backwards_cursor",
+        "source",
+        "limit",
+        "truncated"
+      ]
     },
     "provider.ProcessInfo": {
       "additionalProperties": false,
@@ -3577,7 +4442,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "generation",
+        "label",
+        "audit_class"
+      ]
     },
     "provider.Project": {
       "additionalProperties": false,
@@ -3618,7 +4489,16 @@
           "x-mcr-omit": "zero"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "roots",
+        "metadata",
+        "position",
+        "created_at",
+        "updated_at"
+      ]
     },
     "provider.ProjectMeta": {
       "additionalProperties": false,
@@ -3634,7 +4514,12 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "worktree"
+      ]
     },
     "provider.ProjectPage": {
       "additionalProperties": false,
@@ -3660,7 +4545,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "projects",
+        "next_cursor",
+        "limit",
+        "truncated"
+      ]
     },
     "provider.SkillInfo": {
       "additionalProperties": false,
@@ -3673,7 +4564,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "description"
+      ]
     },
     "provider.TerminalInfo": {
       "additionalProperties": false,
@@ -3723,7 +4618,21 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "thread_id",
+        "kind",
+        "label",
+        "command",
+        "cwd",
+        "generation",
+        "tty",
+        "running",
+        "exit_code",
+        "native",
+        "audit_class"
+      ]
     },
     "provider.TerminalOutput": {
       "additionalProperties": false,
@@ -3749,7 +4658,14 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "terminal_id",
+        "sequence",
+        "stream",
+        "data",
+        "cap_reached"
+      ]
     },
     "provider.ThreadDeletePreview": {
       "additionalProperties": false,
@@ -3767,7 +4683,11 @@
           "type": "boolean"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "descendant_ids",
+        "has_loaded_descendants"
+      ]
     },
     "provider.ThreadDeleteResult": {
       "additionalProperties": false,
@@ -3798,7 +4718,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "deleted",
+        "reconciled",
+        "descendant_ids",
+        "failed_descendant_ids",
+        "partial"
+      ]
     },
     "provider.ThreadSection": {
       "additionalProperties": false,
@@ -3818,7 +4745,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "name",
+        "icon",
+        "color"
+      ]
     },
     "provider.ThreadSectionPage": {
       "additionalProperties": false,
@@ -3837,7 +4770,11 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "sections",
+        "next_cursor"
+      ]
     },
     "provider.VCSStatusSummary": {
       "additionalProperties": false,
@@ -3863,7 +4800,14 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "added",
+        "modified",
+        "deleted",
+        "additions",
+        "deletions"
+      ]
     },
     "provider.WorkspaceEntry": {
       "additionalProperties": false,
@@ -3883,7 +4827,13 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "path",
+        "dir",
+        "ignored"
+      ]
     },
     "provider.WorkspaceMatch": {
       "additionalProperties": false,
@@ -3904,7 +4854,13 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "path",
+        "line",
+        "column",
+        "text"
+      ]
     },
     "receipt.ChainLink": {
       "additionalProperties": false,
@@ -3919,7 +4875,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "scope",
+        "prev_sha256"
+      ]
     },
     "receipt.ResourceDescriptor": {
       "additionalProperties": false,
@@ -3937,7 +4897,11 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "name",
+        "digest"
+      ]
     },
     "receipt.Statement": {
       "additionalProperties": false,
@@ -3964,7 +4928,14 @@
           ]
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "_type",
+        "subject",
+        "predicateType",
+        "predicate",
+        "chain"
+      ]
     },
     "session.Meta": {
       "additionalProperties": false,
@@ -4084,7 +5055,38 @@
           "type": "string"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "provider",
+        "name",
+        "name_source",
+        "model",
+        "thinking_level",
+        "thinking_mutability",
+        "turns",
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "session_cost",
+        "mode_id",
+        "collaboration_mode_id",
+        "permission_profile_id",
+        "approvals_reviewer",
+        "service_tier",
+        "personality",
+        "cwd",
+        "agent_session_id",
+        "agent_session_aliases",
+        "owner_device_id",
+        "pending_handoff_to",
+        "handoff_nonce",
+        "created_at",
+        "updated_at",
+        "status",
+        "live",
+        "last_seq"
+      ]
     },
     "session.ReceiptEntry": {
       "additionalProperties": false,
@@ -4097,7 +5099,11 @@
           "x-mcr-omit": "empty"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-mcr-order": [
+        "jws",
+        "statement"
+      ]
     },
     "variant.agent_notice": {
       "additionalProperties": false,

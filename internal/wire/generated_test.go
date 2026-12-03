@@ -113,10 +113,12 @@ type workflow struct {
 	} `yaml:"jobs"`
 }
 
-// TestWorkflowRunsWiregenCheck is row G6w (P2 half): ci.yml, parsed rather
-// than searched, runs `make wiregen-check-go` in the go job, from the
-// repository root, after Go is set up, and in no other job. A commented-out
-// step or one in the wrong job fails (MADR AD31, Amendment F).
+// TestWorkflowRunsWiregenCheck is rows G6w and G6d: ci.yml, parsed rather
+// than searched, runs `make wiregen-check-go` in the go job after Go is set up,
+// and `make wiregen-check-dart` in the flutter job after Flutter is set up
+// (P4), each from the repository root and in no other job. The flutter job's
+// default directory is apps/mobile, so its step sets `working-directory: '.'`.
+// A commented-out step or one in the wrong job fails (MADR AD31, Amendment F).
 func TestWorkflowRunsWiregenCheck(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repoRoot, ".github", "workflows", "ci.yml"))
 	if err != nil {
@@ -126,34 +128,64 @@ func TestWorkflowRunsWiregenCheck(t *testing.T) {
 	if err := yaml.Unmarshal(b, &wf); err != nil {
 		t.Fatalf("[G6w] ci.yml: %v", err)
 	}
-	const want = "make wiregen-check-go"
-	found := 0
-	for name, job := range wf.Jobs {
-		goSetUp := false
-		for _, step := range job.Steps {
-			if strings.HasPrefix(step.Uses, "actions/setup-go@") {
-				goSetUp = true
-			}
-			if strings.TrimSpace(step.Run) != want {
-				continue
-			}
-			found++
-			if name != "go" {
-				t.Errorf("[G6w] job %q runs %q; only the go job may", name, want)
-			}
-			dir := step.WorkingDirectory
-			if dir == "" {
-				dir = job.Defaults.Run.WorkingDirectory
-			}
-			if dir != "" && dir != "." {
-				t.Errorf("[G6w] job %q runs %q from %q, not the repository root", name, want, dir)
-			}
-			if !goSetUp {
-				t.Errorf("[G6w] job %q runs %q before Go is set up", name, want)
+	for _, c := range []struct {
+		row, run, job, setup string
+	}{
+		{"G6w", "make wiregen-check-go", "go", "actions/setup-go@"},
+		{"G6d", "make wiregen-check-dart", "flutter", "subosito/flutter-action@"},
+	} {
+		found := 0
+		for name, job := range wf.Jobs {
+			setUp := false
+			for _, step := range job.Steps {
+				if strings.HasPrefix(step.Uses, c.setup) {
+					setUp = true
+				}
+				if strings.TrimSpace(step.Run) != c.run {
+					continue
+				}
+				found++
+				if name != c.job {
+					t.Errorf("[%s] job %q runs %q; only the %s job may", c.row, name, c.run, c.job)
+				}
+				dir := step.WorkingDirectory
+				if dir == "" {
+					dir = job.Defaults.Run.WorkingDirectory
+				}
+				if dir != "" && dir != "." {
+					t.Errorf("[%s,G6w] job %q runs %q from %q, not the repository root", c.row, name, c.run, dir)
+				}
+				if !setUp {
+					t.Errorf("[%s] job %q runs %q before %s", c.row, name, c.run, c.setup)
+				}
 			}
 		}
+		if found != 1 {
+			t.Errorf("[%s] ci.yml runs %q in %d steps, want exactly 1 (in the %s job)", c.row, c.run, found, c.job)
+		}
 	}
-	if found != 1 {
-		t.Errorf("[G6w] ci.yml runs %q in %d steps, want exactly 1 (in the go job)", want, found)
+}
+
+// TestPubspecHasNoCodegenDependency is row W9 (AD25): the generated Dart is
+// plain code, so apps/mobile/pubspec.yaml names no code-generation package.
+func TestPubspecHasNoCodegenDependency(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(repoRoot, "apps", "mobile", "pubspec.yaml"))
+	if err != nil {
+		t.Fatalf("[W9] %v", err)
+	}
+	var spec struct {
+		Dependencies    map[string]any `yaml:"dependencies"`
+		DevDependencies map[string]any `yaml:"dev_dependencies"`
+	}
+	if err := yaml.Unmarshal(b, &spec); err != nil {
+		t.Fatalf("[W9] pubspec.yaml: %v", err)
+	}
+	for _, deps := range []map[string]any{spec.Dependencies, spec.DevDependencies} {
+		for name := range deps {
+			if name == "build_runner" || strings.HasSuffix(name, "_serializable") || strings.HasSuffix(name, "_generator") ||
+				name == "freezed" {
+				t.Errorf("[W9] pubspec.yaml depends on %s; the wire's Dart is plain generated code (AD25)", name)
+			}
+		}
 	}
 }

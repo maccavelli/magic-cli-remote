@@ -96,7 +96,7 @@ jobs:
       # 0251-MADR-an-optional-schema-standard-for-the-phone-wire.md (AD31, row G6w). The Go
       # output of scripts/wiregen.py equals a fresh run from schema/mcremote-wire.schema.json;
       # the step prints how many files it compared and fails on zero. Uses the runner's own
-      # python3 (3.12 or later). The Dart half runs in the flutter job from P4.
+      # python3 (3.12 or later). The Dart half runs in the flutter job (G6d).
       - name: Wire schema generator check (Go)
         run: make wiregen-check-go
 
@@ -428,6 +428,14 @@ jobs:
       # green. Fix locally with `dart format .` in apps/mobile.
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
+
+      # 0251-MADR-an-optional-schema-standard-for-the-phone-wire.md (rows G6d, G6w, DV1). The
+      # Dart output of scripts/wiregen.py, apps/mobile/lib/data/protocol/wire_gen.dart, equals a
+      # fresh run; it fails on zero files compared, and on a Flutter other than FLUTTER_VERSION.
+      # The job's default directory is apps/mobile, and the generator runs from the root.
+      - name: Wire schema generator check (Dart)
+        working-directory: '.'
+        run: make wiregen-check-dart
 
       - name: Analyze
         run: flutter analyze

@@ -241,6 +241,16 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
             if ($out -notmatch 'wiregen: compared [1-9][0-9]* file') { throw 'the generator check compared no files' }
         }
+        # The Dart half (P4, rows G8w and DV1): wire_gen.dart against a fresh run,
+        # formatted by this laptop's dart, which must be ci.yml's FLUTTER_VERSION.
+        # Python's shutil.which finds dart.bat and flutter.bat through PATHEXT.
+        Invoke-Checked 'A5c wire schema generator check (Dart)' {
+            $bash = Resolve-GitBash
+            $out = & $bash --noprofile --norc -eo pipefail -c 'python3 scripts/wiregen.py --check --dart' | Out-String
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+            if ($out -notmatch 'wiregen: compared [1-9][0-9]* file') { throw 'the generator check compared no files' }
+        }
         if ($SkipTests) {
             Write-Host 'WARN  A6 skipped (-SkipTests); not a full ci-windows green' -ForegroundColor Yellow
         } else {

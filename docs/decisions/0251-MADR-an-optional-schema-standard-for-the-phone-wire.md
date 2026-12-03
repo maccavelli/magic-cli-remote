@@ -1339,3 +1339,122 @@ the `codex-goal` case records the producer's own output. The plant run's two fai
 `goalwire_test.go:35: [CG1] goal {Objective:Ship the schema Status:active TokenBudget:100000 TokenUsage:0}; want
 tokensUsed 2500 as token_usage, budget 100000` and `corpus_test.go:173: [S6c] codex-goal/events.jsonl differs from
 what the producer makes now; run its tests with -update-corpus`.
+
+### Amendment T, 2026-12-02: P4's eight cases, ruled
+
+P4's re-ground (PLAN, "P4 re-ground and missing-cases review") found eight open cases. The owner's rulings, as the
+coordinator relayed them on 2026-12-02, quoted exactly, each with its option text:
+
+1. **"Build it in P13 with its tests (Recommended)"**. "P4's round-trip break becomes 'encode with jsonEncode'
+   instead."
+2. **"Record each object's Go field order in the schema (x-mcr-order) (Recommended)"**. "Extracted from Go and checked
+   by the extraction test; the generator follows it."
+3. **"Build that decoder in P4 (Recommended)"**. "The round trip holds for every number, not just today's."
+4. **"Generate toSessionEvent() now"**. "Pulls P5's work forward."
+5. **"Sealed WireEvent + WireUnknown; open enums as String constants (Recommended)"**. "wire_gen.dart; nullable as T?;
+   base64 as String; raw as Object?; legacy names accepted on receipt. New values never break an old phone."
+6. **"Count it as caught by both rows by design, as with CG1 (Recommended)"**. "Same rule you used for the goal-token
+   break."
+7. **"Add the Flutter SDK's bin to the laptop's user PATH, scripted over ssh (Recommended)"**. "One host change; every
+   tool finds it."
+8. **"Fail when `flutter --version` differs from CI's pinned version (Recommended)"**. "Same rule as the Go half."
+
+#### The amended decisions
+
+* **AD62. The hash encoder moves to P13.** It is built there with X5a and X5b, its only correctness rows. AD13 stands.
+  X5c's plant becomes "encode with `jsonEncode`".
+* **AD63. `x-mcr-order`.** Every object def extracted from a Go struct carries `x-mcr-order`: its JSON keys in Go
+  declaration order, which is the order `encoding/json` writes them. The extraction test (S1) compares it with Go. The
+  generator refuses a def whose `x-mcr-order` is not exactly its property names. A variant has none of its own: its
+  keys follow `event.Event`'s order. No def that a variant reaches has map-typed properties today; when one does, its
+  keys are written sorted, as Go writes map keys.
+* **AD64. The Dart decoder keeps number text.** `wire_gen.dart` holds its own JSON decoder. It keeps every number as
+  the text received (`WireNumber`) and every object's key order. An `integer` field reads as an `int` from that text,
+  and a `number` field keeps its `WireNumber` and is written back as the same text. A `date-time` field keeps the
+  string received, with a `DateTime` getter. Strings are written in Go's wire form, as Go's `encoding/json` writes
+  them:
+  * `"` and `\` escaped;
+  * `\b`, `\f`, `\n`, `\r` and `\t` written as named escapes, and other controls as `\u00xx`;
+  * `<`, `>` and `&` written as `<`, `>` and `&`;
+  * U+2028 and U+2029 escaped;
+  * a lone surrogate written as `�`.
+
+  A field Go may omit is left out only when null, that is, when it was not received. Go writes a pointer field
+  holding `0` or `""` (`event.QuestionItem.min`, `event.Usage.cost_usd`), so emptiness is no test. A field Go never
+  omits is always written: as its zero value when null, or as `null` when its type is `[T, "null"]`, as Go writes a
+  nil pointer or slice. A `date-time` field also has a `DateTime?` getter, `<name>Time`.
+* **AD65. `toSessionEvent()` now.** Every generated event class has `toSessionEvent()`.
+  * **The map.** `scripts/wiregen.py` maps each wire key to its `SessionEvent` parameter and each nested def to its
+    hand-written class. `entries` goes to `plan` and `truncated` to `toolTruncated`. `event.Capabilities` goes to
+    `SessionCapabilities`, `event.Goal` to `SessionGoal`, `event.Artifact` to `ArtifactInfo` and `event.CodexPayload`
+    to `CodexEventPayload`. Six wire keys that `SessionEvent` does not carry are listed by name: `approvals_reviewer`,
+    `device_id`, `option_id`, `remove_turns`, `steer_message` and `title_generated`. The generator fails on any
+    `event.Event` property that is neither mapped nor listed.
+  * **Nested objects.** Each is built by its hand-written `fromJson` from the generated value's plain JSON. Today's
+    defaults hold: absent lists `[]`, absent bools `false`, `seq` and the remove range `0`, timestamps through
+    `DateTime.tryParse`.
+  * **D1's comparison.** Every `SessionEvent` field is compared. The list of fields is checked against
+    `SessionEvent`'s constructor, so a new field fails until it is compared. For each nested object, the generated
+    value's plain JSON must equal the frame's own subtree.
+  * **Rows moved to P4.**
+    * D3's generated half: an unknown enum value is kept as its `String`.
+    * D5's Dart half for every type: the keyed types from P5 and the rest from P6. It is the same corpus round trip
+      as X5c.
+  * **What P5 keeps.**
+    * S4a and S4b (Dart);
+    * G5a;
+    * D2 for the keyed types;
+    * the swap itself: `SessionEvent.fromJson` routes the nine keyed-snapshot types through the generated parser and
+      `toSessionEvent()`;
+    * D3's `identified_plans_test.dart` half.
+  * **What P6 keeps.** D2 for the rest, DC1, and the swap of every other type.
+* **AD66. The Dart shapes.**
+  * The output is `apps/mobile/lib/data/protocol/wire_gen.dart`.
+  * `sealed class WireEvent`, with one final class per variant and `WireUnknown`. `WireUnknown` keeps an unknown type
+    and its decoded object, and `toSessionEvent()` gives what `SessionEvent.fromJson` gives for it today, which the reducer
+    ignores (D4).
+  * Every enum is a `String`, with an `abstract final class` of its values as constants, so a new value never breaks
+    an old phone.
+  * `[T, "null"]` becomes `T?`, base64 is a `String`, and `x-mcr-raw` is an `Object?`.
+  * An `x-mcr-legacy` shape is accepted on receipt. No event def has one today; P7's payloads do, and P7 builds
+    the reading. Until then the generator refuses a def holding one, naming its path.
+* **AD67. Plants that the corpus also catches.** A plant that changes what the generated parser or encoder makes,
+  for a value the corpus holds, is caught by its own row and by X5c together, by design, as with CG1. D1's plant is
+  the first such plant.
+* **AD68. The laptop's Flutter on PATH, checked and repaired.** *(Corrected 2026-12-02, ruling below.)* Case 7's
+  premise was wrong. The Flutter SDK's `bin` was already on the laptop's user `Path`. The exit 127 came from
+  `run-heavy`, which starts a program without a shell: "cannot start flutter: [WinError 2] The system cannot find
+  the file specified". Windows does not launch `flutter.bat` from a bare `flutter`.
+  * `scripts/windows-flutter-path.py` is a check-and-repair. Over ssh, it confirms the folder is on the Windows user
+    `Path` and adds it only when it is missing. It is idempotent, and it takes the ssh target and the SDK folder as
+    arguments; no host name or real path is written in the repository.
+  * The proof is `run-on-host --need windows -- flutter.bat --version`.
+  * `scripts/ci-windows-local.ps1` runs `wiregen-check-dart` inside Git Bash, where `shutil.which` finds
+    `dart.bat` (G8w).
+  * `run-heavy`'s gap with `.bat` and `.cmd` is a follow-up on the dotfiles ledger, outside this record.
+* **AD69. The Dart check pins Flutter.** `wiregen.py --check --dart` and `wiregen.py --dart` fail when the first
+  line of `flutter --version` that starts `Flutter ` (a notice may come above it) names a version other than `.github/workflows/ci.yml`'s `FLUTTER_VERSION`. This is the
+  same rule the Go half applies to `go.mod`.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W27 | The eight rulings above | AD62 to AD69 | the rows below; X5c, D1, D3, D5 as amended | theirs |
+| OR1 | P4: every object def extracted from a Go struct | Carries `x-mcr-order` equal to Go's declaration order; the generator refuses one that is not exactly its properties | `TestWireSchemaMatchesGoTypes`; `wiregen_test.py` order cases | swap two keys in `event.PlanEntry`'s `x-mcr-order` |
+| NT1 | P4: a frame holding `0.1`, `1e-7`, `1e+21`, `9007199254740993`, `-0` and `0.0012358900000000001` in its `number` fields | The Dart round trip writes each number's text unchanged | `wire_corpus_test.dart` number case | parse numbers with `double.parse` and write `toString()` |
+| WP1 | P4: the Windows laptop, checked by `scripts/windows-flutter-path.py` | The script reports the folder on the user `Path` and changes nothing on a second run; `run-on-host --need windows -- flutter.bat --version` exits 0 and names CI's pin | the run's output; `windows_flutter_path_test.py` | the script writes the machine `Path` instead of the user's |
+| DV1 | P4: `wiregen.py --dart` with a Flutter version other than CI's pin | Exits 1 naming both versions; nothing is written | `wiregen_test.py` Flutter pin cases | skip the comparison |
+| X5c | *(amended, AD62)* Dart's round trip of a Go frame | Uses the Go-wire-form encoder | `wire_corpus_test.dart` round-trip case | encode with `jsonEncode` |
+| D1 | *(amended, AD65)* Every corpus frame through the generated parser and `toSessionEvent()`, and through `SessionEvent.fromJson` | Every `SessionEvent` field equal; each nested object's plain JSON equal to the frame's subtree | `wire_gen_parity_test.dart` | the generated parser drops one field (caught with X5c, AD67) |
+
+Rows now: 201 live (196 + 5; X5c and D1 amended in place). Open: none.
+
+**AD68's premise, ruled 2026-12-02.** The owner's ruling, quoted exactly: **"Keep the script as a check-and-repair,
+fix the record, prove with flutter.bat; note run-heavy as a follow-up (Recommended)"**. Option text: "Record edits
+only; P4 continues; run-heavy's .bat/.cmd gap goes on the dotfiles ledger." AD68 and WP1 are corrected in place.
+
+**AD67 extended, ruled 2026-12-03.** The owner's ruling, quoted exactly: **"Yes, record both as caught by their row
+plus the named others (Recommended)"**. Option text: "Same as CG1 and the earlier P4 ruling; failure sets recorded in
+the PLAN; P4 closes." Two more plants count as caught by their own row plus the rows named here, by design. In each,
+two rows check the same encoder or decoder:
+* `x5c-json-encode` (X5c) is caught by X5c and NT1.
+* `nt1-number-field-as-double` (NT1) is caught by NT1, D1 and X5c.

@@ -50,7 +50,12 @@ const (
 var structuralKeys = map[string]bool{
 	"type": true, "properties": true, "items": true, "additionalProperties": true,
 	"format": true, "contentEncoding": true, "$ref": true, "x-mcr-omit": true, "x-mcr-raw": true,
+	orderKey: true,
 }
+
+// orderKey is AD63's keyword (row OR1): an object def's JSON keys in Go
+// declaration order, which is the order encoding/json writes them.
+const orderKey = "x-mcr-order"
 
 // customJSON names every reached type with its own MarshalJSON or
 // UnmarshalJSON, and what that does to its shape (MADR AD36). A new one fails
@@ -308,6 +313,27 @@ func (x *extractor) structDef(t reflect.Type) {
 		x.fail("%s is in customJSON but has no MarshalJSON or UnmarshalJSON any more", name)
 	}
 	x.fields(t, name, props)
+	order := []any{}
+	for f := range t.Fields() {
+		if key, ok := jsonKey(f); ok {
+			order = append(order, key)
+		}
+	}
+	def[orderKey] = order
+}
+
+// jsonKey is the key encoding/json writes field f under, and whether it writes
+// f at all.
+func jsonKey(f reflect.StructField) (string, bool) {
+	tag := f.Tag.Get("json")
+	if !f.IsExported() || tag == "-" {
+		return "", false
+	}
+	key, _, _ := strings.Cut(tag, ",")
+	if key == "" {
+		key = f.Name
+	}
+	return key, true
 }
 
 // fields adds t's JSON fields to props.
@@ -498,7 +524,7 @@ func compareDef(t *testing.T, name string, got, want map[string]any) {
 		}
 	}
 	delete(pg, "properties")
-	w := map[string]any{"type": want["type"], "additionalProperties": want["additionalProperties"]}
+	w := map[string]any{"type": want["type"], "additionalProperties": want["additionalProperties"], orderKey: want[orderKey]}
 	if canon(pg) != canon(w) {
 		t.Errorf("$defs.%s is %s outside its properties, want %s", name, canon(pg), canon(w))
 	}

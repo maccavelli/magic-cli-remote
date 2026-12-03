@@ -158,7 +158,7 @@ MOBILE_DIR := apps/mobile
 .PHONY: build debug build-relay build-remote install install-relay codesign-maybe test live-opencode live-codex live-codex-contract live-codex-turn live-codex-review live-grok live-grok-discrimination live-grok-rest live-kilo live-gobble live-replacefirst live-supervisors race test-all preflight apk manifest-surface \
 	verify-units verify-build-metadata profile profile-apk profile-devices run fmt lint staticcheck test-scripts vulncheck \
 	pre-add-check vet vet-tags tidy clean check-host-target check-cgo-off check-records markdownlint-docs \
-	check-libs print-staticcheck-bin wiregen wiregen-check-go
+	check-libs print-staticcheck-bin wiregen wiregen-check-go wiregen-check-dart
 
 build: check-cgo-off
 	@mkdir -p bin
@@ -469,6 +469,7 @@ preflight:
 	@echo "==> staticcheck";   $(MAKE) --no-print-directory staticcheck
 	@echo "==> python script tests"; $(MAKE) --no-print-directory test-scripts
 	@echo "==> wire schema generator check"; $(MAKE) --no-print-directory wiregen-check-go
+	@echo "==> wire schema generator check, Dart"; $(MAKE) --no-print-directory wiregen-check-dart
 	@echo "==> golangci-lint"; $(MAKE) --no-print-directory lint
 	@echo "==> go test -race"; go test -race ./...
 	@echo "==> install/restart tests"; ./scripts/install-binary_test.sh
@@ -687,13 +688,17 @@ test-scripts:
 # AD3, AD31): `make wiregen` writes what scripts/wiregen.py generates from
 # schema/mcremote-wire.schema.json; `make wiregen-check-go` compares the Go output with a
 # fresh run and fails on a difference, on zero files compared, on a CR, or on a Go version
-# other than go.mod's. Python 3.12 or later. The Dart half, wiregen-check-dart, arrives
-# with the first Dart output (P4).
+# other than go.mod's. Python 3.12 or later. `make wiregen-check-dart` does the same for
+# apps/mobile/lib/data/protocol/wire_gen.dart, and fails on a Flutter other than ci.yml's
+# FLUTTER_VERSION (P4, rows G6d and DV1).
 wiregen:
 	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/wiregen.py
 
 wiregen-check-go:
 	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/wiregen.py --check --go
+
+wiregen-check-dart:
+	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/wiregen.py --check --dart
 
 # govulncheck at every level, with scripts/vulncheck-allow.txt (MADR 0174 D3, D4).
 vulncheck:

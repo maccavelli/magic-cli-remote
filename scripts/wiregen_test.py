@@ -1,5 +1,5 @@
 """Tests of scripts/wiregen.py (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, rows G1 to G3, G1c,
-G1s, G2s, G2b, G6a, G7, G8 and PY1).
+G1s, G2s, G2b, G6a, G7, G8 and PY1; P4 adds OR1, DV1 and the Dart target's checks).
 
 Standard library only, no network and no real tree: each case builds a schema in a temporary directory, and the
 formatter and `go version` calls are passed in. This file stays parseable by older interpreters so that, below the
@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -67,6 +68,7 @@ def base_schema():
                     "answers": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}},
                                 "x-mcr-legacy": [{"type": "array", "items": {"type": "string"}}]},
                 },
+                "x-mcr-order": ["type", "seq", "plan_content", "retry_at", "data", "raw", "kind", "answers"],
             },
             "variant.plan": plan,
             "variant.identified_plan": ident,
@@ -377,6 +379,215 @@ class Refusals(unittest.TestCase):
         self.assertEqual(wiregen.validate(base_schema()), [])
 
 
+class Order(unittest.TestCase):
+    """Row OR1 (MADR AD63): an object def's x-mcr-order is exactly its properties, in Go's order."""
+
+    def errs(self, mutate):
+        s = base_schema()
+        mutate(s)
+        return wiregen.validate(s)
+
+    def test_missing_order_refused(self):
+        errs = self.errs(lambda s: s["$defs"]["event.Event"].pop("x-mcr-order"))
+        self.assertIn("$defs/event.Event: an object def needs x-mcr-order (AD63)", errs)
+
+    def test_order_must_name_every_property_once(self):
+        errs = self.errs(lambda s: s["$defs"]["event.Event"]["x-mcr-order"].pop())
+        self.assertIn("$defs/event.Event: x-mcr-order must list each property exactly once; missing answers", errs)
+        errs = self.errs(lambda s: s["$defs"]["event.Event"]["x-mcr-order"].append("seq"))
+        self.assertIn("$defs/event.Event: x-mcr-order must list each property exactly once; twice seq", errs)
+        errs = self.errs(lambda s: s["$defs"]["event.Event"]["x-mcr-order"].append("bogus"))
+        self.assertIn("$defs/event.Event: x-mcr-order must list each property exactly once; unknown bogus", errs)
+
+    def test_order_must_be_a_list_of_names(self):
+        errs = self.errs(lambda s: s["$defs"]["event.Event"].update({"x-mcr-order": "type"}))
+        self.assertIn("$defs/event.Event: x-mcr-order must be a list of property names", errs)
+
+    def test_variant_takes_no_order(self):
+        errs = self.errs(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-order": ["type", "seq"]}))
+        self.assertIn("$defs/variant.plan: a variant takes event.Event's x-mcr-order, not its own", errs)
+
+
+REAL_SCHEMA = SCRIPTS.parent / "schema/mcremote-wire.schema.json"
+CI_PIN = 'env:\n  FLUTTER_VERSION: "3.47.9"\n'
+
+
+def flutter_run(version="3.47.9", calls=None):
+    """go_version_run, plus `flutter --version` naming version; records every argv in calls."""
+    base = go_version_run()
+
+    def run(argv, input=None, **kw):  # noqa: A002
+        if calls is not None:
+            calls.append(list(argv))
+        if argv[1:] == ["--version"]:
+            return subprocess.CompletedProcess(argv, 0, f"Flutter {version} - channel stable\n", "")
+        return base(argv, input=input, **kw)
+    return run
+
+
+class DartTree(Tree):
+    """A Tree holding the real schema, a pubspec and a ci.yml with CI's Flutter pin."""
+
+    def __init__(self, schema=None):
+        super().__init__(schema or json.loads(REAL_SCHEMA.read_text(encoding="utf-8")))
+        (self.root / "apps/mobile").mkdir(parents=True)
+        (self.root / "apps/mobile/pubspec.yaml").write_text("environment:\n  sdk: ^3.12.2\n")
+        (self.root / ".github/workflows").mkdir(parents=True)
+        (self.root / ".github/workflows/ci.yml").write_text(CI_PIN)
+
+
+class FlutterPin(unittest.TestCase):
+    """Row DV1 (MADR AD69): the Dart target needs the Flutter that CI pins."""
+
+    def setUp(self):
+        self.tree = DartTree()
+        self.out = self.tree.root / wiregen.DART_WIRE
+
+    def tearDown(self):
+        self.tree.close()
+
+    def test_other_version_fails_and_writes_nothing(self):
+        for args in (("--dart",), ("--check", "--dart"), ()):
+            rc, _, err = self.tree.main(*args, run=flutter_run("3.47.8"))
+            self.assertEqual(rc, 1, args)
+            self.assertIn("flutter 3.47.8 differs from .github/workflows/ci.yml's FLUTTER_VERSION 3.47.9", err)
+            self.assertFalse(self.out.exists(), "[DV1] nothing is written")
+
+    def test_flutter_missing_fails(self):
+        rc, _, err = self.tree.main("--dart", run=flutter_run(),
+                                    which=lambda name: None if name == "flutter" else which_all(name))
+        self.assertEqual(rc, 1)
+        self.assertIn("flutter not found on PATH", err)
+
+    def test_pinned_version_writes_then_checks(self):
+        rc, _, err = self.tree.main("--dart", run=flutter_run())
+        self.assertEqual(rc, 0, err)
+        self.assertTrue(self.out.exists())
+        rc, out, err = self.tree.main("--check", "--dart", run=flutter_run())
+        self.assertEqual(rc, 0, err)
+        self.assertIn("wiregen: compared 1 file(s)", out)
+
+    def test_ci_without_a_pin_fails(self):
+        (self.tree.root / ".github/workflows/ci.yml").write_text("env: {}\n")
+        rc, _, err = self.tree.main("--dart", run=flutter_run())
+        self.assertEqual(rc, 1)
+        self.assertIn(".github/workflows/ci.yml: no FLUTTER_VERSION", err)
+
+    def test_unreadable_flutter_version_fails(self):
+        def run(argv, input=None, **kw):  # noqa: A002
+            if argv[1:] == ["--version"]:
+                return subprocess.CompletedProcess(argv, 1, "", "boom")
+            return go_version_run()(argv, input=input, **kw)
+        rc, _, err = self.tree.main("--dart", run=run)
+        self.assertEqual(rc, 1)
+        self.assertIn("cannot read a version from `flutter --version` (exit 1)", err)
+
+    def test_version_after_a_notice_line_is_read(self):
+        def run(argv, input=None, **kw):  # noqa: A002
+            if argv[1:] == ["--version"]:
+                return subprocess.CompletedProcess(argv, 0, "A new version is available.\nFlutter 3.47.9 - x\n", "")
+            return go_version_run()(argv, input=input, **kw)
+        rc, _, err = self.tree.main("--dart", run=run)
+        self.assertEqual(rc, 0, err)
+
+    def test_go_only_never_asks_flutter(self):
+        calls = []
+        self.tree.main("--go", run=flutter_run("0.0.1", calls))
+        self.assertFalse(any(c[1:] == ["--version"] and "flutter" in c[0] for c in calls))
+
+
+class DartTarget(unittest.TestCase):
+    """The Dart emitter (MADR AD63 to AD66): deterministic, Go-ordered, and bound to SessionEvent's map."""
+
+    def real(self):
+        return json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+
+    def test_two_runs_are_identical(self):
+        s = self.real()
+        self.assertEqual(wiregen.dart_wire(s), wiregen.dart_wire(copy.deepcopy(s)))
+
+    def test_writes_keys_in_go_order(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"] = ["priority", "status", "content"]
+        text = wiregen.dart_wire(s)
+        block = text[text.index("final class WirePlanEntry "):]
+        block = block[block.index("toWire() =>"):block.index("};")]
+        keys = ["'priority'", "'status'", "'content'"]
+        self.assertEqual(sorted(keys, key=block.index), keys, "[OR1] the generator follows x-mcr-order")
+
+    def test_unmapped_event_key_fails(self):
+        s = self.real()
+        s["$defs"]["event.Event"]["properties"]["brand_new"] = {"type": "string", "x-mcr-omit": "empty"}
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("no SessionEvent parameter or skip entry for brand_new", str(cm.exception))
+
+    def test_stale_map_entry_fails(self):
+        s = self.real()
+        del s["$defs"]["event.Event"]["properties"]["device_id"]
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("names keys event.Event lacks: device_id", str(cm.exception))
+
+    def test_unknown_types_go_to_wire_unknown(self):
+        self.assertIn("final t => WireUnknown(t, m),", wiregen.dart_wire(self.real()), "[D4]")
+
+    def test_raw_and_nullable_shapes(self):
+        s = self.real()
+        props = s["$defs"]["event.PlanEntry"]["properties"]
+        props["blob"] = {"x-mcr-raw": True}
+        props["note"] = {"type": ["string", "null"]}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"] += ["blob", "note"]
+        text = wiregen.dart_wire(s)
+        block = text[text.index("final class WirePlanEntry "):]
+        block = block[:block.index("\n}\n")]
+        self.assertIn("final Object? blob;", block, "[AD66] raw is Object?")
+        self.assertIn("'blob': blob,", block, "[AD64] raw is written as held")
+        self.assertIn("final String? note;", block, "[AD66] [T, null] is T?")
+        self.assertIn("'note': note,", block, "[AD64] Go writes a nil [T, null] field as null, not T's zero")
+
+    def test_never_omitted_field_writes_its_zero(self):
+        text = wiregen.dart_wire(self.real())
+        block = text[text.index("final class WireAttachmentInfo "):]
+        self.assertIn("'kind': kind ?? '',", block[:block.index("\n}\n")], "[AD64] Go always writes kind")
+
+    def test_time_fields_have_a_datetime_getter(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("DateTime? get retryAtTime => _time(retryAt);", text, "[AD64]")
+        self.assertIn("DateTime? get timestampTime => _time(timestamp);", text, "[AD64]")
+
+    def test_legacy_shape_refused_until_p7(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["properties"]["content"]["x-mcr-legacy"] = [{"type": "array"}]
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("$defs/event.PlanEntry/properties/content: the Dart target reads no x-mcr-legacy shape yet",
+                      str(cm.exception))
+
+    def test_unsupported_shape_names_its_path(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["properties"]["tags"] = {"type": "object", "additionalProperties": {"type": "string"}}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("tags")
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("$defs/event.PlanEntry/properties/tags: the Dart target has no shape for this property yet",
+                      str(cm.exception))
+
+    def test_enum_constant_collision_fails(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["properties"]["priority"]["enum"] = ["in_progress", "in-progress"]
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("two values name the constant inProgress", str(cm.exception))
+
+    def test_non_omitted_object_writes_its_zero(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("'amount': amount ?? const WireNumber('0'),", text, "[AD64] Go always writes amount")
+
+    def test_enum_values_are_string_constants(self):
+        self.assertIn("static const inProgress = 'in_progress';", wiregen.dart_wire(self.real()), "[D3]")
+
+
 class Formatters(unittest.TestCase):
     """Rows G3 and G7."""
 
@@ -484,7 +695,8 @@ class Check(unittest.TestCase):
         self.assertIn("internal/event/semantics_gen.go is missing", err)
 
     def test_zero_files_fails(self):
-        rc, out, err = self.tree.main("--check", "--dart", run=go_version_run())
+        with mock.patch.object(wiregen, "outputs", return_value={}):
+            rc, out, err = self.tree.main("--check", "--go", run=go_version_run())
         self.assertEqual(rc, 1)
         self.assertIn("wiregen: compared 0 file(s)", out)
         self.assertIn("compared no files", err)

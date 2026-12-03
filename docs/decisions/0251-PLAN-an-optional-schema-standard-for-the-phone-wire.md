@@ -1709,3 +1709,235 @@ first run did not show; both lines are in the MADR.
 **P3 state: built, plants judged.** Python 3 of 3 and Go 26 of 26, CG1 counted under the ruling above. Gates:
 `make ci-windows` and `make preflight` on the Mac and Linux all pass. The delta review passed, and its two Minors are
 fixed.
+
+**P3 committed, 2026-12-02: master `6cd60e5e`.** The coordinator's clean-clone gate passed: check-records,
+wiregen-check-go, test-scripts, preflight with 1,544 Flutter tests, and the home-path guard. GitHub's macOS runners
+were short, and the owner ruled, quoted exactly: **"Commit P3 now; keep rerunning darwin CI (Recommended)"**. The
+coordinator reruns the darwin CI jobs.
+
+#### P4 re-ground and missing-cases review, 2026-12-02: stopped before code on open cases
+
+Re-grounded at `6cd60e5e`. Unchanged: the dial sites at `apps/mobile/lib/data/ws/mcremote_client.dart:1155` and
+`:1271`; local TLS and relay dial harnesses exist (`test/cert_pinning_test.dart`, `test/relay_inner_tls_test.dart`);
+Flutter 3.47.9 (Dart 3.13.7) on CI, this Mac and the Linux machine. Open, for the owner:
+
+1. **The Dart hash encoder has no row until P13.** X5a and X5b, its only correctness rows, are P13's; in P4 it would be
+   used only as X5c's plant. Options: (1, recommended) build it in P13 with X5a and X5b; X5c's plant becomes "encode
+   with `jsonEncode`"; (2) build it in P4, untested until P13; (3) build it in P4 with X5a and X5b pulled forward.
+2. **The schema loses Go's key order.** `properties` is written sorted, but Go emits declaration order, and X5c's round
+   trip must equal the corpus bytes. Options: (1, recommended) the extraction records each object's Go field order as
+   `x-mcr-order`, checked by the extraction test, and the Go-wire-form encoder follows it; (2) X5c compares decoded
+   values, so escapes and order go unchecked; (3) the encoder hard-codes order per class, outside the schema.
+3. **Number text.** AD25's decoder keeps received number text, which needs a tokenizer of its own, because
+   `jsonDecode` does not keep it. The corpus has Go floats such as `0.0012358900000000001`, and Go writes exponents as
+   `1e-07`. Options: (1, recommended) build the text-keeping decoder in P4, so X5c's byte round trip holds for any
+   float; (2) use `jsonDecode` in P4 and the tokenizer in P13, with X5c passing on today's corpus values only; (3) drop
+   the number half of AD25.
+4. **D1's "equal values" has no comparison.** `SessionEvent` (`models.dart:2755`) has no `==` and normalises: absent
+   lists become `[]`, absent bools `false`, timestamps `DateTime`. Comparing re-encoded JSON would be vacuous once X5c
+   holds. Options: (1, recommended) a test-side table from wire field to `SessionEvent` getter, checked complete against
+   the schema, applying the hand parser's normalisations; (2) generate a `toSessionEvent()` adapter now, which pulls
+   P5's swap forward; (3) compare only the fields both share by name.
+5. **The Dart type shapes are undecided.** Open questions: the output path; a sealed class per variant with an
+   `Unknown` arm; open enums as `String` or as an enum with an unknown value; `[T, "null"]` as `T?`; base64 as `String`;
+   `x-mcr-raw` as `Object?`; `x-mcr-legacy` read on receipt. Options: (1, recommended)
+   `apps/mobile/lib/data/protocol/wire_gen.dart`, sealed `WireEvent` with `WireUnknown`, open enums as `String` with
+   generated constants, the rest as listed; (2) Dart enums with an `unknown` value; (3) one flat class like
+   `SessionEvent`.
+6. **D1's plant is caught by X5c too.** A generated parser that drops a field also breaks the byte round trip.
+   Options: (1, recommended) count it as caught by D1 plus X5c, by design, as with CG1; (2) the plant drops a field the
+   corpus never holds, which is weaker; (3) run each row's test file alone, so the overlap is not seen.
+7. **The Windows laptop has Dart, but not on the ssh PATH.** G8w runs `wiregen-check-dart` there from P4. Flutter
+   3.47.9 is under the user's SDK folder; `flutter` and `dart` exit 127 over `run-on-host`. Options: (1, recommended)
+   add the SDK's `bin` to the laptop's user PATH, scripted over ssh; (2) `ci-windows-local.ps1` finds it from
+   `FLUTTER_ROOT` or a documented default; (3) leave the Dart half to CI's `flutter-windows` job, amending G8w.
+8. **No Dart version check.** `dart format` output can change between SDKs, and the Go half fails on a version
+   mismatch. Options: (1, recommended) `wiregen-check-dart` fails when `flutter --version` differs from `ci.yml`'s
+   `FLUTTER_VERSION`; (2) no check; (3) warn only.
+
+Not open: D6 and N13a assert today's behaviour, so they pass at once; their plants (`compressionOff`) prove them. W9's
+`TestPubspecHasNoCodegenDependency` goes in `internal/wire`.
+
+#### Deviation entry, 2026-12-02: the eight P4 cases ruled (MADR Amendment T); P4 amended
+
+The owner's rulings, as the coordinator relayed them, quoted exactly:
+
+1. "Build it in P13 with its tests (Recommended)". "P4's round-trip break becomes 'encode with jsonEncode' instead."
+2. "Record each object's Go field order in the schema (x-mcr-order) (Recommended)". "Extracted from Go and checked by
+   the extraction test; the generator follows it."
+3. "Build that decoder in P4 (Recommended)". "The round trip holds for every number, not just today's."
+4. "Generate toSessionEvent() now". "Pulls P5's work forward."
+5. "Sealed WireEvent + WireUnknown; open enums as String constants (Recommended)". "wire_gen.dart; nullable as T?;
+   base64 as String; raw as Object?; legacy names accepted on receipt. New values never break an old phone."
+6. "Count it as caught by both rows by design, as with CG1 (Recommended)". "Same rule you used for the goal-token
+   break."
+7. "Add the Flutter SDK's bin to the laptop's user PATH, scripted over ssh (Recommended)". "One host change; every
+   tool finds it."
+8. "Fail when `flutter --version` differs from CI's pinned version (Recommended)". "Same rule as the Go half."
+
+**Rows moved by ruling 4 (MADR AD65).**
+* Into P4: D3's generated half, and D5's Dart half for every type (P5's keyed types, P6's rest).
+* P5 keeps:
+  * S4a and S4b (Dart);
+  * G5a;
+  * D2 for the keyed types;
+  * D3's `identified_plans_test.dart` half;
+  * the swap of the nine keyed-snapshot types behind `SessionEvent.fromJson`.
+* P6 keeps D2 for the rest, DC1, and the swap of every other type.
+
+**P4, amended.** Rows: W9, D1, D3 (generated half), D4, D5 (Dart, every type), D6, N13a, X5c, G6d, G6w, G8w (Dart
+half), OR1, NT1, WP1, DV1.
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | WP1 | `scripts/windows-flutter-path.py` and its test; run once against the laptop; prove `flutter --version` over `run-on-host --need windows` |
+| 2 | OR1 | Extraction emits `x-mcr-order` (S1 compares it); `wiregen.py` validates it; the schema regenerated |
+| 3 | DV1 | `wiregen.py`'s Dart target checks `flutter --version` against `ci.yml`'s `FLUTTER_VERSION` |
+| 4 | AD64 to AD66 | The Dart emitter: the decoder, the classes, the Go-wire-form encoder and `toSessionEvent()`, written to `apps/mobile/lib/data/protocol/wire_gen.dart` |
+| 5 | D1, D3, D4, X5c, D5, NT1 | `wire_gen_parity_test.dart` and `wire_corpus_test.dart`, red first against an emitter stub |
+| 6 | D6, N13a | `ws_compression_test.dart`: the direct dial and the relay's inner dial offer `permessage-deflate` |
+| 7 | W9, G6d, G6w, G8w | `TestPubspecHasNoCodegenDependency`; `make wiregen-check-dart` in the `flutter` job (`working-directory: '.'`), in `make preflight` and in `ci-windows-local.ps1` |
+| 8 | docs | `AGENTS.md`'s generated-code note, `docs/architecture.md`, and `apps/mobile/docs/` where the protocol models are described |
+
+Exit: from `apps/mobile`, `run-heavy -- flutter test test/wire_gen_parity_test.dart test/ws_compression_test.dart test/wire_corpus_test.dart`,
+exit 0; E-gen-go; E-gen-dart; E-dart; E-py; E-rec; E-plant for each row (D1 under AD67); `make ci-windows` on the
+laptop, now with the Dart half; `make preflight` on this Mac and the Linux machine; one `code-reviewer` pass.
+
+#### P4 step 1, 2026-12-02: stopped; case 7's premise was wrong
+
+`scripts/windows-flutter-path.py` and its test (7 cases) are written. Run against the laptop twice, it printed
+"already on the user Path; nothing changed" both times. The SDK `bin` was on the user `Path` before P4: the
+registry value is `REG_SZ`, and a plain ssh session's PATH holds it.
+
+The 127 that case 7 reported came from `run-heavy`: "cannot start flutter: [WinError 2] The system cannot find
+the file specified". run-heavy starts the program without a shell, and Windows `CreateProcess` does not resolve
+`flutter.bat` from a bare `flutter`. With a shell or the file's full name, it works:
+
+* `run-on-host --need windows -- flutter.bat --version` exits 0 and prints "Flutter 3.47.9";
+* `run-on-host --need windows -- sh -c 'flutter --version'` exits 0 and prints "Flutter 3.47.9".
+
+G8w is not affected: `ci-windows-local.ps1` runs the generator inside Git Bash, and `shutil.which` honours
+PATHEXT. Options, for the owner:
+
+1. **(Recommended)** Keep the script as an idempotent check-and-repair for a rebuilt laptop. Amend AD68 and WP1: the
+   proof is `run-on-host --need windows -- flutter.bat --version`, and the case 7 premise is corrected. Cost: record
+   edits only.
+2. Delete the script, since no host change is needed. WP1 becomes the `flutter.bat` proof alone. Cost: no repair
+   tool if the laptop is rebuilt.
+3. Make `run-heavy` resolve `.bat` and `.cmd` through PATHEXT on Windows, under the available-dev-hosts record, so
+   a bare `flutter` works. Cost: a change and record in another repository; P4 waits for it or takes option 1 meanwhile.
+
+**Ruled, 2026-12-02: option 1.** "Keep the script as a check-and-repair, fix the record, prove with flutter.bat; note
+run-heavy as a follow-up (Recommended)". AD68 and WP1 are corrected (MADR Amendment T). WP1's proof,
+`run-on-host --need windows -- flutter.bat --version`, exited 0 with "Flutter 3.47.9" above. The coordinator puts the
+`run-heavy` follow-up on the dotfiles ledger. P4 continues at step 2.
+
+#### P4 note, 2026-12-02: a Dart test run hung the Mac's heavy queue
+
+The run-heavy job `0251-p4-dt` ran `flutter test --coverage` over P4's three test files. It started at 20:22 and
+failed at once: "FileSystemException: writeFrom failed ... output.dill (OS Error: No space left on device, errno =
+28)", then "The Dart compiler exited unexpectedly". The disk was full; this was not a P4 compile error. The Flutter
+tool did not exit, sat at 0% CPU with no `flutter_tester`, and held the queue for 2 h 40 min with six entries
+waiting. The coordinator found it; its one process was stopped. The disk had 223 GiB free when it was checked
+afterwards.
+
+From now on, every Flutter test command P4 queues runs under `timeout -k 30 1800`. plant.py's Dart plants are
+already bounded: 900 s each, and 900 s for setup.
+
+#### P4 built, 2026-12-02: passes 1 and 2, plants, the branch audit, the review and the gates
+
+**Pass 1 (steps 2 to 8).**
+* `x-mcr-order`: the extraction emits it and S1 compares it; it was red on 144 defs and the schema was filled from
+  Go's order. The generator validates it.
+* DV1's pin check.
+* The Dart emitter: `wire_gen.dart`, 4,400 lines, analyzed clean.
+* The three Dart test files and the Go tests for W9, G6d and G6w (G6d red first). The Python cases for OR1 were red
+  first.
+* The Dart parity and corpus tests were written after the emitter; each was seen to fail through its plant.
+* `ws_compression_test.dart` asserts today's behaviour, so it passed at once; its plants prove it.
+* `IOWebSocketChannel.connect` takes no `compression` argument. So the D6 and N13a plants dial through
+  `WebSocket.connect(..., compression: CompressionOptions.compressionOff)`, which is the record's plant in
+  substance.
+* Go's own encoder confirmed the escape test's expected text. Go writes a received `\ud800` back as U+FFFD; the Dart
+  encoder writes a lone surrogate as `�` (AD64).
+
+**Branch audit.** Python: tests were added for every untaken branch of the new generator code.
+* Raw and nullable fields, and unsupported shapes refused by path.
+* Enum-constant collisions.
+* A non-list `x-mcr-order`.
+* A `ci.yml` without `FLUTTER_VERSION`, and unreadable `flutter --version` output.
+
+Dart: coverage of `wire_gen.dart` over the two test files left the following unhit, now covered by synthetic
+frames and a runtime test:
+* the decoder's `null` literal, end-of-input and bad-character paths, and upper-case hex;
+* `WireNumber`'s equality, hash and `toString`;
+* the encoder's refusal of a non-wire value;
+* four nested defs no corpus frame holds: `Artifact`, `AttachmentInfo`, `SessionMode` and `ToolDiff`;
+* the `artifact` event;
+* each class's "not an object" path.
+
+After that every line was hit. Pass 2 added the `DateTime` getters, which the parity test now reads for every
+frame.
+
+**Review (code-reviewer): FIX REQUIRED, 5 Important and 2 Minor, fixed in pass 2.**
+1. A `[T, "null"]` field Go always writes was written as T's zero. It is now written as `null`, as Go writes a nil
+   pointer or slice. AD64 is amended in place.
+2. AD64's `DateTime` getter was missing. It is generated as `<name>Time`.
+3. No frame held a pointer field at `0`, or QuestionItem's typed fields, or `limit_window_minutes`. An `[X5c]` case
+   and two synthetic D1 frames now hold them.
+4. NT1's 2^53+1 was in an integer field. It is now in `cost_usd` and `amount` too.
+5. `windows-flutter-path.py` did not import on Python 3.9 (`list[str] | None`). It now has
+   `from __future__ import annotations`; `make test-scripts` passes on 3.9 and on 3.14.
+
+Minors:
+* AD69 now says "the first line that starts `Flutter `".
+* AD66: the generator refuses `x-mcr-legacy` until P7 builds its reading.
+
+Recorded follow-ups, not built:
+* A Go `uint64` above 2^63-1 (`seq`) reads as null in Dart.
+* On a wrongly typed field, `SessionEvent.fromJson` throws where the generated parser gives null. P5's swap must
+  decide which it keeps.
+* `make wiregen` with no flags needs the pinned Flutter on every host, by AD69.
+
+**Plants** (go-shared `plant.py` at `e4deec5`):
+* Go: 4 of 4 caught alone (OR1, G6d, G6w, W9).
+* Python: 7 of 7 caught alone (OR1 twice, DV1, WP1, and three W27 plants for the pass 2 fixes).
+* Dart: 9 of 10 caught under their forbid lists (D1, D3, D4, X5c twice, NT1, D6, N13a). The tenth,
+  `nt1-number-field-as-double` (every `number` field read as a double), is caught by NT1 and also fails D1 and X5c,
+  because their frames hold number fields.
+* By AD67, D1's plant is also caught by X5c.
+
+**Open, for the owner: three plants overlap beyond AD67's D1 case.**
+* `x5c-json-encode` (X5c's own plant) also fails NT1: `[NT1] every number keeps its text [E]`.
+* `nt1-number-field-as-double` also fails D1 and X5c.
+* Each overlap is the same encoder or decoder checked by two rows.
+
+**The hang.** See the note above. Every Flutter run P4 queued after it ran under `timeout -k 30 1800`.
+
+**Gates.**
+* `make ci-windows` on the laptop: passed twice, after pass 1 and after pass 2, with A5c (the Dart half) comparing
+  1 file.
+* `make preflight` on the Linux machine: passed after pass 2, with the Dart check.
+* `make preflight` on this Mac: passed at the end, under `timeout`; Flutter ran 1,837 tests, all passing, with 3
+  skipped.
+* The pass 2 parity tweak (the `DateTime` getter check) is test-only, and the Mac preflight runs it.
+
+**Ruled, 2026-12-03.** The owner's ruling, quoted exactly: "Yes, record both as caught by their row plus the named
+others (Recommended)". AD67 is extended (MADR Amendment T). The failure sets:
+* `x5c-json-encode`:
+  * `[X5c,D5] acpagent-agent-notice: each frame round-trips byte for byte [E]` (its own row);
+  * `[NT1] every number keeps its text [E]`: the run that forbade NT1 stopped on this line.
+* `nt1-number-field-as-double`:
+  * `[NT1] every number keeps its text [E]` (its own row; caught once D1 was allowed);
+  * a `toSessionEvent() equals SessionEvent.fromJson [E]` line (D1): the full run's forbid hit it, through the
+    synthetic question frame's `"min":1`;
+  * X5c, by its frames with number fields.
+
+**The hang's cause.** The disk was full, which was transient: the Mac had 223 GB free after the stop and 373 GB on
+the coordinator's check.
+
+**P4 state: built, plants judged.**
+* Go: 4 of 4 caught.
+* Python: 7 of 7 caught.
+* Dart: 10 of 10 caught under AD67 as extended.
+* Gates as recorded above.

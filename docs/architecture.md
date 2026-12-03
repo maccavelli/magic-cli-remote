@@ -94,6 +94,14 @@ ids, paths and times scrubbed. Every corpus frame validates and encodes back to 
 list holds the fields whose Go tag has neither `omitempty` nor `omitzero` and that every corpus frame of the type
 carries: the tags decide what is optional, and the corpus confirms what is present.
 
+For the phone, the generator writes `apps/mobile/lib/data/protocol/wire_gen.dart`: a sealed `WireEvent` with a
+class per event type and `WireUnknown` for a type the build does not know, every enum as `String` constants (open
+on receipt), a JSON decoder that keeps each number's text and each object's key order, an encoder that writes
+Go's wire form (keys in each def's `x-mcr-order`, Go's string escapes), and `toSessionEvent()` for today's
+`SessionEvent`. Every corpus frame round-trips through it byte for byte, and its `toSessionEvent()` equals
+`SessionEvent.fromJson` field for field (`apps/mobile/test/wire_corpus_test.dart`, `wire_gen_parity_test.dart`).
+The app does not read events through it yet; P5 and P6 of 0251 move `SessionEvent.fromJson` onto it.
+
 ## Providers
 
 Registered adapters: **gobble**, **grok**, **opencode**, **codex**, **kilo**, and **fake**
