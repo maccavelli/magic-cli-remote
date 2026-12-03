@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP schema 1.35 SessionUpdate plan_update and plan_removed (acp-go-sdk2 SessionPlanUpdate, PlanUpdateContent, SessionUpdatePlanRemoved)"
+}

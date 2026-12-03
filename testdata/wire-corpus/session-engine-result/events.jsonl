@@ -1,0 +1,1 @@
+{"type":"engine_result","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","seq":4,"text":"{\"usage\":{\"inputTokens\":0,\"outputTokens\":0,\"totalTokens\":0,\"cachedReadTokens\":0,\"cacheCreationTokens\":0,\"reasoningTokens\":0,\"modelCalls\":0,\"apiDurationMs\":0,\"numTurns\":0}}","result_method":"_x.ai/session/usage"}

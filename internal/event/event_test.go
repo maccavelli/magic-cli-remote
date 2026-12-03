@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 func TestCollaborationEventJSONMergeShape(t *testing.T) {
@@ -172,21 +173,21 @@ func TestPlanEventsEncoding(t *testing.T) {
 		ev   event.Event
 		want string
 	}{
-		{"stable plan", event.Event{Type: event.TypePlan, SessionID: "s1", Timestamp: ts,
+		{"stable plan", event.Event{Type: event.TypePlan, SessionID: "s1", Timestamp: ts, AgentSessionID: "a1",
 			Entries: []event.PlanEntry{{Content: "Write tests", Status: event.PlanStatusPending, Priority: event.PlanPriorityHigh}}},
-			`{"type":"plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","entries":[{"content":"Write tests","status":"pending","priority":"high"}]}`},
-		{"stable plan cleared", event.Event{Type: event.TypePlan, SessionID: "s1", Timestamp: ts, Entries: []event.PlanEntry{}},
-			`{"type":"plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z"}`},
-		{"items plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
+			`{"type":"plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","entries":[{"content":"Write tests","status":"pending","priority":"high"}],"agent_session_id":"a1"}`},
+		{"stable plan cleared", event.Event{Type: event.TypePlan, SessionID: "s1", Timestamp: ts, AgentSessionID: "a1", Entries: []event.PlanEntry{}},
+			`{"type":"plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","agent_session_id":"a1"}`},
+		{"items plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts, AgentSessionID: "a1",
 			PlanID: "p1", PlanKind: event.PlanKindItems,
 			Entries: []event.PlanEntry{{Content: "Ship", Status: event.PlanStatusCompleted, Priority: event.PlanPriorityLow}}},
-			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","entries":[{"content":"Ship","status":"completed","priority":"low"}],"plan_id":"p1","plan_kind":"items"}`},
-		{"markdown plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
+			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","entries":[{"content":"Ship","status":"completed","priority":"low"}],"plan_id":"p1","plan_kind":"items","agent_session_id":"a1"}`},
+		{"markdown plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts, AgentSessionID: "a1",
 			PlanID: "p2", PlanKind: event.PlanKindMarkdown, PlanContent: "# Plan", PlanTruncated: true},
-			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p2","plan_kind":"markdown","plan_content":"# Plan","plan_truncated":true}`},
-		{"removed plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts,
+			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p2","plan_kind":"markdown","plan_content":"# Plan","plan_truncated":true,"agent_session_id":"a1"}`},
+		{"removed plan", event.Event{Type: event.TypeIdentifiedPlan, SessionID: "s1", Timestamp: ts, AgentSessionID: "a1",
 			PlanID: "p1", PlanRemoved: true},
-			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p1","plan_removed":true}`},
+			`{"type":"identified_plan","session_id":"s1","timestamp":"2026-10-14T12:00:00Z","plan_id":"p1","plan_removed":true,"agent_session_id":"a1"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, err := json.Marshal(tc.ev)
@@ -195,6 +196,14 @@ func TestPlanEventsEncoding(t *testing.T) {
 			}
 			if string(b) != tc.want {
 				t.Fatalf("encoded\n got %s\nwant %s", b, tc.want)
+			}
+			// Row S6i-a (0251 Amendment R): the frame validates on send.
+			v, err := wire.Decode(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if viol := wire.ValidateEvent(v, wire.Send); len(viol) != 0 {
+				t.Errorf("[S6i-a] %s violates the schema on send: %v", tc.name, viol)
 			}
 		})
 	}

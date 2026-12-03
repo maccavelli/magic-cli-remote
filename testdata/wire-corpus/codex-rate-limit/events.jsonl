@@ -1,0 +1,1 @@
+{"type":"error","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","error":"Codex rate limit reached (100% of the current window). Wait for the window to reset, or try again later.","error_kind":"rate_limit","retry_at":"2026-01-01T00:00:00Z","agent_session_id":"\u003cagent-session\u003e"}

@@ -1,0 +1,5 @@
+{
+  "producer": "codex",
+  "provenance": "input",
+  "source": "codex app-server v2 notifications item/reasoning/summaryTextDelta, item/mcpToolCall/progress, model/rerouted, model/verification"
+}

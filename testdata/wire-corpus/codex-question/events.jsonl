@@ -1,0 +1,2 @@
+{"type":"question_request","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","question_id":"\u003cquestion_id-1\u003e","questions":[{"id":"one","header":"One","text":"Pick","options":[{"option_id":"A","name":"A","description":"first"}]}],"agent_session_id":"\u003cagent-session\u003e"}
+{"type":"question_resolved","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","status":"resolved","question_id":"\u003cquestion_id-1\u003e","agent_session_id":"\u003cagent-session\u003e"}

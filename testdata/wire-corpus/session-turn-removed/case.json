@@ -1,0 +1,5 @@
+{
+  "producer": "session",
+  "provenance": "input",
+  "source": "OpenCode session revert (acp_revert.go: a transcript_remove with remove_turns), turned into a seq range by the manager (0214 MADR P6e)"
+}

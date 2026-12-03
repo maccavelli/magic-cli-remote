@@ -1349,3 +1349,363 @@ clean clone of go-shared at `e4deec5`.
 
 **P2's state: built, plants judged, G8w waiting.** It is ready for the coordinator to gate and commit. G8w is judged
 when go-shared P2b lands.
+
+P2 was committed and pushed as `163397fc`, after the coordinator's clean-clone gate: `make check-records`,
+`make wiregen-check-go`, `make test-scripts`, `make preflight` (including 1,544 Flutter tests), and the home-path
+guard. G8w still waits for go-shared P2b.
+
+#### P3 re-ground and missing-cases review, 2026-12-02: stopped before code on open cases
+
+**Re-ground at `163397fc`.**
+
+* `internal/provider/gobble/testdata/wire/0.12.0/frames.jsonl` exists (MADR Amendment E). These are ACP frames from gobble, not
+  phone frames.
+* `testdata/wire-corpus/` does not exist yet.
+* `internal/provider/acpagent/acptest` is a fixture ACP agent. `internal/provider/codex/testdata/` holds captures for
+  0.147.0, 0.149.1 and 0.167.0.
+* Which packages emit each keyed type today (non-test code):
+  * `remote_commands`: only `internal/session`.
+  * `session_config`: `acpagent`, the fake and `internal/session`.
+  * `collaboration_mode`: `codex` and `internal/session`.
+  * `identified_plan`: only `acpagent`.
+  * `plan`, `subagents` and `approval_summary`: `acpagent` and `codex`, and `kilo` too.
+  * `available_commands`: `acpagent`, `kilo` and `internal/session`.
+  * `session_mode`: every provider.
+* No committed golden file holds a phone event frame. The only phone frames in the tree are inline literals in
+  `internal/event/event_test.go` and `internal/session/historylog_test.go`.
+
+**Open cases.** Each offers three options, recommended first, with cost.
+
+* **P3-1. What validates a frame against its variant (S6)?** P2 generated tables only. The generated validators
+  belong to P8 (AD4, AD6).
+  1. A test-only interpreter of the schema's subset in `internal/wire`'s tests, about 200 lines. P8's generated
+     validators must later agree with it over the same corpus. Cost: two validators until P8.
+  2. Generate the Go validators now, which pulls part of P8 into P3. Cost: P3 grows by the validator generator.
+  3. A third-party JSON Schema library. Cost: a new dependency, and it ignores the `x-mcr-*` shapes.
+* **P3-2. Where corpus frames come from.**
+  1. A test with `-update` drives the real producers and commits the frames as goldens:
+     * `acpagent`, fed the gobble 0.12.0 capture through `acptest`;
+     * `codex`, fed its captures;
+     * the session manager, for `remote_commands`.
+     The test also scrubs ids, paths and times to placeholders. Cost: one generator test per producer. These frames
+     are the S6v oracle that the P1 review asked for.
+  2. Hand-written placeholder frames, one per type. Cost: they test the schema against the author, not against
+     producers.
+  3. Option 1, with hand-written frames only where no driver reaches a type. Cost: two sources.
+* **P3-3. `remote_commands` has no `acpagent` or `codex` producer.** The P1 review's requirement cannot be met for
+  it.
+  1. Take its frames from the session manager, which is its producer. Cost: none beyond P3-2's option 1.
+  2. A hand-written frame. Cost: no producer checks it.
+  3. Exempt the type, with the reason recorded. Cost: S6v cannot see its fields.
+* **P3-4. "Every existing golden holding phone frames" names an empty set.**
+  1. S6 covers the corpus, plus the inline frames of `event_test.go` and `historylog_test.go`, which a test feeds
+     through the validator. Cost: a hook in two tests.
+  2. S6 covers the corpus only, and the record says why. Cost: the inline frames stay unchecked.
+  3. Move those inline frames into corpus files. Cost: churn in two existing tests.
+* **P3-5. `required` lists (AD37: "no `required` until P3").**
+  1. Still none in P3, so S6v checks only for fields missing from a variant. `required` arrives with GF5's typed
+     constructors (P19). Cost: a field required on the wire is unpinned until P19.
+  2. Derive each variant's `required` from the corpus now. Cost: every frame of a type must then carry those fields.
+  3. Hand-write them now. Cost: no oracle.
+* **P3-6. What a corpus line is.** The schema has no map from an envelope `type` to its payload def (P1-1 ruled out
+  a registry).
+  1. A corpus line is a bare event, validated against the event union. Envelopes come later. Cost: the envelope
+     around an event is unchecked.
+  2. A new keyword, `x-mcr-payload`, on the envelope `type` enum, mapping each type to its payload. Cost: a new
+     keyword, and a map that someone must keep current.
+  3. Validate envelopes of type `event` only, with their payload as an event. Cost: a special case.
+* **P3-7. A CRLF checkout on Windows and the byte round trip (D5).** `make ci-windows` runs `go test ./...`.
+  1. A corpus file containing a CR fails by name, as G8 does for generated files. Cost: none.
+  2. Strip CRs before comparing. Cost: it hides a CRLF commit.
+  3. Skip the round trip on Windows. That is a workaround and is not offered for use.
+
+**Not open, decided by the frame.** D5's Go-half plant cannot be a JSON tag change, because that also fails S1 in
+the same package. It edits a corpus frame's key order instead, which only the round trip catches.
+
+No code has been written for P3.
+
+#### Deviation entry, 2026-12-02: P3's seven cases ruled (MADR Amendment N); P3 and P8 amended
+
+* **P3 adds rows W21, GV1 to GV3, S6c, S6s, S6r, S6i and D5c**, on top of S6, S6v and D5 (Go half).
+  * Files added to P3: `scripts/wiregen.py` and its tests (the validator target); `internal/wire/validate_gen.go`;
+    the corpus generator tests in `internal/provider/gobble` (or `acpagent`), `internal/provider/codex` and
+    `internal/session`; `testdata/wire-corpus/`; the `required` lists in the schema; the hooks in
+    `internal/event/event_test.go` and `internal/session/historylog_test.go`.
+  * Exit adds `TestValidatorRejects`, `TestValidatorDirections`, `TestCorpusMatchesProducers`, `TestCorpusScrubbed`,
+    `TestRequiredFromCorpus`, E-gen-go (now two files), and E-plant for each row.
+* **P8 keeps AV1, V2a, V3, V4 and V5.** No P8 row moves (AD52): what moves is D4's validator generation, which had no
+  row. P8 now wires the P3 validators into the edges.
+
+#### P3 stopped before code, 2026-12-02: the captures do not hold most event types
+
+AD53 drives the producers with the captures. Those captures produce only some of the 38 event types:
+
+* The gobble 0.12.0 capture holds 198 `session/update` notifications: `agent_message_chunk` (176), `usage_update` (8),
+  `compaction_update` (3), and two or fewer of each of `available_commands_update`, `current_mode_update`,
+  `config_option_update`, `tool_call`, `tool_call_update`, `session_info_update` and `user_message_chunk`.
+* The codex captures (0.166.0, 0.167.0) hold thread, turn and item lifecycle, an `agentMessage` delta, token usage and
+  MCP status. They hold no `turn/plan/updated` and no collaboration notification.
+
+So no capture yields these keyed types: `plan`, `identified_plan`, `subagents`, `approval_summary`,
+`collaboration_mode`. Nor these others: `permission_request`, `permission_resolved`, `question_request`,
+`question_resolved`, `agent_notice`, `engine_result`, `artifact`, `transcript_remove`, `diagnostics_changed`,
+`session_goal`, `thought_chunk`, and most `codex_*` types. D6 asks for one case per event type, and the P1 review
+asks for an `acpagent` or `codex` frame of each keyed type. Neither can be met from the captures. This is new, so P3
+stops.
+
+The options, recommended first:
+
+1. Drive the same real producers with inputs written in the tests for the types the captures lack. Existing tests
+   already build such inputs from the SDK's own types (`internal/provider/acpagent/plans_test.go`). The producer still
+   makes every phone frame, so S6v and S6r keep a producer oracle. Cost: input fixtures for about 25 types, each
+   reviewed against its protocol.
+2. Record new captures that exercise those types, through live runs with environment API keys. Cost: live runs; some
+   types (approval summaries, sub-agents, codex plans) need staged scenarios, and some may not appear at all.
+3. A corpus of only the types the captures produce. The other types join when a capture holds them, and S6v and S6r
+   cover only the captured types. Cost: D6 and the P1 review's requirement stay unmet for about 25 types.
+
+#### Deviation entry, 2026-12-02: option 1 ruled (MADR Amendment O); P3 stopped again on `artifact`
+
+**The ruling.** "Drive the real producers with test-written inputs (Recommended)". P3 adds rows W22, S6p and S6t,
+and its exit adds `TestCorpusProvenance` and `TestCorpusCoversEveryType`.
+
+**A type with no producer.** A scan of non-test code for each `event.Type…` constant finds an emitter for 37 of the
+38 types, across `acpagent`, `codex`, `kilo`, `opencode`, `httpagent`, the fake and `internal/session`.
+`TypeArtifact` has none. It is declared at `internal/event/event.go:92` and listed in `Types()` (`:175`), but no
+non-test file builds an `artifact` event. So no real producer can make its frame. This is new, so P3 stops before
+code.
+
+The options, recommended first:
+
+1. Exempt `artifact` from the corpus, with the reason written in S6t's test: it has no producer. Its variant stays as
+   P1 drew it, unchecked by S6, S6v and S6r until a producer exists. Cost: one type unchecked, named in the test.
+2. A hand-written `artifact` frame, marked `input` with the source "no producer; drawn from `event.Artifact`". Cost: it
+   tests the schema against its author, which AD58's ruling set out to avoid.
+3. A separate record that either restores a producer (MADR 0112 A3 names OpenCode's assistant `FilePart` and tool
+   attachments) or retires the type. P3 meanwhile takes option 1. Cost: a new record.
+
+#### Deviation entry, 2026-12-02: option 3 ruled (MADR Amendment P)
+
+* P3 adds rows W23 and S6x. S6t's test names `artifact` as its one exemption, with the reason "no producer (MADR 0112
+  A3's OpenCode FilePart and tool-attachment path is absent)". S6x's plant exempts a second type, and S6t must then
+  fail.
+* **Follow-up outside 0251:** a separate record decides whether to restore `artifact`'s producer or retire the type.
+  The coordinator drafts it.
+* P3 is built for the other 37 types.
+
+#### P3 pass 1, 2026-12-02: built to the corpus check, then stopped: a producer breaks the guide's tool vocabulary
+
+**Red first.**
+
+* The validator cases in `wiregen_test.py` failed on the missing `go_validators`: 7 errors and 1 failure.
+* `TestValidatorRejects` and `TestValidatorDirections` did not build until `validate.go` existed.
+* The corpus consumers failed until the producers had written the corpus.
+
+**Built (uncommitted).**
+
+* The Go validators: `go_validators` in `scripts/wiregen.py` (54 Python cases now) generates
+  `internal/wire/validate_gen.go`, one checker per `$defs` entry. Its rules are in `internal/wire/validate.go`, and
+  `make wiregen-check-go` now compares two files.
+* The corpus helper, `internal/wire/corpus`: it scrubs, writes under `-update-corpus`, and otherwise checks.
+* Producer corpus tests in `acpagent`, `codex`, `session` and `httpagent`: 26 cases under `testdata/wire-corpus/`,
+  covering all 37 types except `artifact`.
+  * Three cases are capture-driven: gobble 0.12.0 through `acpagent`, codex 0.167.0, and the grok 1.0.70 usage
+    answer through the session manager.
+  * The other 23 are input-driven, each naming its protocol source in `case.json`.
+  * Coalescing is off (`stream_coalesce_ms: 0`). The session cases wait for the create-time events, so every run
+    gives the same bytes. `go test -race -count=8` and `-count=10` were stable.
+* The derived `required` lists: 37 variants. S1v's "no `required`" check is retired, as AD55 says, along with its plant.
+* The consumer tests in `internal/wire/corpus_test.go`: S6/S6v/GV1, D5/D5c, S6r, S6p, S6t/S6x and S6s.
+* Not done yet: the inline-frame hooks (S6i), the plants, the gates, the docs and the review.
+
+**Stopped: a real producer breaks the guide's tool vocabulary.** S6 fails on one frame, and every other corpus frame
+validates:
+
+```text
+[S6,S6v,GV1] acpagent-gobble-0.12.0:9 (tool_call_update): /status: not one of the enum
+```
+
+* gobble sent `"status":"in_progress"` on a `tool_call_update` (capture line 17). `acpagent` passes ACP's
+  `ToolCallStatus` through unchanged, on both `tool_call` (`internal/provider/acpagent/session.go:2053`) and
+  `tool_call_update` (`:2059-2062`, `:2079`).
+* The guide defines `tool_status` as exactly `pending`, `running`, `completed` and `failed` (`protocol-v1.md:1457-1470`),
+  because codex's `in_progress` once drifted unseen (MADR 0035 D2). The phone shows a spinner only for `running` or
+  `pending`.
+* So every ACP agent's running tool reaches the phone as `in_progress`. This is new, and outside 0251's rows.
+
+The options, recommended first:
+
+1. Map ACP's `in_progress` to `running` in `acpagent`, as MADR 0035 D2 intended, with a test and a plant. Add it to
+   P3 as a row. Cost: one producer change; the corpus frame regenerates as `running`.
+2. A separate record for the fix. Meanwhile, S6 names this one frame as a known violation. Cost: an exception in S6
+   until that record lands.
+3. Add `in_progress` to the schema's tool-status enum. Cost: the schema then contradicts the guide and hides the bug.
+
+#### Deviation entry, 2026-12-02: option 1 ruled (MADR Amendment Q); P3 pass 2, stopped on the inline frames (S6i)
+
+**TS1, built.**
+
+* **Red first.** `TestToolStatusMapsToTheGuideVocabulary` failed: `ACP status "in_progress" became "in_progress"; want
+  "running"`, on both event types.
+* `internal/provider/acpagent/toolstatus.go` maps the four `acp-go-sdk2` values. Both emit sites call it
+  (`session.go:2053`, `:2062`).
+* The test now passes for each of AD60's rows, on `tool_call` and on `tool_call_update`.
+* AD60's last row was corrected before any code relied on it. `acp-go-sdk2` decodes an unknown status to empty, so an
+  unknown status becomes empty, not passed through.
+* `CHANGELOG.md` has an `[Unreleased]` "Fixed" entry, because the phone now shows the spinner.
+
+**Corpus changes this pass.**
+
+* The capture-driven case moved to `internal/provider/gobble/corpus_test.go`. The existing
+  `TestNoProviderIsNamedInAcpagent` forbids naming a provider in `acpagent`, and the case named gobble.
+* It now runs one real prompt turn through gobble's Spec. It adds `user_message`, `session_status`, a `notice` and
+  `turn_complete` from acpagent.
+* `scripts/wiregen.py --derive-required` now derives the required lists (AD55), with a test (57 Python cases). The
+  lists were re-derived.
+* `go test ./internal/wire/` passes: S6 is green on every frame, and the S6r, S6p, S6t/S6x, S6s, D5/D5c, GV2 and GV3
+  tests all pass.
+* Runs under `-race` with `-count=6` were stable.
+
+**Stopped: S6i's frames cannot validate on send.** AD54 has the inline frames of `internal/event/event_test.go` and
+`internal/session/historylog_test.go` validated, and row S6i says "each validates on send". The frames show that
+neither part can hold:
+
+* `TestPlanEventsEncoding` (`event_test.go:168-195`) pins exact encodings of hand-built `plan` and `identified_plan`
+  events without `agent_session_id`. AD55's corpus-derived `required` lists make that field required, because every
+  producer frame stamps it. So all five frames fail on `missing required property`.
+* `TestAV026FilePlanInHistoryStillLoads` (`historylog_test.go:155-160`) is a v0.26 history built to be out of
+  today's schema. It has a `file` plan with `plan_uri`, which 0249 removed, and notices with no `session_id` or
+  `timestamp`. The test exists to prove such a history still loads.
+
+The options, recommended first:
+
+1. Assert the exact violations of each inline frame, so the hook pins how each fails. For the encoding frames that is
+   the missing `agent_session_id`; for the v0.26 history, the unknown `plan_uri`, the `file` kind on send, and the
+   missing fields. Cost: the hook asserts expected violations, not none.
+2. Add `agent_session_id` to the encoding test's frames so they validate on send. Validate the v0.26 history on
+   receipt, asserting only its expected violations. Cost: an existing encoding test changes its frames.
+3. Drop the hook for the v0.26 history, which tests tolerance, and keep it for the encoding frames under option 2.
+   Cost: S6i then covers one test, not two.
+
+Not done yet: S6i, the plants, the branch audit, the gates, the corpus identifier scan, the docs rows and the review.
+
+#### Deviation entry, 2026-12-02: option 2 ruled (MADR Amendment R); P3 pass 3
+
+* **P3 has stopped four times on genuine findings**, each put to the owner before building on:
+  1. Most event types are in no capture (Amendment O).
+  2. `artifact` has no producer (Amendment P).
+  3. acpagent passed ACP's `in_progress` through (Amendment Q).
+  4. The inline frames cannot validate on send (Amendment R).
+* **S6i is replaced by S6i-a and S6i-b.** Each has a plant: an encoding frame that drops `agent_session_id`, and one
+  extra violation in the v0.26 history.
+* Files added to P3: `internal/event/event_test.go` (the frames gain `agent_session_id`, and a validation step) and
+  `internal/session/historylog_test.go` (a validation step on receipt).
+
+#### P3 pass 3, 2026-12-02: built through the review, then stopped on two of the review's findings (P3's fifth stop)
+
+**Built.**
+
+* S6i-a and S6i-b, with TS1's plant. The `acpagent-plan` case gained a plan clear (an empty plan). Before it, the
+  derived `required` made `entries` required, so the encoding test's clear frame failed. The corpus input fixed it,
+  and AD58 covers that input.
+* The CR rule moved into the round-trip test alone, so D5c's plant fails only that test.
+* `TestScrubPlaceholders` was added for the scrub itself.
+* `checker.null` was removed. It was unused, and lint failed on it.
+* Docs: `AGENTS.md`, `docs/architecture.md` and `protocol-v1.md`'s `tool_status` text.
+
+**Checks.**
+
+* **Plants**, through `plant.py` at go-shared `e4deec5`: "24 run, 24 caught" (Go) and "2 run, 2 caught" (Python),
+  each alone. The Python plants forbid every other row's failure lines.
+* **E-pre:** 17 Go files clean.
+* **Home-path guard and identifier scan,** on a scratch clone with every P3 file added: the guard passed, and the
+  disclosure scan would edit 0 files. A planted non-placeholder path in a corpus file failed the guard.
+* **The Windows laptop's `make ci-windows`** first failed: `TestScrubPlaceholders` did not scrub `/work/proj`, because
+  `filepath.Clean` gives `\work\proj` on Windows. The scrub now matches each root as given, cleaned and with forward
+  slashes. A targeted rerun on the laptop then passed.
+* **Not yet rerun on the fixed tree:** the Mac and Linux `make preflight` (queued or running at this entry) and the
+  Windows laptop's full `make ci-windows`.
+
+**The review (`code-reviewer`, one pass).** FIX REQUIRED: 0 Blocker, 2 Important, 5 Minor.
+
+* **Fixtures spot-checked against upstream: 14.** Valid: `acpagent-thought`, `-agent-notice`, `-plan`,
+  `-identified-plan`, `-approvals`, `codex-question`, `-items`, `-activity`, `-rate-limit`, `-subagents` and
+  `-warnings`. Missing fields: `codex-permission` and `codex-plan`. Invalid: `codex-goal`.
+* **Fixed in row.**
+  * A replacer in `TestCorpusScrubbed` was a no-op. It now unescapes `<` and `>`.
+  * The `AGENTS.md` regeneration command named packages that do not define `-update-corpus`. It now names the five
+    that do.
+* **Open, for the owner. Both are new and outside the rows:**
+  1. **`codex-goal` mirrors a producer bug.** Upstream's `ThreadGoal` (codex `app-server-protocol` v2, `thread.rs`
+     ThreadGoal, and the pinned `testdata/0.167.0/manifest.json`) has `tokensUsed`, not `tokenUsage`. But
+     `internal/provider/codex/goal.go:22` reads `json:"tokenUsage"`, so against real codex `token_usage` is always 0.
+     Options:
+     1. Fix `goal.go` to read `tokensUsed`, with a test and a plant, as a P3 row like TS1. The fixture is then written
+        from upstream's `ThreadGoal`. Cost: one producer change.
+     2. Fix the fixture only, which then yields `token_usage` 0, and give the producer fix a separate record. Cost:
+        the corpus records the bug until that record lands.
+     3. Leave both. Cost: the fixture claims a shape codex never sends.
+  2. **AD55's derived `required` is only as good as each type's sample.** Most types have one corpus frame. So
+     `variant.error` requires `error_kind` and `retry_at`, though codex's "engine lost" errors (`session.go:2190-2193`,
+     `:2236-2239`) carry neither. `variant.agent_notice` requires `notice_description`, which ACP makes optional.
+     `variant.session_title` requires `title_generated`, an `omitempty` bool. Those real frames would fail on send
+     once P8 validates. Options:
+     1. Amend AD55 so a field is required only when its Go tag has neither `omitempty` nor `omitzero` and every
+        corpus frame of the type has it. Cost: one rule in the derivation and a test.
+     2. Keep AD55, and add a minimal corpus frame for each producer path that omits an optional field. Cost: more
+        inputs, and the risk of missing a path.
+     3. Drop `required` until P19's typed constructors, as P3-5's first option had it. Cost: reverses a ruling.
+* **Minors left for a later pass:**
+  * `codex-permission` lacks `startedAtMs` and `codex-plan` lacks `explanation`. Neither changes the output.
+  * On receipt, `d_event` accepts an object with no `type`.
+  * The scrub matches ids by field name, so a non-UUID id in `text`, `codex.key` or `subagents[].id` from a future
+    capture would pass S6s. The current corpus is clean.
+
+#### Deviation entry, 2026-12-02: both review findings ruled (MADR Amendment S); P3 pass 4
+
+The owner's rulings, as the coordinator relayed them, quoted exactly:
+
+1. **"Fix goal.go in P3, with a test and plant (Recommended)"**. Option text: "Like the spinner fix: one field rename,
+   corpus fixture regenerates, CHANGELOG entry."
+2. **"Required only if the Go field has no omitempty/omitzero AND every frame has it (Recommended)"**.
+
+P3's stop count is now **5**: the re-ground, the captures, `artifact`, the tool vocabulary, and this review.
+
+| Step | Row | Work |
+| --- | --- | --- |
+| 1 | CG1, CG2 | `TestGoalReadsUpstreamThreadGoal` (new, `internal/provider/codex/goalwire_test.go`), red first: `token_usage` was 0. `engineGoal.TokenUsage` reads `tokensUsed`; `TestGoalDecodeStatusesAndAdditive`'s input follows. |
+| 2 | AD61 | The `codex-goal` input is upstream's `ThreadGoal` whole. `codex-permission` gains `kind`, `startedAtMs` and `environmentId`, and `codex-plan` gains `explanation`, from upstream's TypeScript. The two minors in the review entry above are closed. |
+| 3 | S6r2 | `wiregen_test.py` `test_omitempty_field_present_everywhere_is_not_required` (red first: five fields came back required). `derive_required` skips a field whose variant property, or what it refs, holds `x-mcr-omit`. `TestRequiredFromCorpus` applies the same rule through `omittable` (red first on 36 variants). |
+| 4 | S6r, GV2 | The corpus, the `required` lists and `make wiregen` are regenerated. Every variant now requires `session_id`, `timestamp` and `type` only, because every other `event.Event` field is `omitempty`. GV2's "missing required" case deleted `tool_name`, which is now optional, so it deletes `session_id`; the assertion is unchanged. |
+| 4a | S6i-a, S6i-b | Windows `make ci-windows` failed one test: `TestAV026FilePlanInHistoryStillLoads` [S6i-b] no longer saw `1 /agent_session_id missing required property`, which the amended rule no longer requires. That expected line is removed (MADR Amendment S). The S6i-a plant (a dropped `agent_session_id`) is replaced by an out-of-vocabulary `priority`. |
+| 4b | review | The delta review passed with two Minors, both fixed. The goal inputs gain upstream's `turnId` (null), and `TestRequiredFromCorpus`'s comment states the amended rule. |
+| 5 | docs | `CHANGELOG.md` `[Unreleased]` Fixed entry for the goal's tokens; `docs/architecture.md` states the amended rule. |
+
+**Recorded follow-ups, not built.** On receipt, `d_event` accepts an object with no `type`. The scrub matches ids
+by field name, so a non-UUID id in `text`, `codex.key` or `subagents[].id` from a future capture would pass S6s.
+
+**Plants, 2026-12-02.** Python: 3 run, 3 caught (`s6r2-py-omit-ignored` caught alone by
+`test_omitempty_field_present_everywhere_is_not_required`). Go: 26 run, 25 caught. CG2, the new S6i-a plant and
+every earlier plant are caught alone.
+
+**Open deviation, for the owner: CG1's plant cannot be caught alone.** `cg1-token-usage` (goal.go reads
+`tokenUsage` again) fails `TestGoalReadsUpstreamThreadGoal` [CG1], and also
+`TestCorpusMatchesProducers/codex-goal` (`internal/wire/corpus/corpus.go:104`, "[S6c] codex-goal/events.jsonl differs
+from what the producer makes now"). This is new to this pass. Every CG1 plant changes what the producer emits,
+and the `codex-goal` case records exactly that output, so S6c always fires as well. Options:
+
+1. **(Recommended)** Record that CG1's plant is caught by CG1 and S6c, and that the S6c failure is by design (the
+   corpus mirrors the producer). This run's two failure lines are the evidence. Cost: one MADR line; plant.py's
+   verdict for this plant stays "not caught alone", and the PLAN says why.
+2. Give go-shared's `plant.py` a per-plant list of rows that may also fail, under go-shared's own record, and rerun.
+   Cost: a cross-repo record and a wait before P3 closes.
+3. Leave CG1 with no plant. Cost: the row loses its proof; the fleet rule needs a plant.
+
+**Ruled, 2026-12-02: option 1.** The owner's ruling, quoted exactly: "Record it as caught by its row plus the corpus
+row, by design (Recommended)". CG1's plant counts as caught by CG1 and S6c together (MADR Amendment S, "CG1's
+plant"). A second plant.py run on a scratch base, the same plant judged under row S6c, printed the CG1 line the
+first run did not show; both lines are in the MADR.
+
+**P3 state: built, plants judged.** Python 3 of 3 and Go 26 of 26, CG1 counted under the ruling above. Gates:
+`make ci-windows` and `make preflight` on the Mac and Linux all pass. The delta review passed, and its two Minors are
+fixed.

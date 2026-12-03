@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP initialize AgentCapabilities (acp-go-sdk2 AgentCapabilities, PromptCapabilities)"
+}

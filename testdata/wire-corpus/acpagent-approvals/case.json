@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP session/request_permission (acp-go-sdk2 RequestPermissionRequest, ToolCallUpdate) under auto approval"
+}

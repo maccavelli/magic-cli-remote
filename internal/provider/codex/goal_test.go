@@ -89,7 +89,7 @@ func TestGoalBusySkipsRPC(t *testing.T) {
 }
 
 func TestGoalDecodeStatusesAndAdditive(t *testing.T) {
-	raw := []byte(`{"goal":{"objective":"do it","status":"usageLimited","tokenBudget":10,"tokenUsage":3,"future":true}}`)
+	raw := []byte(`{"goal":{"objective":"do it","status":"usageLimited","tokenBudget":10,"tokensUsed":3,"future":true}}`)
 	g, ok := decodeGoalResult(raw, false)
 	if !ok || g.Status != "usageLimited" || g.TokenBudget != 10 || g.TokenUsage != 3 {
 		t.Fatalf("%+v ok=%v", g, ok)

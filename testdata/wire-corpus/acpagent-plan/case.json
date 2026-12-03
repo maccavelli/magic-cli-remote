@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP schema SessionUpdate plan (acp-go-sdk2 Plan, PlanEntry), then an empty plan, which clears it"
+}

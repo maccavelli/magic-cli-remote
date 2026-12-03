@@ -4138,6 +4138,11 @@
           "const": "agent_notice"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "point",
@@ -4178,6 +4183,11 @@
           "const": "approval_summary"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "approval_group_id",
@@ -4186,7 +4196,7 @@
     },
     "variant.artifact": {
       "additionalProperties": false,
-      "description": "TypeArtifact carries a file the agent produced \u2014 an assistant FilePart or a completed tool's attachment. It uses the same native identity as every other transcript row, so replay deduplicates it and a tombstone removes it (MADR 0112 A3). Delivery: An artifact creates a transcript row; dropping one loses a file the agent produced, with nothing later to re-announce it. Their rate is bounded by actual file output. Retention: Content: what the agent said and did.",
+      "description": "TypeArtifact carries a file the agent produced — an assistant FilePart or a completed tool's attachment. It uses the same native identity as every other transcript row, so replay deduplicates it and a tombstone removes it (MADR 0112 A3). Delivery: An artifact creates a transcript row; dropping one loses a file the agent produced, with nothing later to re-announce it. Their rate is bounded by actual file output. Retention: Content: what the agent said and did.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -4259,6 +4269,11 @@
           "const": "assistant_message_chunk"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "droppable",
@@ -4291,6 +4306,11 @@
           "const": "available_commands"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "droppable",
@@ -4323,6 +4343,11 @@
           "const": "codex_model_reroute"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4355,6 +4380,11 @@
           "const": "codex_model_verification"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4387,6 +4417,11 @@
           "const": "codex_progress"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4419,6 +4454,11 @@
           "const": "codex_terminal_interaction"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4451,6 +4491,11 @@
           "const": "codex_unsupported_item"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4483,6 +4528,11 @@
           "const": "codex_warning"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "codex.key",
@@ -4518,6 +4568,11 @@
           "const": "collaboration_mode"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "upsert",
@@ -4561,6 +4616,11 @@
           "const": "compaction"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "compaction_id",
@@ -4590,6 +4650,11 @@
           "const": "diagnostics_changed"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "droppable",
       "x-mcr-op": "point",
@@ -4624,6 +4689,11 @@
           "const": "engine_result"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "point",
@@ -4679,6 +4749,11 @@
           "const": "error"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "point",
@@ -4732,6 +4807,11 @@
           "const": "identified_plan"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "control",
@@ -4765,6 +4845,11 @@
           "const": "notice"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "point",
@@ -4811,6 +4896,11 @@
           "const": "permission_request"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -4854,6 +4944,11 @@
           "const": "permission_resolved"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -4885,6 +4980,11 @@
           "const": "plan"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "control",
@@ -4932,6 +5032,11 @@
           "const": "question_request"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -4969,6 +5074,11 @@
           "const": "question_resolved"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -5000,6 +5110,11 @@
           "const": "remote_commands"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "control",
@@ -5032,6 +5147,11 @@
           "const": "session_capabilities"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "set",
@@ -5039,7 +5159,7 @@
     },
     "variant.session_config": {
       "additionalProperties": false,
-      "description": "TypeSessionConfig carries the session's agent-defined config options (ACP session config options): each option's id, kind, current value, and \u2014 for selects \u2014 the allowed values. Emitted on session create/load. Delivery: Mode and config carry session state a client must not miss: a dropped mode change leaves the UI showing the wrong active mode. Usage is pure telemetry (a stale token count self-corrects on the next report) and stays droppable. Retention: Telemetry: restated by the next report.",
+      "description": "TypeSessionConfig carries the session's agent-defined config options (ACP session config options): each option's id, kind, current value, and — for selects — the allowed values. Emitted on session create/load. Delivery: Mode and config carry session state a client must not miss: a dropped mode change leaves the UI showing the wrong active mode. Usage is pure telemetry (a stale token count self-corrects on the next report) and stays droppable. Retention: Telemetry: restated by the next report.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5063,6 +5183,11 @@
           "const": "session_config"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-key": "config_options[].id",
@@ -5095,6 +5220,11 @@
           "const": "session_goal"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "set",
@@ -5132,6 +5262,11 @@
           "const": "session_mode"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "upsert",
@@ -5163,6 +5298,11 @@
           "const": "session_status"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -5197,6 +5337,11 @@
           "const": "session_title"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "set",
@@ -5204,7 +5349,7 @@
     },
     "variant.subagents": {
       "additionalProperties": false,
-      "description": "TypeSubagents carries the session's currently-known sub-agents with replace semantics, exactly like TypePlan: an event with entries replaces the set, one with none clears it. Status only \u2014 sub-agent *output* never reaches the transcript (MADR 0051 D6/D8). Delivery: Approval summaries and the sub-agent set are low-rate replace snapshots. Dropping the last one leaves a stale card (a short approval list) or a panel showing sub-agents that already finished (MADR 0051). Retention: Progress: detail that made sense while the turn ran.",
+      "description": "TypeSubagents carries the session's currently-known sub-agents with replace semantics, exactly like TypePlan: an event with entries replaces the set, one with none clears it. Status only — sub-agent *output* never reaches the transcript (MADR 0051 D6/D8). Delivery: Approval summaries and the sub-agent set are low-rate replace snapshots. Dropping the last one leaves a stale card (a short approval list) or a panel showing sub-agents that already finished (MADR 0051). Retention: Progress: detail that made sense while the turn ran.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5228,6 +5373,11 @@
           "const": "subagents"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "replace",
@@ -5271,6 +5421,11 @@
           "const": "thought_chunk"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "droppable",
@@ -5343,6 +5498,11 @@
           "const": "tool_call"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "control",
@@ -5416,6 +5576,11 @@
           "const": "tool_call_update"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "control",
@@ -5425,7 +5590,7 @@
     },
     "variant.transcript_remove": {
       "additionalProperties": false,
-      "description": "TypeTranscriptRemove deletes already-delivered transcript content by native identity: NativeMessageID alone removes the whole message, plus NativePartID removes only that part. It exists because an agent can retract content it already streamed \u2014 OpenCode's message.removed / message.part.removed \u2014 and a client that can only append would keep showing text the agent has withdrawn. Unknown ids are idempotent no-ops, so a late or duplicated tombstone is harmless (MADR 0112 A3). A tombstone may instead name a range of sequence numbers (RemoveFromSeq to RemoveToSeq): an undone turn, whose rows share no native id (0214 MADR, added at P6e). Delivery: A dropped tombstone is unrecoverable: the client would keep rendering content the agent withdrew, with nothing later to correct it. Their rate is bounded by actual retractions, so blocking delivery is safe. Retention: Anchors: the conversation's own structure. Retention: A tombstone withdraws content. Evicting it would resurrect what the agent retracted, which is worse than losing the retraction.",
+      "description": "TypeTranscriptRemove deletes already-delivered transcript content by native identity: NativeMessageID alone removes the whole message, plus NativePartID removes only that part. It exists because an agent can retract content it already streamed — OpenCode's message.removed / message.part.removed — and a client that can only append would keep showing text the agent has withdrawn. Unknown ids are idempotent no-ops, so a late or duplicated tombstone is harmless (MADR 0112 A3). A tombstone may instead name a range of sequence numbers (RemoveFromSeq to RemoveToSeq): an undone turn, whose rows share no native id (0214 MADR, added at P6e). Delivery: A dropped tombstone is unrecoverable: the client would keep rendering content the agent withdrew, with nothing later to correct it. Their rate is bounded by actual retractions, so blocking delivery is safe. Retention: Anchors: the conversation's own structure. Retention: A tombstone withdraws content. Evicting it would resurrect what the agent retracted, which is worse than losing the retraction.",
       "properties": {
         "agent_session_id": {
           "$ref": "#/$defs/event.Event/properties/agent_session_id"
@@ -5461,6 +5626,11 @@
           "const": "transcript_remove"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "remove",
@@ -5495,6 +5665,11 @@
           "const": "turn_complete"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "status",
@@ -5526,6 +5701,11 @@
           "$ref": "#/$defs/event.Event/properties/usage"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-batch": true,
       "x-mcr-delivery": "droppable",
@@ -5573,6 +5753,11 @@
           "const": "user_message"
         }
       },
+      "required": [
+        "session_id",
+        "timestamp",
+        "type"
+      ],
       "type": "object",
       "x-mcr-delivery": "control",
       "x-mcr-op": "point",

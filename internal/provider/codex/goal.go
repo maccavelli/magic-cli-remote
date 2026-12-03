@@ -15,11 +15,15 @@ import (
 
 const maxGoalRunes = 4000
 
+// engineGoal is the part of codex's ThreadGoal (app-server-protocol v2,
+// thread.rs) the phone shows. tokenBudget is null when the goal has none, which
+// decodes to 0 and is then omitted. timeUsedSeconds, createdAt and updatedAt are
+// not carried (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD61).
 type engineGoal struct {
 	Objective   string `json:"objective"`
 	Status      string `json:"status"`
 	TokenBudget int    `json:"tokenBudget"`
-	TokenUsage  int    `json:"tokenUsage"`
+	TokenUsage  int    `json:"tokensUsed"`
 }
 
 func parseGoalMutation(arg string) (provider.GoalMutation, error) {

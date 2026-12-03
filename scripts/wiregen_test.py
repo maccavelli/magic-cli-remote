@@ -165,7 +165,8 @@ class Determinism(unittest.TestCase):
             path = Path(d) / "s.json"
             path.write_text(json.dumps(schema))
             code = (f"import json, sys; sys.path.insert(0, {str(SCRIPTS)!r}); import wiregen; "
-                    f"sys.stdout.write(wiregen.go_semantics(json.load(open({str(path)!r}))))")
+                    f"s = json.load(open({str(path)!r})); "
+                    f"sys.stdout.write(wiregen.go_semantics(s) + wiregen.go_validators(s))")
             outs = []
             for seed in ("1", "2"):
                 env = dict(os.environ, PYTHONHASHSEED=seed)
@@ -176,6 +177,80 @@ class Determinism(unittest.TestCase):
             self.assertTrue(outs[0])
             self.assertEqual(outs[0], outs[1])
             self.assertEqual(outs[0], outs[2])
+
+
+class Validators(unittest.TestCase):
+    """Row GV1 (MADR AD52): the generated Go validators."""
+
+    def setUp(self):
+        self.go = wiregen.go_validators(base_schema())
+
+    def test_a_checker_per_def(self):
+        for name in base_schema()["$defs"]:
+            fn = "d_" + name.replace(".", "_")
+            self.assertIn(f"func (c *checker) {fn}(p string, v any)", self.go)
+            self.assertIn(f"{name!r}: (*checker).{fn},".replace("'", '"'), self.go)
+
+    def test_union_dispatches_on_type(self):
+        self.assertIn('case "plan":\n\t\tc.d_variant_plan(p, v)', self.go)
+        self.assertIn("c.unknownType(p, t)", self.go)
+
+    def test_closed_object_reports_unknown_keys(self):
+        self.assertIn("c.unknown(p, k)", self.go)
+
+    def test_required_is_checked(self):
+        s = base_schema()
+        s["$defs"]["variant.plan"]["required"] = ["seq", "type"]
+        self.assertIn('c.required(p, m, "seq", "type")', wiregen.go_validators(s))
+
+    def test_rules_are_emitted(self):
+        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enum(", "c.either(", "c.constant("):
+            self.assertIn(call, self.go)
+
+    def test_property_ref_is_inlined(self):
+        # variant.plan's seq is a $ref to event.Event/properties/seq: an integer check, not a def call.
+        start = self.go.index("func (c *checker) d_variant_plan(")
+        body = self.go[start:self.go.index("\n}\n", start)]
+        self.assertIn('case "seq":', body)
+        self.assertIn("c.integer(", body)
+
+
+class Required(unittest.TestCase):
+    """Row S6r (MADR AD55): required lists derived from the corpus."""
+
+    def test_fields_in_every_frame_become_required(self):
+        tree = Tree()
+        try:
+            case = tree.root / "testdata/wire-corpus/c1"
+            case.mkdir(parents=True)
+            (case / "events.jsonl").write_text(
+                '{"type":"plan","seq":1,"session_id":"s","data":"eA=="}\n{"type":"plan","session_id":"s"}\n')
+            rc, _, _ = tree.main("--derive-required")
+            self.assertEqual(rc, 0)
+            schema = json.loads((tree.root / "schema/mcremote-wire.schema.json").read_text())
+            self.assertEqual(schema["$defs"]["variant.plan"]["required"], ["session_id", "type"])
+            self.assertNotIn("required", schema["$defs"]["variant.identified_plan"])
+        finally:
+            tree.close()
+
+    def test_omitempty_field_present_everywhere_is_not_required(self):
+        """Row S6r2 (AD55 as amended): a field Go may omit stays optional though every frame holds it."""
+        schema = base_schema()
+        plan = schema["$defs"]["variant.plan"]["properties"]
+        plan["retry_at"] = {"$ref": "#/$defs/event.Event/properties/retry_at"}
+        plan["kind"] = {"type": "string", "enum": ["a"], "x-mcr-omit": "empty"}
+        tree = Tree(schema)
+        try:
+            case = tree.root / "testdata/wire-corpus/c1"
+            case.mkdir(parents=True)
+            frame = '{"type":"plan","seq":1,"session_id":"s","retry_at":"2026-01-01T00:00:00Z","kind":"a"}\n'
+            (case / "events.jsonl").write_text(frame * 2)
+            rc, _, _ = tree.main("--derive-required")
+            self.assertEqual(rc, 0)
+            got = json.loads((tree.root / "schema/mcremote-wire.schema.json").read_text())
+            self.assertEqual(got["$defs"]["variant.plan"]["required"], ["session_id", "type"])
+        finally:
+            tree.close()
 
 
 class Output(unittest.TestCase):
@@ -393,7 +468,7 @@ class Check(unittest.TestCase):
         self.assertEqual(rc, 0)
         rc, out, err = self.tree.main("--check", "--go", run=go_version_run())
         self.assertEqual(rc, 0, err)
-        self.assertIn("wiregen: compared 1 file(s)", out)
+        self.assertIn("wiregen: compared 2 file(s)", out)
 
     def test_drift_fails_naming_the_file(self):
         self.tree.main("--go", run=go_version_run())

@@ -1,0 +1,1 @@
+{"type":"approval_summary","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","status":"running","text":"Auto-approved (1)","approval_group_id":"\u003capproval_group_id-1\u003e","approvals":[{"tool_name":"Run tests","detail":"","time":"2026-01-01T00:00:00Z"}],"agent_session_id":"\u003cagent-session\u003e"}

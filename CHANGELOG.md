@@ -9,6 +9,19 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool that an ACP agent (gobble, grok, OpenCode and any other ACP engine) reports as running now shows its spinner
+  on the phone. The daemon used to pass ACP's `in_progress` status through unchanged, which is outside the protocol's
+  `tool_status` vocabulary, and the phone shows a spinner only for `running` or `pending`. It now sends `running`. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (Amendment Q).
+- A Codex goal now shows the tokens it has used. The daemon read the usage from `tokenUsage`, but Codex's
+  `ThreadGoal` sends it as `tokensUsed`, so the phone always showed 0. A goal without a token budget still sends no
+  budget. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (Amendment S).
+
 ## [v0.27.0] - 2026-11-30
 
 ### Changed

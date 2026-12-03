@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "input",
+  "source": "ACP schema SessionUpdate agent_thought_chunk (acp-go-sdk2 SessionUpdateAgentThoughtChunk)"
+}

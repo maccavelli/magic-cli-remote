@@ -1,0 +1,2 @@
+{"type":"plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","entries":[{"content":"Write the tests","status":"completed","priority":"high"},{"content":"Make them pass","status":"in_progress","priority":"medium"}],"agent_session_id":"\u003cagent-session\u003e"}
+{"type":"plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","agent_session_id":"\u003cagent-session\u003e"}

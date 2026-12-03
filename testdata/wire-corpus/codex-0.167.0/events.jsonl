@@ -1,0 +1,5 @@
+{"type":"session_mode","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","agent_session_id":"\u003cagent-session\u003e","approvals_reviewer":"user"}
+{"type":"assistant_message_chunk","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","text":"hello","tool_id":"\u003ctool_id-1\u003e","agent_session_id":"\u003cagent-session\u003e"}
+{"type":"usage_update","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","agent_session_id":"\u003cagent-session\u003e","usage":{"used":17880,"size":475000,"input":17875,"output":5,"cache_read":12288}}
+{"type":"turn_complete","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","status":"end_turn","agent_session_id":"\u003cagent-session\u003e","stop_reason":"end_turn"}
+{"type":"session_status","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","status":"idle","agent_session_id":"\u003cagent-session\u003e"}

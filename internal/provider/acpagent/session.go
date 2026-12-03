@@ -2050,7 +2050,7 @@ func (s *session) SessionUpdate(ctx context.Context, params acp.SessionNotificat
 			ToolID:    string(tc.ToolCallId),
 			ToolName:  firstNonEmpty(title, string(tc.Kind), "tool"),
 			ToolKind:  string(tc.Kind),
-			Status:    string(tc.Status),
+			Status:    toolStatus(tc.Status),
 			// The agent's text as it came — never rawInput/rawOutput JSON trees.
 			Text:  s.toolEventText(tc.Content, tc.RawInput, nil),
 			Diffs: toolDiffs(tc.Content),
@@ -2059,7 +2059,7 @@ func (s *session) SessionUpdate(ctx context.Context, params acp.SessionNotificat
 		tu := u.ToolCallUpdate
 		status := ""
 		if tu.Status != nil {
-			status = string(*tu.Status)
+			status = toolStatus(*tu.Status)
 		}
 		title := ""
 		if tu.Title != nil {

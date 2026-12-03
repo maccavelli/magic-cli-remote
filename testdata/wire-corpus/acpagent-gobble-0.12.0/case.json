@@ -1,0 +1,5 @@
+{
+  "producer": "acpagent",
+  "provenance": "capture",
+  "source": "internal/provider/gobble/testdata/wire/0.12.0/frames.jsonl (its session/update notifications, through gobble's Spec on acpagent)"
+}

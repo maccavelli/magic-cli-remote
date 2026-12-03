@@ -3,13 +3,16 @@ package session
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // storeWithLog returns a Store whose warnings land in buf.
@@ -171,5 +174,36 @@ func TestAV026FilePlanInHistoryStillLoads(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "WARN") {
 		t.Errorf("a v0.26 history warned:\n%s", buf.String())
+	}
+
+	// Row S6i-b (0251 Amendment R): validated on receipt, this history yields
+	// exactly its known violations. The open plan_kind accepts file there.
+	var doc struct {
+		Events []json.RawMessage `json:"events"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var viols []string
+	for i, raw := range doc.Events {
+		v, err := wire.Decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, viol := range wire.ValidateEvent(v, wire.Receive) {
+			viols = append(viols, fmt.Sprintf("%d %s %s", i, viol.Path, viol.Rule))
+		}
+	}
+	want := []string{
+		"0 /session_id missing required property",
+		"0 /timestamp missing required property",
+		"1 /timestamp missing required property",
+		"1 /plan_uri unknown property",
+		"2 /session_id missing required property",
+		"2 /timestamp missing required property",
+	}
+	if !slices.Equal(viols, want) {
+		t.Errorf("[S6i-b] the v0.26 history's violations on receipt are\n  %s\nwant exactly\n  %s",
+			strings.Join(viols, "\n  "), strings.Join(want, "\n  "))
 	}
 }

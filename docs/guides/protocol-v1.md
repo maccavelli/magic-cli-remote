@@ -1473,7 +1473,11 @@ All fields except `type`, `session_id` and `timestamp` are omitted when empty.
   these four values at the event-emit boundary. The reference mapping is
   kilo's `mapToolStatus` (`internal/provider/kilo/session.go`);
   codex's `codexToolStatus` (`internal/provider/codex/items.go`) handles
-  the codex v2 enum (`inProgress` → `running`, `declined` → `failed`).
+  the codex v2 enum (`inProgress` → `running`, `declined` → `failed`); and
+  every ACP agent's status goes through acpagent's `toolStatus`
+  (`internal/provider/acpagent/toolstatus.go`): ACP's `in_progress` →
+  `running`, and an empty or unknown ACP status sends no `status`
+  (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD60).
 
   **Snapshot semantics & detail clipping.** `tool_call_update.text` carries a **snapshot** of tool output/detail (clipped daemon-side at `output.MaxToolShown = 8000`), not an incremental delta. Clients
 replace the card detail with non-empty incoming text snapshots.

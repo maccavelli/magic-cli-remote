@@ -1,0 +1,1 @@
+{"type":"plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","entries":[{"content":"first step","status":"completed","priority":"medium"},{"content":"second step","status":"in_progress","priority":"medium"},{"content":"third step","status":"pending","priority":"medium"}],"agent_session_id":"\u003cagent-session\u003e"}

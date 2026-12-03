@@ -1,0 +1,5 @@
+{
+  "producer": "session",
+  "provenance": "capture",
+  "source": "internal/provider/grok/testdata/wire/1.0.70/frames.jsonl (its _x.ai/session/usage answer), sent for /usage (MADR 0208 D12)"
+}

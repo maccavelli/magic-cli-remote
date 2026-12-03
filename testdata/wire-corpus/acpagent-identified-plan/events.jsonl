@@ -1,0 +1,3 @@
+{"type":"identified_plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","entries":[{"content":"Survey","status":"pending","priority":"low"}],"plan_id":"\u003cplan_id-1\u003e","plan_kind":"items","agent_session_id":"\u003cagent-session\u003e"}
+{"type":"identified_plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","plan_id":"\u003cplan_id-2\u003e","plan_kind":"markdown","plan_content":"# Plan\n\n- [ ] one\n","agent_session_id":"\u003cagent-session\u003e"}
+{"type":"identified_plan","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","plan_id":"\u003cplan_id-1\u003e","plan_removed":true,"agent_session_id":"\u003cagent-session\u003e"}

@@ -1,0 +1,5 @@
+{
+  "producer": "codex",
+  "provenance": "capture",
+  "source": "internal/provider/codex/testdata/wire/0.167.0/frames.jsonl"
+}

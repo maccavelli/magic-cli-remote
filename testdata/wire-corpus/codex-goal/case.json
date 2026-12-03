@@ -1,0 +1,5 @@
+{
+  "producer": "codex",
+  "provenance": "input",
+  "source": "codex app-server v2 ThreadGoalUpdatedNotification (thread/goal/updated), with its ThreadGoal (thread.rs) whole"
+}

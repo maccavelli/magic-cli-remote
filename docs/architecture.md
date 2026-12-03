@@ -86,6 +86,14 @@ Go: the tests in `internal/wire` fail when the schema stops matching the Go type
 `testdata/wire-semantics-p1.json`, or the op oracle in `testdata/wire-ops.json`
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
+The generator also writes `internal/wire/validate_gen.go`: a checker per schema definition, which `internal/wire`'s
+`ValidateEvent` and `Validate` run in either direction (on send an open enum must hold a listed value; on receipt it
+may hold any). `testdata/wire-corpus/` holds what the real producers emit: `acpagent` (through gobble's Spec for
+the 0.12.0 capture), `codex`, `httpagent` and the session manager, each case marked as capture- or input-driven, with
+ids, paths and times scrubbed. Every corpus frame validates and encodes back to its own bytes. A variant's `required`
+list holds the fields whose Go tag has neither `omitempty` nor `omitzero` and that every corpus frame of the type
+carries: the tags decide what is optional, and the corpus confirms what is present.
+
 ## Providers
 
 Registered adapters: **gobble**, **grok**, **opencode**, **codex**, **kilo**, and **fake**

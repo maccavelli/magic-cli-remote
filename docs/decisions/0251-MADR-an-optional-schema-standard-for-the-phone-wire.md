@@ -1122,3 +1122,220 @@ The owner's rulings, as the coordinator relayed them on 2026-12-01, quoted exact
 | G8g | P2: a `gofmt` first on `PATH` that is not the one in `go env GOROOT` | The generator runs `<GOROOT>/bin/gofmt`; the `PATH` one is never called; a GOROOT without `gofmt` fails naming the path | `wiregen_test.py` `test_gofmt_from_goroot_not_path`, `test_goroot_without_gofmt` | format with `shutil.which("gofmt")` |
 
 Rows now: 173 live (171 + 2). Open: none.
+
+### Amendment N, 2026-12-02: P3's seven cases ruled
+
+The owner's rulings on the PLAN's P3 cases, as the coordinator relayed them on 2026-12-02, quoted exactly with their
+option text:
+
+* P3-1: **"Generate the validators now"**. Option text: "Pulls part of P8 forward." This was not the recommendation.
+* P3-2: **"Drive the real producers, scrub ids/paths/times (Recommended)"**. Option text: "An -update test feeds
+  acpagent the gobble capture, codex its captures, the session manager for remote_commands; gives S6v a producer
+  oracle."
+* P3-3: **"Use its real producer, the session manager (Recommended)"**. Option text: "No extra work; the review's
+  requirement is met in spirit."
+* P3-4: **"Validate those two tests' inline frames too (Recommended)"**. Option text: "A small hook in two tests."
+* P3-5: **"Derive them from the corpus now (Recommended)"**. Option text: "A field present in every producer frame of
+  a variant becomes required; pinned by the corpus test."
+* P3-6: **"A bare event, validated against the event union (Recommended)"**. Option text: "Simplest; the envelope
+  stays unchecked until P8."
+* P3-7: **"A corpus file containing CR fails by name (Recommended)"**. Option text: "Same rule as G8; a clear failure,
+  no hidden normalising."
+
+#### The amended decisions
+
+* **AD52. The Go validators are generated in P3 (P3-1).** `scripts/wiregen.py` generates
+  `internal/wire/validate_gen.go`: one checker per `$defs` entry, and `ValidateEvent` for the event union, with D7's
+  two directions. On send, a closed or open enum must hold a listed value, and an unknown event type fails. On
+  receipt, an open enum and the union accept any string. Each violation names its JSON path. The Dart validators
+  arrive with P4's Dart target, as D4 pairs them. From P8, nothing moves to P3 except D4's validator generation, which
+  had no row: AV1, V2a, V3, V4 and V5 each wire validation into an edge, so all five stay in P8.
+* **AD53. The corpus comes from the real producers (P3-2, P3-3).** An `-update` test drives each producer and writes
+  `testdata/wire-corpus/<case>/events.jsonl`, one bare event per line (AD56):
+  * `acpagent`, fed the gobble 0.12.0 capture through `acptest`;
+  * `codex`, fed its captures;
+  * the session manager, for `remote_commands`.
+
+  Without `-update`, the same test regenerates the frames and fails when the committed corpus differs. The scrub
+  replaces every id, path and time with a deterministic placeholder before writing.
+* **AD54. The two tests' inline frames (P3-4).** `internal/event/event_test.go` and
+  `internal/session/historylog_test.go` pass their inline phone frames through `ValidateEvent`.
+* **AD55. `required` from the corpus (P3-5).** A field present in every corpus frame of a variant is in that variant's
+  `required`. The corpus test derives the lists and fails when the schema's differ. This replaces S1v's "no
+  `required`" check (AD37).
+* **AD56. A corpus line is a bare event (P3-6),** validated against the event union. The envelope is unchecked until
+  P8.
+* **AD57. CR in a corpus file (P3-7)** fails by name, as G8 does.
+
+#### New rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W21 | The seven rulings above | AD52 to AD57 | the rows below | theirs |
+| GV1 | P3: the generated validators (AD52) | One checker per `$defs` entry; `ValidateEvent` dispatches on `type`; `make wiregen-check-go` now compares two files | `wiregen_test.py` validator cases; `TestCorpusAndGoldensValidate` | the generator drops one def's checker |
+| GV2 | P3: a frame that breaks the schema in one way (an unknown property, a wrong type, a closed-enum value outside its list, a missing required field, a bound exceeded, a timestamp that is not RFC 3339, invalid base64) | One violation naming the JSON path and the rule | `TestValidatorRejects` (new, `internal/wire`, one case per kind) | one plant per kind: the generated check for that kind removed |
+| GV3 | P3: direction (D7) | Send: an open enum's unlisted value and an unknown event type fail. Receive: both pass | `TestValidatorDirections` (new) | an open enum treated as closed on receipt |
+| S6c | P3: the corpus against its producers (AD53) | Regenerating the corpus from the producers gives the committed bytes; `-update` rewrites it | `TestCorpusMatchesProducers` (new, one per producer package) | a corpus line edited by hand |
+| S6s | P3: the scrub (AD53) | No corpus line holds a real id, path or time: the identifier scan and the home-path guard pass over `testdata/wire-corpus/`, and a scrub test checks each placeholder kind | `TestCorpusScrubbed` (new) | the scrub keeps the session's `cwd` |
+| S6r | P3: `required` (AD55) | Each variant's `required` equals the fields present in every corpus frame of that type | `TestRequiredFromCorpus` (new) | add a field to one variant's `required` |
+| S6i | P3: the two tests' inline frames (AD54) | Each validates on send | the two tests' new hook | one inline frame given an unknown key |
+| D5c | P3: a CR in a corpus file (AD57) | `TestCorpusRoundTrip` fails naming the file | `TestCorpusRoundTrip` CR case | strip CR before comparing |
+
+D5's Go-half plant reorders a corpus frame's keys. A JSON tag change would also fail S1 in the same package.
+
+Rows now: 182 live (173 + 9). Open: none.
+
+### Amendment O, 2026-12-02: test-written inputs for the types the captures lack
+
+The owner's ruling, as the coordinator relayed it on 2026-12-02, quoted exactly: **"Drive the real producers with
+test-written inputs (Recommended)"**. Option text: "The producers still make every phone frame (keeping the producer
+oracle); inputs built from the SDK's own types, as plans_test.go already does; ~25 input fixtures, each reviewed
+against its protocol."
+
+* **AD58. Input-driven corpus cases.** A type that no capture produces is driven through its real producer, using an
+  input the corpus test builds from the SDK's or the provider's own types. Each input names its protocol source: the
+  ACP spec section or `acp-go-sdk2` type, or the codex app-server schema type. Each corpus case records its provenance,
+  `capture` (which capture) or `input` (which source). AD53 is unchanged otherwise.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W22 | The ruling above | AD58 | S6p, S6t | theirs |
+| S6p | P3: every corpus case | Declares its provenance; an `input` case names a non-empty protocol source | `TestCorpusProvenance` (new) | drop one case's `source` |
+| S6t | P3: the corpus as a whole | Holds at least one frame of every `event.Types()` entry that has a producer, and of each keyed type a frame from `acpagent` or `codex` (the session manager for `remote_commands`, AD53) | `TestCorpusCoversEveryType` (new) | delete the `plan` case |
+
+Rows now: 185 live (182 + 3). Open: none.
+
+### Amendment P, 2026-12-02: `artifact` exempt
+
+The owner's ruling, as the coordinator relayed it on 2026-12-02, quoted exactly: **"Exempt it now, plus a separate
+record to restore or retire it (Recommended)"**. Option text: "S6t names the exemption; a new record decides whether
+OpenCode's producer comes back or the type is removed."
+
+* **AD59.** `artifact` is the one type S6t exempts, and the test names it with the reason "no producer (MADR 0112
+  A3's OpenCode FilePart and tool-attachment path is absent)". Its variant stays as P1 drew it, and S6, S6v and S6r do
+  not check it. A separate record, outside 0251 and drafted by the coordinator, decides whether to restore OpenCode's
+  producer or retire the type. It is a follow-up, not part of this record.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W23 | The ruling above | AD59 | S6x | S6x's |
+| S6x | P3: S6t's exemption list | Exactly `artifact`, with its reason; any other type missing from the corpus fails S6t | `TestCorpusCoversEveryType` | exempt a second type |
+
+Rows now: 187 live (185 + 2). Open: none.
+
+### Amendment Q, 2026-12-02: acpagent maps ACP tool status to the guide's vocabulary
+
+P3's corpus check (S6) found `acpagent` passing ACP's `ToolCallStatus` through unchanged. So a running ACP tool
+reached the phone as `in_progress`, outside the guide's `tool_status` vocabulary, `pending`, `running`, `completed`
+and `failed` (`docs/guides/protocol-v1.md`, the `tool_status` table, lines 1457 to 1470). That vocabulary exists
+because codex's `in_progress` once drifted unseen (MADR 0035 D2). The phone shows a spinner only for `running` or
+`pending`.
+
+The owner's ruling, as the coordinator relayed it on 2026-12-02, quoted exactly: **"Fix in P3: map in_progress to
+running in acpagent (Recommended)"**. Option text: "A new P3 row with a test and plant; the corpus frame regenerates as
+`running`; small producer change."
+
+* **AD60. The mapping.** `acpagent` maps every `acp-go-sdk2` `ToolCallStatus` value (`types_gen.go`, v1.38.0) on
+  both `tool_call` and `tool_call_update`:
+
+  | ACP `ToolCallStatus` | `tool_status` sent |
+  | --- | --- |
+  | `pending` | `pending` |
+  | `in_progress` | `running` |
+  | `completed` | `completed` |
+  | `failed` | `failed` |
+  | empty, or absent on an update | empty: the key is omitted, and the phone keeps the card's state |
+  | any other value | empty, as above |
+
+  The last row is not acpagent's choice. `acp-go-sdk2` decodes an unknown `ToolCallStatus` to empty before acpagent
+  sees it (`types_gen.go:15198-15201` for a tool call, and the same for an update). TS1 pins that behaviour through the
+  real decoder.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W24 | The ruling above | AD60 | TS1 | TS1's |
+| TS1 | P3: an ACP `tool_call` or `tool_call_update` with each status of AD60's table, and with an empty and an unknown one | The `tool_status` AD60 maps it to, on both event types; the corpus frame from the gobble capture carries `running` and S6 is green on every frame | `TestToolStatusMapsToTheGuideVocabulary` (new, `acpagent`, one case per row of the table); `TestCorpusAndGoldensValidate` | put back the pass-through (`string(tc.Status)`) |
+
+Rows now: 189 live (187 + 2). Open: none.
+
+### Amendment R, 2026-12-02: the inline frames, ruled
+
+AD55's corpus-derived `required` lists make `agent_session_id` required on `plan` and `identified_plan`. So
+`TestPlanEventsEncoding`'s hand-built frames, which lack it, cannot validate on send. Separately, the v0.26 history in
+`TestAV026FilePlanInHistoryStillLoads` is out of schema on purpose. The owner's ruling, as the coordinator relayed it
+on 2026-12-02, quoted exactly: **"Fix the encoding frames; check the v0.26 history on receipt for its known violations
+(Recommended)"**. Option text: "Encoding test gains agent_session_id and validates clean on send; the old-history test
+asserts exactly its expected violations. Changes one existing test."
+
+* **AD54, amended.**
+  * `TestPlanEventsEncoding`'s frames gain `agent_session_id`, and each validates on send with no violation.
+  * The v0.26 history's frames are validated on receipt, and the test asserts exactly their known violations:
+    * each notice lacks `session_id` and `timestamp`;
+    * the `file` plan lacks `agent_session_id` and `timestamp`, and holds the unknown property `plan_uri`.
+
+    On receipt the open `plan_kind` accepts `file`.
+* **Row S6i is replaced by S6i-a and S6i-b.**
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W25 | The ruling above | AD54 amended | S6i-a, S6i-b | theirs |
+| S6i-a | P3: `TestPlanEventsEncoding`'s five frames | Each validates on send with no violation | `TestPlanEventsEncoding` (its validation step) | one frame drops `agent_session_id`, from both the event and its expected encoding |
+| S6i-b | P3: the v0.26 history in `TestAV026FilePlanInHistoryStillLoads` | Validated on receipt, it yields exactly the known violations above, no more and no fewer | `TestAV026FilePlanInHistoryStillLoads` (its validation step) | add a second unknown property to the `file` plan |
+
+Rows now: 192 live (189 − S6i + 3). Open: none.
+
+### Amendment S, 2026-12-02: the codex goal's tokens, and `required` decided by the Go tags
+
+P3's review found two problems.
+
+* `internal/provider/codex/goal.go:22` read the goal's usage as `tokenUsage`. Upstream's `ThreadGoal` has
+  `tokens_used`, sent as `tokensUsed` (`codex-rs/app-server-protocol/src/protocol/v2/thread.rs:876-890`), so against
+  real codex `token_usage` was always 0.
+* AD55's derived `required` made optional fields required wherever a type had few corpus frames.
+
+The owner's rulings, as the coordinator relayed them on 2026-12-02, quoted exactly:
+
+* **"Fix goal.go in P3, with a test and plant (Recommended)"**. Option text: "Like the spinner fix: one field rename,
+  corpus fixture regenerates, CHANGELOG entry."
+* **"Required only if the Go field has no omitempty/omitzero AND every frame has it (Recommended)"**.
+
+#### The amended decisions
+
+* **AD61. The codex goal's fields.** `engineGoal` reads upstream's `ThreadGoal` as it is defined:
+  * `tokensUsed` becomes `token_usage`.
+  * `tokenBudget` is `number | null` upstream. A null decodes to 0, and `token_budget` (an `omitempty` field) is then
+    left out, which reads as "no budget".
+  * `timeUsedSeconds`, `createdAt` and `updatedAt` are not carried. `event.Goal` has no field for them, and adding one
+    is a wire change beyond the ruling's one rename.
+
+  The `codex-goal` fixture is written from upstream's `ThreadGoal`, with every field it defines. `codex-permission`
+  gains the fields upstream's `CommandExecutionRequestApprovalParams` always sends (`kind`, `startedAtMs`,
+  `environmentId`). `codex-plan` gains `explanation` (`TurnPlanUpdatedNotification`, which always serialises it,
+  null when empty), and the goal notification gains `turnId` (`ThreadGoalUpdatedNotification`, null).
+* **AD55, amended.** A variant field is required only when its `event.Event` field's Go tag has neither `omitempty`
+  nor `omitzero` (no `x-mcr-omit` in the schema) and every corpus frame of the type holds it. The Go tags decide
+  optionality; the corpus confirms presence.
+
+  It follows that every variant requires only `session_id`, `timestamp` and `type`, the three `event.Event` fields
+  with no omit tag. Two Amendment R rows follow:
+  * **S6i-b.** The `file` plan in the v0.26 history no longer lacks a required `agent_session_id`; its known
+    violations are the missing `timestamp` and the unknown `plan_uri`.
+  * **S6i-a.** Its plant can no longer be a dropped `agent_session_id`. It becomes a plan entry whose `priority` is
+    outside the vocabulary, in both the event and its expected encoding.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W26 | The two rulings above | AD61; AD55 amended | CG1, CG2, S6r2 | theirs |
+| CG1 | P3: a codex `thread/goal/updated` whose `ThreadGoal` holds `tokensUsed` | The `session_goal` event's `token_usage` equals it | `TestGoalReadsUpstreamThreadGoal` (new, `codex`) | read `tokenUsage` again |
+| CG2 | P3: a `ThreadGoal` whose `tokenBudget` is null | No `token_budget` key on the event; the rest is carried | `TestGoalReadsUpstreamThreadGoal` null-budget case | treat a null budget as an error |
+| S6r2 | P3: a field marked `omitempty` or `omitzero` in Go that every corpus frame of its type holds | Not required; S6r checks the amended rule in Go and in the derivation | `wiregen_test.py` `test_omitempty_field_present_everywhere_is_not_required`; `TestRequiredFromCorpus` | the derivation ignores `x-mcr-omit` |
+
+Rows now: 196 live (192 + 4). Open: none.
+
+**CG1's plant, ruled 2026-12-02.** The owner's ruling, quoted exactly: **"Record it as caught by its row plus the
+corpus row, by design (Recommended)"**. Option text: "One MADR line with this run's failure lines as evidence; P3
+closes." CG1's plant (`goal.go` reading `tokenUsage` again) is caught by CG1 and S6c together, by design, because
+the `codex-goal` case records the producer's own output. The plant run's two failure lines:
+`goalwire_test.go:35: [CG1] goal {Objective:Ship the schema Status:active TokenBudget:100000 TokenUsage:0}; want
+tokensUsed 2500 as token_usage, budget 100000` and `corpus_test.go:173: [S6c] codex-goal/events.jsonl differs from
+what the producer makes now; run its tests with -update-corpus`.

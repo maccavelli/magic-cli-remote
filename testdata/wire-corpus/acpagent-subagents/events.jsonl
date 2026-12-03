@@ -1,0 +1,2 @@
+{"type":"subagents","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","subagents":[{"id":"child-1","name":"explore","task":"Find the callers","status":"running"}],"agent_session_id":"\u003cagent-session\u003e"}
+{"type":"subagents","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","subagents":[{"id":"child-1","name":"explore","task":"Find the callers","status":"completed"}],"agent_session_id":"\u003cagent-session\u003e"}

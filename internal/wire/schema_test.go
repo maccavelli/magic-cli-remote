@@ -613,8 +613,8 @@ func scanPayloads(t *testing.T, dir string) []string {
 	return names
 }
 
-// TestWireSchemaVariantsAreClosed is row S1v: each variant is closed, has no
-// required list until P3, names its type as a const, and holds only
+// TestWireSchemaVariantsAreClosed is row S1v: each variant is closed (its
+// required list is S6r's, from the corpus, AD55), names its type as a const, and holds only
 // event.Event's properties, each either a $ref to that property or an inline
 // schema of the same JSON type (MADR AD37).
 func TestWireSchemaVariantsAreClosed(t *testing.T) {
@@ -631,9 +631,6 @@ func TestWireSchemaVariantsAreClosed(t *testing.T) {
 		}
 		if v["additionalProperties"] != false {
 			t.Errorf("[S1v] $defs.%s is not closed (additionalProperties must be false)", where)
-		}
-		if _, has := v["required"]; has {
-			t.Errorf("[S1v] $defs.%s has a required list before P3", where)
 		}
 		props, _ := v["properties"].(map[string]any)
 		if c := props["type"]; canon(c) != canon(map[string]any{"const": typ}) {

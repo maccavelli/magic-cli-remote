@@ -1,0 +1,5 @@
+{
+  "producer": "codex",
+  "provenance": "input",
+  "source": "codex app-server v2 ThreadItem commandExecution (item/started, item/commandExecution/outputDelta, item/commandExecution/terminalInteraction, item/completed)"
+}

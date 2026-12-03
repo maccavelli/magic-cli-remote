@@ -1,0 +1,2 @@
+{"type":"user_message","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","seq":3,"text":"/help"}
+{"type":"transcript_remove","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","seq":5,"remove_turns":1,"remove_from_seq":3,"remove_to_seq":4}

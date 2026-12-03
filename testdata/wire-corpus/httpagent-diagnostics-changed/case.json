@@ -1,0 +1,5 @@
+{
+  "producer": "httpagent",
+  "provenance": "input",
+  "source": "OpenCode server global event stream (a diagnostics-affecting engine event), MADR 0112 A6"
+}

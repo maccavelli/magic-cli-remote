@@ -1,0 +1,5 @@
+{
+  "producer": "session",
+  "provenance": "input",
+  "source": "the session manager's command resolution at session create (MADR 0023), for a provider with no commands of its own"
+}

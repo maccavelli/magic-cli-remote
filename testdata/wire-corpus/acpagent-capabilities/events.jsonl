@@ -1,0 +1,1 @@
+{"type":"session_capabilities","session_id":"\u003csession\u003e","timestamp":"2026-01-01T00:00:00Z","agent_session_id":"\u003cagent-session\u003e","capabilities":{"image":true,"audio":false,"load_session":true,"embedded_context":false,"list_sessions":false,"close_session":false,"mcp_http":false,"mcp_sse":false,"mcp_acp":false}}
