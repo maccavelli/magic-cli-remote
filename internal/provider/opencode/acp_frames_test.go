@@ -1,8 +1,9 @@
 package opencode_test
 
 // opencode's ACP frames through acpagent's hooks (MADR 0214 D14; 0208 PLAN
-// P6c). The child updates and prompt results are G1's recording
-// (testdata/wire/2.2.3); the retry frames are transcribed from opencode's
+// P6c). The child updates and prompt results are the release capture's
+// recording (testdata/wire/2.4.4; 0255 MADR AD6), which repeats G1's
+// script and adds an image turn; the retry frames are transcribed from opencode's
 // source, because G1 saw no retry. P4's Spec builds its handlers on these.
 
 import (
@@ -42,17 +43,18 @@ const (
 	retryAtInterrupt = `{"stopReason":"cancelled","_meta":{"` + retryKey + `":` + retryValue + `}}`
 )
 
-// g1 is one message of G1's recording.
+// g1 is one message of the recording (G1's script, at 2.4.4).
 type g1 struct {
 	Method string          `json:"method"`
 	Params json.RawMessage `json:"params"`
 	Result json.RawMessage `json:"result"`
 }
 
-// g1Lines returns the lines of G1's recording that keep says to, in order.
+// g1Lines returns the lines of the pinned recording that keep says to, in
+// order.
 func g1Lines(t *testing.T, keep func(g1) bool) []string {
 	t.Helper()
-	f, err := os.Open("testdata/wire/2.2.3/frames.jsonl")
+	f, err := os.Open("testdata/wire/2.4.4/frames.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,13 +146,13 @@ func jsonEqual(t *testing.T, a, b json.RawMessage) bool {
 	return string(xb) == string(yb)
 }
 
-// TestG1ChildUpdatesReachTheHandler: the seven child_update notifications G1
-// recorded reach the handler registered for opencode's name, each with its
+// TestG1ChildUpdatesReachTheHandler: the recording's ten child_update
+// notifications (G1 recorded seven) reach the handler registered for opencode's name, each with its
 // params as sent.
 func TestG1ChildUpdatesReachTheHandler(t *testing.T) {
 	frames := g1Lines(t, func(m g1) bool { return m.Method == childUpdateMethod })
-	if len(frames) != 7 {
-		t.Fatalf("G1 recorded %d child_update frames, want 7", len(frames))
+	if len(frames) != 10 {
+		t.Fatalf("the recording holds %d child_update frames, want 10", len(frames))
 	}
 	rec := &recorder{}
 	s, a := start(t, acpagent.Spec{ExtensionNotifications: map[string]acpagent.ExtensionNotificationHandler{
@@ -175,8 +177,8 @@ func TestG1ChildUpdatesReachTheHandler(t *testing.T) {
 	}
 }
 
-// TestG1PromptResultsCallNoMetaHandler: G1's four recorded prompt results,
-// each with `_meta: {}`, call no handler for opencode's retry marker.
+// TestG1PromptResultsCallNoMetaHandler: the recording's five prompt results
+// (G1's four turns and 0255's image turn), each with `_meta: {}`, call no handler for opencode's retry marker.
 func TestG1PromptResultsCallNoMetaHandler(t *testing.T) {
 	var results []string
 	for _, f := range g1Lines(t, func(m g1) bool { return m.Method == "" && len(m.Result) > 0 }) {
@@ -189,8 +191,8 @@ func TestG1PromptResultsCallNoMetaHandler(t *testing.T) {
 			results = append(results, string(m.Result))
 		}
 	}
-	if len(results) != 4 {
-		t.Fatalf("G1 recorded %d prompt results, want 4", len(results))
+	if len(results) != 5 {
+		t.Fatalf("the recording holds %d prompt results, want 5", len(results))
 	}
 	rec := &recorder{}
 	s, a := start(t, acpagent.Spec{MetaHandlers: map[string]acpagent.MetaHandler{retryKey: rec.meta}})
@@ -198,7 +200,7 @@ func TestG1PromptResultsCallNoMetaHandler(t *testing.T) {
 		promptOnce(t, s, a, r)
 	}
 	if got, _ := rec.calls(); len(got) != 0 {
-		t.Fatalf("the handler was called %d time(s); every G1 _meta is empty", len(got))
+		t.Fatalf("the handler was called %d time(s); every recorded _meta is empty", len(got))
 	}
 }
 

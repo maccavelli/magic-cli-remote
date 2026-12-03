@@ -569,8 +569,11 @@ func TestLiveV2ServeStdioLease(t *testing.T) {
 	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
-	if code := v2Wait(t, c.cmd, 15*time.Second); code != 130 {
-		t.Errorf("SIGTERM: exit %d, want 130", code)
+	// 2.2.3 exited 130 on SIGTERM; 2.4.4 remembers a SIGTERM and exits 143
+	// (packages/cli/src/index.ts:119-122 and :190 at v2.4.4, commit
+	// a950fa2741; 0255 MADR F13).
+	if code := v2Wait(t, c.cmd, 15*time.Second); code != 143 {
+		t.Errorf("[P24] SIGTERM: exit %d, want 143", code)
 	}
 }
 

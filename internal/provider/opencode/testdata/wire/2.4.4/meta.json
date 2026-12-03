@@ -1,0 +1,11 @@
+{
+  "provider": "opencode",
+  "version": "2.4.4",
+  "kind": "acp",
+  "source": "capture_opencode_test.go (make capture-opencode): MCREMOTE_WIRE_CAPTURE_DIR (internal/wirecap), `opencode acp` driven by acpagent with the opencode Spec",
+  "captured_at": "2026-12-03",
+  "capture_host": "06e8a1e84e90cc8b6d6c1b30fe70fd82f7a6ae3456012f61cf9576cad628c0ba",
+  "frames": 131,
+  "redacted": "the fixed capture home /tmp/mcremote-opencode-capture -> /home/user (wirecap; macOS's /private prefix stays, as /private/home/user); the operator's account name -> <user> (4, the capture's scrub, in the ls listing of a tool result)",
+  "note": "0255 MADR AD2's script, run once in the fixed capture home with the engine's TMPDIR inside it and local Ollama hidden by the home's opencode.json (disabled_providers): no credential, model opencode/deepseek-v4.1-flash-free, five turns, each end_turn: text and thinking, `ls -la`, the question tool (one elicitation/create form, answered), a task subagent (ten opencode/session/child_update notifications, four after its turn), and the read tool on a 1x1 PNG (one tool_call_update with an image block). Reviewed under AD4 and checked by captureTraces: no account name, host name, home path, email address, credential value, identifying temporary path or local Ollama model"
+}

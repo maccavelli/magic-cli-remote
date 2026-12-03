@@ -398,7 +398,7 @@ func TestACPProviderOffersTheSurfaces(t *testing.T) {
 	e := &surfaceEngine{routes: diagnosticRoutes()}
 	p := newACP(acpagent.Config{}, nil, e)
 	s, _ := acptest.Start(t, p, acptest.Options{Replies: map[string]string{
-		"initialize":  `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.2.3"},"agentCapabilities":{"loadSession":true}}`,
+		"initialize":  `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.4.4"},"agentCapabilities":{"loadSession":true}}`,
 		"session/new": `{"sessionId":"ses_1"}`,
 	}})
 	caps := s.Capabilities()

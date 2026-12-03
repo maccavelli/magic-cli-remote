@@ -155,7 +155,7 @@ RELAY_SERVICE_NAME ?= mcrelay
 DEVICE ?=
 MOBILE_DIR := apps/mobile
 
-.PHONY: build debug build-relay build-remote install install-relay codesign-maybe test live-opencode live-codex live-codex-contract live-codex-turn live-codex-review live-grok live-grok-discrimination live-grok-rest live-kilo live-gobble live-replacefirst live-supervisors race test-all preflight apk manifest-surface \
+.PHONY: build debug build-relay build-remote install install-relay codesign-maybe test live-opencode capture-opencode live-codex live-codex-contract live-codex-turn live-codex-review live-grok live-grok-discrimination live-grok-rest live-kilo live-gobble live-replacefirst live-supervisors race test-all preflight apk manifest-surface \
 	verify-units verify-build-metadata profile profile-apk profile-devices run fmt lint staticcheck test-scripts vulncheck \
 	pre-add-check vet vet-tags tidy clean check-host-target check-cgo-off check-records markdownlint-docs \
 	check-libs print-staticcheck-bin wiregen wiregen-check-go wiregen-check-dart
@@ -347,6 +347,17 @@ test:
 # when the model does not cooperate. Timeout covers cold start + multi-turn.
 live-opencode:
 	go test -tags live_opencode ./internal/provider/opencode/ -count=1 -timeout 600s -v
+
+# OpenCode release capture (0255 MADR AD1): five free-model turns through the
+# provider with wirecap on, recording the release KnownGoodVersion names. The
+# fixture is $(MCREMOTE_WIRE_CAPTURE_DIR)/opencode/frames.scrubbed.jsonl;
+# frames.jsonl beside it is raw and is never committed. Runs only on the
+# owner's word; never in CI. MCREMOTE_WIRE_CAPTURE_DIR must name an empty
+# directory.
+capture-opencode:
+	@test -n "$(MCREMOTE_WIRE_CAPTURE_DIR)" || { \
+		echo "capture-opencode: set MCREMOTE_WIRE_CAPTURE_DIR to an empty directory for the frames" >&2; exit 2; }
+	go test -tags capture_opencode ./internal/provider/opencode/ -run '^TestCaptureOpencodeRelease$$' -count=1 -timeout 1800s -v
 
 # Live codex app-server suite (MADR 0044). Requires `codex` on PATH. Pins the
 # thread/start vs turn/start wire shapes in both directions — the wrong shape

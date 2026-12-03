@@ -784,6 +784,8 @@ changes them. The gates G1 to G6 still come before the parts they gate, each on 
 * **D2, amended:** the control plane retries a `503` from `GET /api/agent` with a bounded back-off
   (A3), and sends the `x-opencode-directory` header as well as `location[directory]`.
 * **D3, amended:** `KnownGoodVersion` becomes **2.2.3** (A1). The floor stays **2.1.0**.
+  *(2026-12-03: the pin moved to 2.4.4 under
+  [0255-MADR-re-pin-opencode-to-2.4.4.md](0255-MADR-re-pin-opencode-to-2.4.4.md); the floor is unchanged.)*
 * **D13, amended:** the isolated-home recipe also sets a distinct service port, or never boots the
   managed service, so a live test cannot collide with the owner's own service (A4).
 * **D14 (new) — acpagent grows per-Spec extension hooks first.** Per-Spec `_meta` handlers for

@@ -38,6 +38,16 @@ type fakeEngine struct {
 	statuses     []string // what successive OAuth status reads answer
 	attempt      oauthAttempt
 
+	// emptyLists is how many lists answer empty before plugins activate:
+	// opencode 2.4.4's list no longer waits for activation
+	// (packages/server/src/handlers/integration.ts:53-56 at v2.4.4; 0255 MADR
+	// F12), so a location's first list comes back empty.
+	emptyLists int
+	// firstListDelay holds the first list back, as a control plane's cold
+	// start does (control.go's acquire starts the engine on first use).
+	firstListDelay time.Duration
+	lists          int
+
 	// connectBehind stores a new credential behind the older ones, as an
 	// engine not using it would.
 	connectBehind bool
@@ -111,6 +121,16 @@ func (f *fakeEngine) Do(_ context.Context, req control.Request) (control.Respons
 	parts := strings.Split(strings.TrimPrefix(req.Path, "/api/"), "/")
 	switch {
 	case req.Method == http.MethodGet && req.Path == "/api/integration":
+		f.lists++
+		if f.lists == 1 && f.firstListDelay > 0 {
+			f.mu.Unlock()
+			time.Sleep(f.firstListDelay)
+			f.mu.Lock()
+		}
+		if f.emptyLists > 0 {
+			f.emptyLists--
+			return reply(http.StatusOK, map[string]any{"location": map[string]any{}, "data": []integration{}})
+		}
 		f.activated = true
 		var list []integration
 		for _, in := range f.integrations {
@@ -210,6 +230,69 @@ func TestACPAuthListsFirst(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestACPAuthWaitsForAnActivatedList pins 0255 MADR row P23 (F12): on opencode
+// 2.4.4 a location's first lists answer empty until plugins activate, and
+// every auth operation still finds the vendor: a phone's sign-in, status and
+// catalog right after the control plane starts.
+func TestACPAuthWaitsForAnActivatedList(t *testing.T) {
+	ops := map[string]func(a *acpAuth) error{
+		"set": func(a *acpAuth) error {
+			return a.setCredential(context.Background(), "vendor", "vendor:key", "sk-new", nil)
+		},
+		"status": func(a *acpAuth) error {
+			st, err := a.status(context.Background())
+			if err == nil && len(st.Upstreams) == 0 {
+				return errors.New("status lists no vendor")
+			}
+			return err
+		},
+		"catalog": func(a *acpAuth) error {
+			cat, err := a.catalog(context.Background())
+			if err == nil && len(cat.Upstreams) == 0 {
+				return errors.New("the catalog lists no vendor")
+			}
+			return err
+		},
+	}
+	for name, op := range ops {
+		t.Run(name, func(t *testing.T) {
+			a, f, _ := newFakeAuth(t)
+			a.listRetry = time.Millisecond
+			f.emptyLists = 2
+			v := f.add("vendor", "Vendor", keyMethod)
+			f.cred(v, "key")
+			if err := op(a); err != nil {
+				t.Errorf("[P23] %s right after the control plane starts: %v", name, err)
+			}
+		})
+	}
+	// A cold start that outlasts the settle time still gets its retries: the
+	// settle time counts from the first empty answer, not from the request.
+	t.Run("cold start", func(t *testing.T) {
+		a, f, _ := newFakeAuth(t)
+		a.listRetry, a.listSettle = time.Millisecond, 50*time.Millisecond
+		f.firstListDelay, f.emptyLists = 100*time.Millisecond, 3
+		f.add("vendor", "Vendor", keyMethod)
+		if err := a.setCredential(context.Background(), "vendor", "vendor:key", "sk-new", nil); err != nil {
+			t.Errorf("[P23] a sign-in after a slow cold start: %v", err)
+		}
+	})
+	// A list still empty when the settle time ends stands.
+	t.Run("stays empty", func(t *testing.T) {
+		a, f, _ := newFakeAuth(t)
+		a.listRetry, a.listSettle = time.Millisecond, 20*time.Millisecond
+		f.emptyLists = 1 << 20
+		f.add("vendor", "Vendor", keyMethod)
+		err := a.setCredential(context.Background(), "vendor", "vendor:key", "sk-new", nil)
+		if err == nil || !strings.Contains(err.Error(), `opencode has no provider "vendor"`) {
+			t.Errorf("[P23] a sign-in on a list that never fills = %v, want no provider", err)
+		}
+		if got := len(f.sent()); got < 3 {
+			t.Errorf("[P23] %d request(s); the empty list was not read again", got)
+		}
+	})
 }
 
 // TestACPAuthStatusIsSmall: status lists the configured integrations and those
@@ -515,7 +598,7 @@ func TestACPProviderWiresAuth(t *testing.T) {
 		t.Errorf("catalog: %v", err)
 	}
 	s, _ := acptest.Start(t, p, acptest.Options{Replies: map[string]string{
-		"initialize": `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.2.3"},"agentCapabilities":{"loadSession":true}}`,
+		"initialize": `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.4.4"},"agentCapabilities":{"loadSession":true}}`,
 	}})
 	acptest.Drain(s)
 	if err := p.SetCredential(context.Background(), "vendor", "vendor:key", "sk-new", nil); err != nil {

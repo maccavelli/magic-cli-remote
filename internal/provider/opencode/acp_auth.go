@@ -63,6 +63,11 @@ const (
 	// It runs apart from its caller, so a cold start (up to two minutes, A6)
 	// that outlasts a short caller still finishes and serves the next one.
 	acpListBound = 3 * time.Minute
+	// acpListSettle bounds how long an empty list is read again while a
+	// location's plugins activate (0255 MADR F12); acpListRetry is the wait
+	// between reads.
+	acpListSettle = 10 * time.Second
+	acpListRetry  = 250 * time.Millisecond
 	// acpCancelTimeout bounds cancelling an OAuth attempt.
 	acpCancelTimeout = 10 * time.Second
 )
@@ -84,6 +89,10 @@ type acpAuth struct {
 	log   *slog.Logger
 	// restart restarts the provider's open sessions at their next idle point.
 	restart func(notice string)
+	// listRetry is the wait between lists while a location's plugins
+	// activate, and listSettle how long empty lists are read again; zero is
+	// acpListRetry and acpListSettle. Tests shorten them.
+	listRetry, listSettle time.Duration
 }
 
 // integration is Integration.Info.
@@ -191,23 +200,54 @@ func (a *acpAuth) call(ctx context.Context, method, path string, body, out any) 
 	return nil
 }
 
-// list reads every integration. It is the call that waits for plugin
-// activation, so it comes first in every operation. It runs apart from ctx,
-// which only bounds the wait for it.
+// list reads every integration, once plugins have activated, so it comes first
+// in every operation. It runs apart from ctx, which only bounds the wait for
+// it.
+//
+// opencode 2.2.3's list waited for activation; 2.4.4's does not
+// (packages/server/src/handlers/integration.ts:53-56 at v2.4.4, commit
+// bcaf561d94), and a location's first lists answer empty until activation
+// ends, about two seconds on a probe (0255 MADR F12). So an empty list is read
+// again, every listRetry, until it is not, or acpListSettle has passed since
+// the first empty answer, when the empty list stands.
 func (a *acpAuth) list(ctx context.Context) ([]integration, error) {
 	type result struct {
 		list []integration
 		err  error
 	}
+	retry, settleFor := a.listRetry, a.listSettle
+	if retry <= 0 {
+		retry = acpListRetry
+	}
+	if settleFor <= 0 {
+		settleFor = acpListSettle
+	}
 	done := make(chan result, 1)
 	go func() {
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), acpListBound)
 		defer cancel()
-		var out struct {
-			Data []integration `json:"data"`
+		// The settle time counts from the first empty answer: the first call
+		// may start the control plane, and a cold start must not use it up.
+		var settle time.Time
+		for {
+			var out struct {
+				Data []integration `json:"data"`
+			}
+			err := a.call(lctx, http.MethodGet, "/api/integration", nil, &out)
+			if settle.IsZero() {
+				settle = time.Now().Add(settleFor)
+			}
+			if err != nil || len(out.Data) > 0 || !time.Now().Before(settle) {
+				done <- result{out.Data, err}
+				return
+			}
+			select {
+			case <-time.After(retry):
+			case <-lctx.Done():
+				done <- result{nil, lctx.Err()}
+				return
+			}
 		}
-		err := a.call(lctx, http.MethodGet, "/api/integration", nil, &out)
-		done <- result{out.Data, err}
 	}()
 	select {
 	case r := <-done:

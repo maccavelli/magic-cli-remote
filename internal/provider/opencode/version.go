@@ -6,8 +6,10 @@ package opencode
 const MinVersion = "2.1.0"
 
 // KnownGoodVersion is the OpenCode release the provider was checked against:
-// G1's recording in testdata/wire/2.2.3 (0214 MADR amendment A, A1).
-const KnownGoodVersion = "2.2.3"
+// the release capture's recording in testdata/wire/2.4.4, made by
+// capture_opencode_test.go (0255 MADR AD5). testdata/wire/2.2.3, G1's
+// recording (0214 MADR amendment A, A1), stays as history.
+const KnownGoodVersion = "2.4.4"
 
 // UpgradeURL is where a too-old engine's refusal sends the operator.
 const UpgradeURL = "https://opencode.ai/v2/install"

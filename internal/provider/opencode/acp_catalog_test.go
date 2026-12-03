@@ -36,6 +36,33 @@ func TestACPModelsFromOptionGroupsByVendor(t *testing.T) {
 	}
 }
 
+// TestModelLabelDropsEitherVendorPrefix pins 0255 MADR row P13 (F2): opencode
+// 2.4.4 names a model "<provider name> / <model name>"
+// (packages/cli/src/acp/config-option.ts:36 at v2.4.4), 2.2.3 named it
+// "<providerID>/<model name>"; either way the label is the model's name.
+func TestModelLabelDropsEitherVendorPrefix(t *testing.T) {
+	got := acpModelsFromOption([]picker.Option{
+		{ID: "opencode/deepseek-v4.1-flash-free", Label: "OpenCode Zen / DeepSeek V4.1 Flash Free"},
+		{ID: "anthropic/claude-fable-5", Label: "Anthropic / Claude Fable 5"},
+		{ID: "openrouter/particle-ai/particle-1", Label: "openrouter/Particle 1"},
+		{ID: "anthropic/foo-bar", Label: "anthropic/Foo / Bar"},
+		{ID: "bare", Label: "Bare"},
+	})
+	want := []struct{ group, label string }{
+		{"opencode", "DeepSeek V4.1 Flash Free"},
+		{"anthropic", "Claude Fable 5"},
+		{"openrouter", "Particle 1"},
+		// The 2.2.3 form's own " / " is the model's name, not a prefix.
+		{"anthropic", "Foo / Bar"},
+		{"", "Bare"},
+	}
+	for i, w := range want {
+		if got[i].Group != w.group || got[i].Label != w.label {
+			t.Errorf("[P13] option %d = %q in %q, want %q in %q", i, got[i].Label, got[i].Group, w.label, w.group)
+		}
+	}
+}
+
 // TestACPModelProvidersGroupsConnected pins D7 as amended at P6c: a vendor
 // whose models the option lists is connected, with its name from the
 // integration list; every other integration but an MCP server's is not
@@ -111,7 +138,7 @@ func TestACPProviderCatalog(t *testing.T) {
 	}
 
 	s, _ := acptest.Start(t, p, acptest.Options{Replies: map[string]string{
-		"initialize": `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.2.3"},"agentCapabilities":{"loadSession":true}}`,
+		"initialize": `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.4.4"},"agentCapabilities":{"loadSession":true}}`,
 		"session/new": `{"sessionId":"agent-1","configOptions":[{"type":"select","id":"model","name":"Model","category":"model",
 		  "currentValue":"openrouter/b","options":[{"value":"opencode/a","name":"opencode/A"},
 		  {"value":"openrouter/b","name":"openrouter/B"},{"value":"openrouter/c","name":"openrouter/C"}]}]}`,

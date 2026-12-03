@@ -1,7 +1,7 @@
 package opencode_test
 
-// The OpenCode ACP Spec on G1's recording (0214 PLAN P4 step 6): the handshake
-// and session/new answers opencode 2.2.3 sent, its child updates, and its
+// The OpenCode ACP Spec on the pinned recording (0214 PLAN P4 step 6; 0255
+// MADR AD6): the handshake and session/new answers opencode 2.4.4 sent, its child updates, and its
 // retry markers (transcribed from source, as acp_frames_test.go explains).
 
 import (
@@ -49,7 +49,7 @@ const (
 
 // g1SessionID is the session id G1's session/new answered with. The fixture
 // agent's frames name "agent-1", so startACP answers with that instead.
-const g1SessionID = "ses_e66d650b4ffeqRlyXifkffmAqI"
+const g1SessionID = "ses_dc338eb84ffeyrhphKNm5ZuVkx"
 
 // through sends a mode update after what the test sent and returns every event
 // before it: the agent's lines before it have then been handled.
@@ -88,8 +88,8 @@ func startACP(t *testing.T, opts provider.StartOptions) (provider.Session, *acpt
 }
 
 // TestACPSpecAdvertisesD1sCapabilities: initialize advertises 0214 MADR D1's
-// client capabilities, the child-session flag among them, and G1's engine,
-// 2.2.3, is accepted.
+// client capabilities, the child-session flag among them, and the recorded
+// engine, 2.4.4, is accepted.
 func TestACPSpecAdvertisesD1sCapabilities(t *testing.T) {
 	_, a := startACP(t, provider.StartOptions{})
 	caps, _ := a.ParamsFor("initialize")["clientCapabilities"].(map[string]any)
@@ -144,18 +144,18 @@ func startOnInitialize(t *testing.T, result string) error {
 
 // TestACPSpecRefusesA1xEngine pins 0214 MADR D3 on G1's initialize answer: the
 // same answer from a 1.x engine, or with no version, is refused with the
-// version found and the install link; 2.2.3 is accepted.
+// version found and the install link; 2.4.4 is accepted.
 func TestACPSpecRefusesA1xEngine(t *testing.T) {
 	init := g1Result(t, g1Initialize)
-	if !strings.Contains(init, `"version":"2.2.3"`) {
-		t.Fatalf("G1's initialize names no 2.2.3: %s", init)
+	if !strings.Contains(init, `"version":"2.4.4"`) {
+		t.Fatalf("the recorded initialize names no 2.4.4: %s", init)
 	}
 	if err := startOnInitialize(t, init); err != nil {
 		t.Fatalf("G1's own engine was refused: %v", err)
 	}
 	for _, c := range []struct{ name, result, version string }{
-		{"1.x", strings.Replace(init, `"version":"2.2.3"`, `"version":"1.18.26"`, 1), "1.18.26"},
-		{"no version", strings.Replace(init, `,"agentInfo":{"name":"OpenCode","version":"2.2.3"}`, ``, 1), "no version"},
+		{"1.x", strings.Replace(init, `"version":"2.4.4"`, `"version":"1.18.26"`, 1), "1.18.26"},
+		{"no version", strings.Replace(init, `,"agentInfo":{"name":"OpenCode","version":"2.4.4"}`, ``, 1), "no version"},
 	} {
 		err := startOnInitialize(t, c.result)
 		if err == nil {
@@ -192,7 +192,7 @@ func TestACPChildUpdatesFillTheSubagentPanel(t *testing.T) {
 	if len(last) != 1 {
 		t.Fatalf("subagent panel = %+v, want one child", last)
 	}
-	if c := last[0]; c.ID != "ses_e66d632ceffe6uZEzR7BHXFDuM" || c.Task != "Read README first line" ||
+	if c := last[0]; c.ID != "ses_dc33898d4ffetRRGh31X79qhVd" || c.Task != "Read first line of README" ||
 		c.Status != event.SubagentStatusCompleted {
 		t.Errorf("child = %+v, want G1's child, its title, completed", c)
 	}

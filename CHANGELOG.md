@@ -9,8 +9,23 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- OpenCode 2.4.4 is now the version the OpenCode provider was checked against, by a new capture of its wire; 2.1.0
+  stays the minimum. On 2.4.4 the daemon logs the engine's version instead of a drift warning. See
+  [0255-MADR-re-pin-opencode-to-2.4.4.md](docs/decisions/0255-MADR-re-pin-opencode-to-2.4.4.md).
+
 ### Fixed
 
+- On OpenCode 2.4.4 the phone's model picker shows each model by its own name. 2.4.4 names a model
+  "provider / model", and the daemon removed only the older "provider/" form, so labels read like
+  "OpenCode Zen / DeepSeek V4.1 Flash Free" under the vendor's own heading. See
+  [0255-MADR-re-pin-opencode-to-2.4.4.md](docs/decisions/0255-MADR-re-pin-opencode-to-2.4.4.md) (F2).
+- On OpenCode 2.4.4 an OpenCode sign-in from the phone, and its list of providers, work the first time. 2.4.4 answers
+  an empty provider list for about two seconds after it starts serving a project, where 2.2.3 waited; in that window
+  the daemon refused a sign-in with "opencode has no provider" and showed no providers. It now reads the list again
+  until it fills, for up to ten seconds from its first empty answer. See
+  [0255-MADR-re-pin-opencode-to-2.4.4.md](docs/decisions/0255-MADR-re-pin-opencode-to-2.4.4.md) (F12).
 - A tool that an ACP agent (gobble, grok, OpenCode and any other ACP engine) reports as running now shows its spinner
   on the phone. The daemon used to pass ACP's `in_progress` status through unchanged, which is outside the protocol's
   `tool_status` vocabulary, and the phone shows a spinner only for `running` or `pending`. It now sends `running`. See

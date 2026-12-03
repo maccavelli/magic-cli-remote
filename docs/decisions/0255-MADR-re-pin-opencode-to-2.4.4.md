@@ -79,7 +79,7 @@ differently, and what it means for Magic:
 | :--- | :--- | :--- |
 | F1 | `initialize` adds `_meta: {steering: {supported: true}}` (`service.ts:153`); `agentInfo.version` is 2.4.4 | none; the version check reads `agentInfo.version` |
 | F2 | the model option's display name is `"<provider name> / <model name>"` (`config-option.ts:36`), not `"<providerID>/<model name>"` (v2.2.3 `:34`) | **a defect**: `acpModelsFromOption` strips only `"<vendor>/"` (`internal/provider/opencode/acp_catalog.go:26-33`), so the phone's picker would label models "OpenCode Zen / …" inside the vendor group |
-| F3 | `available_commands_update` also lists skills that no command claims (`config-option.ts:77`) | the phone shows them as agent commands; an isolated home has none |
+| F3 | `available_commands_update` also lists skills that no command claims (`config-option.ts:77`) | the phone shows them as agent commands; ~~an isolated home has none~~ an isolated home is not empty of them: the 2.4.4 recording lists `init`, `review`, `goal`, `automation`, `compact`, `opencode`, `report` and `browser` (Amendment A) |
 | F4 | `session/close` deletes a session that was never prompted (`service.ts:252`) | `acpagent` sends `session/close` at teardown (`acpagent/session.go:1432-1449`), so an unprompted Magic session is gone from the engine afterwards |
 | F5 | a rename now arrives as `session_info_update` with `title` (`sessions.ts:85`) | already handled; `acpagent` reads `session_info_update` |
 | F6 | a permission request drops `allow_always` when the engine cannot save it (`permission.ts:70`) | `acpagent`'s auto-allow takes `allow_once` first (`acpagent/session.go:2808`); no change |
@@ -209,7 +209,7 @@ Status: `decided`, `out of scope`, or `open`.
 | P5 | the free model is not in 2.4.4's model option | the capture stops naming the model; the PLAN stops | `TestCaptureOpencodeRelease` | — | decided |
 | P6 | a turn ends other than `end_turn`, or the quota answers `-32603` | the capture fails; nothing is written as a fixture | `TestCaptureOpencodeRelease` | — | decided |
 | P7 | the recording's contents | five turns' frames: G1's four plus the image turn, including one `tool_call_update` with an `image` block | `TestRecordingCoversTheScript` (offline, reads the fixture) | delete the image frame on a copy | decided |
-| P8 | identifiers in the recording | none: `TestCommittedFixturesCarryNoIdentifiers` passes; the review's counts are in the PLAN | `TestCommittedFixturesCarryNoIdentifiers` (existing) | plant the account name in a copy | decided |
+| P8 | identifiers in the recording | none: `TestCommittedFixturesCarryNoIdentifiers` passes; the review's counts are in the PLAN | `TestCommittedFixturesCarryNoIdentifiers` (existing); `TestCaptureScrubReplacesTheAccountName` (new) | ~~plant the account name in a copy~~ the scrub made a no-op; an email address in a copy of the fixture (Amendment A, D3) | decided |
 | P9 | `KnownGoodVersion`, the fixture directory and the recording's `initialize` version | all 2.4.4 | `TestKnownGoodVersionHasFixture` (new) | set the constant to 2.4.3 | decided |
 | P10 | `meta.json` | names 2.4.4, the frame count on disk and the capture test | `TestKnownGoodVersionHasFixture` | off-by-one frame count | decided |
 | P11 | `acp_frames_test.go`, `acp_spec_test.go` on the new recording | pass; each change of expectation cited to an F row | the files' existing tests | point them back at 2.2.3 with 2.4.4 expectations | decided |
@@ -303,3 +303,54 @@ Outcome.
   (`acpagent/session.go:1432-1449`). A record of its own decides what Magic
   does about it.
 * Steering (F9), if Magic ever offers it.
+
+### Amendment A, 2026-12-03: the capture's project, local traces, and P8's plant (PLAN Deviations 1 to 3)
+
+The owner's rulings, quoted exactly with their option text:
+
+| # | Ruling | Option text | Effect |
+| :--- | :--- | :--- | :--- |
+| D1 | "Drop git from the capture project and re-capture once (Recommended)" | "Nothing in the script needs git; ~40 s of free-model turns; the fixture changes once." | the capture's project is not a git repository; the repository guard `TestNoTestResolvesABareBinaryName` passes |
+| D2 | "Re-capture with Ollama hidden, add a temp-path check (Recommended)" | "Done in the same re-capture as the git fix; ~1 h; your local model list stays out of the repo." | rows P20 and P21 |
+| D3 | "Accept those two breaks; amend the row (Recommended)" | "One row edit." | row P8's plant, as struck and amended above |
+
+F3's statement that an isolated home lists no skills is corrected above: the recording lists eight
+commands. Magic is unchanged by it (row P16).
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P20 | the capturing host runs a local Ollama | the isolated home's `opencode.json` sets `disabled_providers: ["ollama"]` (a `provider.use` deny policy, `packages/core/src/config/normalize.ts:464-471` at v2.4.4); a no-prompt probe on 2026-12-03 saw 8 Ollama options without it and 0 with it, across three samples 25 s apart; the owner's Ollama is not touched. A recording that still lists one is not kept | `TestRecordingCarriesNoLocalTraces`, `TestCaptureTracesFindsLocalPaths`, `TestCaptureConfigHidesOllama` (new); the capture | an Ollama option in a copy of the fixture; the config disabling another provider | decided |
+| P21 | a frame holds a temporary path (~~`/var/folders/`, `/tmp/`, `/private/var/`, a Windows `AppData\Local\Temp` or `%TEMP%`~~ as amended by Amendment B), whole or split across chunks | the capture fails and keeps no recording; the committed recording holds none | `TestRecordingCarriesNoLocalTraces`, `TestCaptureTracesFindsLocalPaths` (new); the capture | a `/var/folders/` fragment in a copy of the fixture | decided |
+
+### Amendment B, 2026-12-03: a fixed neutral capture home (PLAN Deviation 4)
+
+The re-capture under Amendment A found the project's real temporary path in a child session's text,
+split across chunks, so wirecap could not redact it. The owner's ruling, quoted exactly: "Run the
+capture in a fixed neutral path (e.g. /tmp/mcremote-opencode-capture); check flags only identifying
+temp paths (Recommended)". Option text: "Any echoed path is a known non-identifying string; narrows the
+/tmp/ part of the check; re-capture once."
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P21, amended | a frame holds an identifying temporary path: `/var/folders/` (so `/private/var/folders/`), a Windows user `AppData\Local\Temp` in any spelling, `%TEMP%` or `%TMP%`, or a `/tmp/` path that is not the fixed capture home `/tmp/mcremote-opencode-capture` (a piece of the home's name that ends its JSON string counts as the home) | the capture fails and keeps no recording; the committed recording holds none | `TestRecordingCarriesNoLocalTraces`, `TestCaptureTracesFindsLocalPaths` | a `/var/folders/` fragment, and another `/tmp/x` path, each in a copy of the fixture; a name that only starts with the home's | decided |
+| P22 | the capture's home | the fixed path `/tmp/mcremote-opencode-capture`, made by the capture and removed when it ends, with the engine's `TMPDIR` inside it; a capture refuses to start when the path exists, so two runs never share it | `TestCaptureRefusesAnExistingHome` (new) | accept an existing home | decided |
+
+### Amendment C, 2026-12-03: two engine changes the live pins found (PLAN Deviation 5)
+
+`make live-opencode` on 2.4.4 failed two live pins of 2.2.3 behaviour. The owner's ruling, quoted
+exactly: "Probe first (race or real change?), then fix both inside 0255 (Recommended)". Option text:
+"One live probe, then re-pin the two live tests and fix the sign-in order if needed, with tests; ~1–2 h;
+0255 lands with live-opencode green."
+
+Two facts added to the table under Context:
+
+| # | Change (v2.4.4 file:line) | Effect on Magic |
+| :--- | :--- | :--- |
+| F12 | `GET /api/integration` no longer waits for plugin activation: 2.2.3's handler began with `yield* Plugin.awaitActivation`, 2.4.4's does not (`packages/server/src/handlers/integration.ts:53-56`; commit `bcaf561d94`, "stop waiting for plugins in request handlers"). A probe on this Mac (isolated home, no credential): a new location's first list answered `n=0`, and from 2 s on `n=335`, in two locations; `integration.get` answered 404 then 200 | **a defect**: `acp_auth.go`'s list-first order took the empty list as the answer, so in that window a phone sign-in failed ("opencode has no provider") and status and the catalog listed no vendor |
+| F13 | `opencode` exits 143 on SIGTERM where 2.2.3 exited 130: it remembers a SIGTERM and maps the runtime's 130 to 143 (`packages/cli/src/index.ts:119-122, 190`; commit `a950fa2741`) | none in Magic; the live pin of `serve --stdio`'s exit code |
+
+| # | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P23 | an auth operation (sign-in, status, catalog) while a location's lists answer empty (F12) | the list is read again every 250 ms until it is not empty, for up to 10 s ~~;~~ counted from the first empty answer, so a control plane's cold start does not use them up (delta review, 2026-12-03); then the operation runs on the full list. An empty list after 10 s stands, and costs every operation those 10 s (a follow-up decides whether to remember an activation) | `TestACPAuthWaitsForAnActivatedList` (new; subtests for a slow cold start and a list that stays empty) | stop re-reading an empty list; start the 10 s at the request | decided |
+| P24 | `serve --stdio` gets SIGTERM (F13) | exit 143 | `TestLiveV2ServeStdioLease` (live, re-pinned) | — (seen failing on 2.4.4 at 130) | decided |
+| P25 | a new location's integration list on 2.4.4 (F12) | empty at first, then full within 10 s | `TestLiveV2IntegrationsWaitForActivation` (live, re-pinned) | — (seen failing on 2.4.4: "the list is empty") | decided |

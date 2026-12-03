@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // madeUpKey is shaped like an OpenRouter key and is not one.
@@ -23,9 +24,10 @@ const madeUpKey = "sk-or-v1-00000000000000000000000000000000"
 
 // TestLiveV2IntegrationsWaitForActivation: in a location not used before,
 // integration.get answers 404 for an integration that exists until plugins
-// have activated there, and only the list waits for that. After a list, get
-// answers, a connect adds a credential, and the credential's removal shows in
-// get.
+// have activated there. On 2.2.3 the list waited for that; on 2.4.4 it does
+// not, and answers empty until activation ends (0255 MADR F12), so it is read
+// until it fills, as acp_auth.go's list does. After that, get answers, a
+// connect adds a credential, and the credential's removal shows in get.
 func TestLiveV2IntegrationsWaitForActivation(t *testing.T) {
 	h := newV2Home(t)
 	c := startV2Control(t, h)
@@ -70,13 +72,21 @@ func TestLiveV2IntegrationsWaitForActivation(t *testing.T) {
 	}
 
 	q = at("warm")
-	st, _, raw := c.do("GET", "/api/integration"+q, nil, true)
-	if st != http.StatusOK {
-		t.Fatalf("GET /api/integration: %d %s", st, raw)
+	var reads int
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(250 * time.Millisecond) {
+		reads++
+		st, _, raw := c.do("GET", "/api/integration"+q, nil, true)
+		if st != http.StatusOK {
+			t.Fatalf("GET /api/integration: %d %s", st, raw)
+		}
+		if list, _ := data(raw).([]any); len(list) > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("[P25] the list was still empty after %d reads over 10 s: %s", reads, raw)
+		}
 	}
-	if list, _ := data(raw).([]any); len(list) == 0 {
-		t.Fatalf("the list is empty: %s", raw)
-	}
+	t.Logf("the list filled on read %d", reads)
 	if got := credentials(q); len(got) != 0 {
 		t.Fatalf("a new home holds credentials: %v", got)
 	}

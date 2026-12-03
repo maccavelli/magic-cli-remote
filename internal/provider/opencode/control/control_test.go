@@ -144,7 +144,7 @@ func runFakeServe() {
 			case "old":
 				jsonOut(w, http.StatusOK, `{"data":{"version":"1.18.26"}}`)
 			default:
-				jsonOut(w, http.StatusOK, `{"data":{"version":"2.2.3"}}`)
+				jsonOut(w, http.StatusOK, `{"data":{"version":"2.4.4"}}`)
 			}
 		case "/api/chatty":
 			// More than a pipe holds: it blocks unless stdout is drained.
@@ -303,8 +303,8 @@ func TestStartsOnFirstUse(t *testing.T) {
 	if got := strings.Join(ls[0].Argv, " "); got != "serve --stdio --port 0" {
 		t.Errorf("argv = %q, want serve --stdio --port 0", got)
 	}
-	if v := f.p.Version(); v != "2.2.3" {
-		t.Errorf("version = %q, want 2.2.3", v)
+	if v := f.p.Version(); v != "2.4.4" {
+		t.Errorf("version = %q, want 2.4.4", v)
 	}
 }
 
@@ -823,7 +823,7 @@ func TestPasswordIsNotCaptured(t *testing.T) {
 		}
 		return nil
 	})
-	if !strings.Contains(all.String(), "2.2.3") {
+	if !strings.Contains(all.String(), "2.4.4") {
 		t.Fatalf("nothing was captured; the test proves nothing")
 	}
 	if strings.Contains(all.String(), pw) || strings.Contains(all.String(), base64.StdEncoding.EncodeToString([]byte(basicUser+":"+pw))) {

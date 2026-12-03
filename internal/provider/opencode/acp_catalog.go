@@ -21,14 +21,21 @@ import (
 // opencode.json in plain text, and the control plane refuses them.
 
 // acpModelsFromOption groups the option's values by vendor. A value is
-// "<vendor>/<model>", and its name repeats the vendor ("anthropic/Claude
-// Fable 5"), which the label drops.
+// "<vendor>/<model>", and its name repeats the vendor, which the label drops:
+// 2.2.3 wrote "<vendor>/<model name>" ("anthropic/Claude Fable 5"), and 2.4.4
+// writes "<provider name> / <model name>" ("OpenCode Zen / DeepSeek V4.1
+// Flash Free"; packages/cli/src/acp/config-option.ts:36 at v2.4.4; 0255 MADR
+// F2).
 func acpModelsFromOption(opts []picker.Option) []picker.Option {
 	out := make([]picker.Option, 0, len(opts))
 	for _, o := range opts {
 		if vendor, _, ok := strings.Cut(o.ID, "/"); ok && vendor != "" {
 			o.Group = vendor
-			o.Label = strings.TrimPrefix(o.Label, vendor+"/")
+			if label, ok := strings.CutPrefix(o.Label, vendor+"/"); ok {
+				o.Label = label
+			} else if _, name, ok := strings.Cut(o.Label, " / "); ok && strings.TrimSpace(name) != "" {
+				o.Label = name
+			}
 		}
 		out = append(out, o)
 	}

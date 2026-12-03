@@ -356,7 +356,7 @@ func TestACPSpecWantsTheRealPath(t *testing.T) {
 // shell only when the operator permits it.
 func TestACPProviderOffersUndoAndShell(t *testing.T) {
 	replies := map[string]string{
-		"initialize":  `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.2.3"},"agentCapabilities":{"loadSession":true}}`,
+		"initialize":  `{"protocolVersion":1,"agentInfo":{"name":"OpenCode","version":"2.4.4"},"agentCapabilities":{"loadSession":true}}`,
 		"session/new": `{"sessionId":"ses_1"}`,
 	}
 	for _, allow := range []bool{false, true} {
