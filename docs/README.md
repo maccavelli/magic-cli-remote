@@ -495,6 +495,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0252 | REPORT | JSONL streams and a canonical event schema across the providers and the phone | [0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md](../docs/reports/0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md) |
 | 0253 | MADR | Remove the linux/arm64 and windows/arm64 build targets | [0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
 | 0253 | PLAN | Implement removing the linux/arm64 and windows/arm64 build targets | [0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
+| 0254 | MADR | Restore or retire the `artifact` event | [0254-MADR-restore-or-retire-the-artifact-event.md](decisions/0254-MADR-restore-or-retire-the-artifact-event.md) |
+| 0254 | PLAN | Implement restoring the `artifact` event from ACP tool images | [0254-PLAN-restore-or-retire-the-artifact-event.md](decisions/0254-PLAN-restore-or-retire-the-artifact-event.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…
