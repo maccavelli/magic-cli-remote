@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/chat/chat_models.dart';
 import '../data/chat/transcript_cache.dart';
 import '../data/chat/transcript_reducer.dart';
+import '../data/protocol/wire_gen.dart' show wireBatchable;
 import 'app_providers.dart';
 
 export '../data/chat/chat_models.dart';
@@ -53,22 +54,10 @@ SessionTranscript _publish(SessionTranscript t) =>
 /// — five parallel calls measured six commits where the text path takes one
 /// (MADR 0042 D2). The 32ms delay before the first card appears is the same one
 /// streamed text already accepts.
-bool _isBatchableEvent(SessionEvent ev) {
-  switch (ev.type) {
-    case 'assistant_message_chunk':
-    case 'thought_chunk':
-    case 'tool_call':
-    case 'tool_call_update':
-    case 'usage_update':
-    case 'plan':
-    case 'identified_plan':
-    case 'available_commands':
-    case 'remote_commands':
-      return true;
-    default:
-      return false;
-  }
-}
+///
+/// The set is generated from the schema's `x-mcr-batch` (0251 MADR AD74, row
+/// G5a); `wire_tables_test.dart` pins it to the nine types above.
+bool _isBatchableEvent(SessionEvent ev) => wireBatchable.contains(ev.type);
 
 /// Streaming text runs that [_foldChunks] may merge. Replay events are excluded
 /// so the per-event replay guard in [TranscriptsNotifier._flushSession] keeps

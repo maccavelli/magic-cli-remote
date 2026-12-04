@@ -1945,3 +1945,146 @@ the coordinator's check.
 **P4 committed, 2026-12-03: master `9aad31d5`.** The coordinator's clean-clone gate passed: records, the Go and Dart
 drift checks, test-scripts, preflight with 1,837 Flutter tests, and the home-path guard. P5 waits for 0254, which
 restores `artifact` and supersedes AD59 and S6x, then starts with its re-ground on top of 0254.
+
+#### P5 re-ground and missing-cases review, 2026-12-03: stopped before code on open cases
+
+Re-grounded at `95a286fa`, which has 0254 (Amendment U) and 0255 on top of P4.
+
+What still holds:
+* `_isBatchableEvent` (`apps/mobile/lib/state/transcripts_notifier.dart:56-71`) lists the nine types the schema
+  marks `x-mcr-batch`.
+* `TestOpKeywordsMatchTheReducers` and `testdata/wire-ops.json` are unchanged.
+* `identified_plans_test.dart` exists.
+* 0254 changed seven lines of `wire_gen.dart` (the `artifact` frame) and none of P5's code.
+
+The app parses events at `mcremote_client.dart:2984`, `:3519-3521`, `:3578-3580` and `:3614`, each from a
+`jsonDecode` map. Open, for the owner:
+
+1. **The swap's input.** `SessionEvent.fromJson` receives `jsonDecode` maps, where numbers are `num`. The generated
+   readers take `WireNumber`, so a swapped type would lose every number (`seq`, counts). Options:
+   1. **(Recommended)** The generated readers also accept a `num`. Text-keeping holds wherever `wireDecode` was used,
+      and P13, which needs exact text for the hash, moves the client onto `wireDecode`. Cost: one reader change.
+   2. Move the client onto `wireDecode` now, at the four call sites. Cost: P13's client work pulled forward.
+   3. Re-encode each map and decode it with `wireDecode`. Cost: a second parse per frame.
+2. **A wrongly typed field.** `SessionEvent.fromJson` throws (`as String?`), but the generated parser gives null for
+   that one field. Options:
+   1. **(Recommended)** Lenient. A swapped type keeps the rest of the frame, as D7's "open on receipt, never throws"
+      says, and a test pins it. Cost: a behaviour change on malformed frames.
+   2. Keep today's throw for swapped types. Cost: generated code that throws, against D7.
+   3. Lenient, but counted in diagnostics. Cost: P8's counter pulled forward.
+3. **D2 has no oracle.** D2 compares the Dart reducer's fold with `state.json`, but no corpus case has a
+   `state.json`; K2 and the fold arrive in P10. Options:
+   1. **(Recommended)** At P5, D2 folds each corpus case through the reducer twice, by the hand parser and by the
+      swapped path, and the two transcript states must be equal (D5's "the swap changes nothing"). `state.json`
+      stays with K2 in P10.
+   2. Write the `state.json` files now. Cost: P10's Go fold pulled forward.
+   3. Move D2 to P10. Cost: the swap lands with only D1's per-event parity.
+4. **S4a's Dart half (`wire_tables_test.dart`) has no defined check.** Comparing a generated op table with
+   `testdata/wire-ops.json` would repeat the Go half. Options:
+   1. **(Recommended)** Generate `wireOps`, `wireKeys` and `wireBatchable` in `wire_gen.dart`. For each of the nine
+      swapped types, drive `TranscriptsNotifier` with two frames and assert the fold the op names: `replace` drops
+      the old list; `upsert` by key keeps others; S4b's absent list keeps the old one. Also assert DC1's "transcript
+      unchanged" for `diagnostics_changed`. The other types get theirs in P6. Cost: a behavioural test per type.
+   2. Compare the generated table with `wire-ops.json`. Cost: a duplicate of the Go half.
+   3. Move S4a's Dart half to P10.
+5. **G5a's shape.** Options:
+   1. **(Recommended)** `_isBatchableEvent` reads the generated `wireBatchable`, and `wire_tables_test.dart` pins it
+      to today's nine types.
+   2. Keep the hand-written switch and test it against the generated set, which needs `@visibleForTesting`.
+   3. Both.
+6. **The row count.** Amendment U says "Rows now: 187 live", but Amendment T left 201 and U amends two in place.
+   Options:
+   1. **(Recommended)** Correct the count to 201 with a dated note.
+   2. Recount every live row.
+   3. Leave it.
+
+Not open:
+* D3's `identified_plans_test.dart` half passes today; after the swap it runs through the generated path.
+* Plants on op or batch keywords edit `wire_gen.dart`'s generated tables directly, because a schema-only plant never
+  reaches the Dart test.
+* Every Flutter run goes under `timeout -k 30 1800`.
+* The Mac, Linux and laptop hosts are as in P4.
+
+#### Deviation entry, 2026-12-03: P5's cases ruled (MADR Amendment V); P5 amended
+
+The owner's rulings, quoted exactly:
+1. "Move the four app call sites onto the exact-text decoder now". "Pulls P13's client work forward."
+2. "Stay lenient (never throws on receipt), pinned by a test (Recommended)".
+3. "Fold each corpus case through both parsers; require equal transcript state (Recommended)".
+4. "Generate the op/key/batch tables in Dart and test each swapped type's merge rule through the reducer
+   (Recommended)".
+5. "The app reads the generated batchable set; a test pins it to today's nine (Recommended)".
+
+**The sixth case** was a fact. `scripts/count_record_rows.py` (new, with `count_record_rows_test.py`) counted 199
+live rows before Amendment V and 207 after it. (Its first version gave 200 and 208; the review found that it missed
+S5, struck in its Condition cell.) Amendment U's "187" is corrected in place.
+
+**From P13** (MADR AD70): no row moves whole. P5 takes the receive side of AD25 and AD64: the four call sites decode
+with `wireDecode`. P13 keeps X3, X4, X4a, X5a, X5b, X12, the hash encoder and the hash.
+
+**P5, amended.** Rows: W28, CS1 to CS4, FB1, LN1, D2, S4a and S4b (Dart), G5a, D3 (`identified_plans_test.dart`
+half), RC1.
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | RC1 | The counter and its test (done with this entry) |
+| 2 | S4a, G5a | `wireOps`, `wireKeys` and `wireBatchable` generated; `_isBatchableEvent` reads `wireBatchable` |
+| 3 | AD70, LN1, FB1 | `wire_frames.dart`: `decodeFrame` (with its fallback) and `sessionEventFromWire`; `Envelope.wirePayload` |
+| 4 | CS1 to CS4 | The four call sites move onto the facade |
+| 5 | all | `wire_frames_test.dart`, `wire_tables_test.dart`, and D2's fold case in `wire_corpus_test.dart`, red first |
+| 6 | docs | `AGENTS.md` and `docs/architecture.md`'s generated-code notes; `apps/mobile/docs/architecture.md`; `CHANGELOG.md` (a malformed field of the nine keyed types no longer loses its event) |
+
+Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `test/wire_gen_parity_test.dart`,
+`test/wire_corpus_test.dart`, `test/wire_tables_test.dart`, `test/wire_frames_test.dart`,
+`test/identified_plans_test.dart` and `test/ws_compression_test.dart`, exit 0. Then:
+* E-gen-go, E-gen-dart, E-dart, E-py and E-rec;
+* E-plant for each row, with by-design overlaps cited per AD67 and its 2026-12-03 extension;
+* `make ci-windows` on the laptop;
+* `make preflight` on this Mac and on the Linux machine, under `timeout`;
+* one `code-reviewer` pass.
+
+#### P5 built, 2026-12-04: the build, the branch audit, the review, the plants and the gates
+
+**Build.** Steps 1 to 6 as tabled.
+* The new tests were red first: they would not compile against the missing tables, facade and helpers.
+* The S4a scenarios infer each type's fold from the reducer and compare it with `wireOps` and `wireKeys`.
+* The call-site tests drive a local TLS daemon. They prove the call site through `wireTreeReads`, and AD71 through
+  the lenient frame.
+
+**Branch audit.** Coverage of the changed code, run on the Linux machine:
+* `wire_frames.dart`: every line hit.
+* The client's four sites and `Envelope`: every new branch hit, after two tests were added (a live event sent as
+  the bare payload; an envelope with no tree or no object payload).
+* The lines still unhit there are older code: the `else if (e is Map)` arms and error paths.
+
+**Review (code-reviewer): FIX REQUIRED, 1 Critical, 2 Important and 3 Minor; all fixed.**
+* **Critical.** The row counter missed a strike in a Condition cell (S5). It now treats any struck cell, and the
+  "Superseded rows above are struck in place" list, as dead, with a test case for each. The counts are 199 before
+  Amendment V and 207 after; both statements are corrected.
+* **Important.**
+  * CS1 to CS3 now serve the frame with a wrong-typed field, so AD71 is shown at each call site.
+  * The `replace` scenarios' second frames now leave the list out, so `replace` is told apart from an unkeyed
+    upsert. `approval_summary` keeps a shorter list instead: its reducer ignores an empty list.
+* **Minor.**
+  * `AGENTS.md` names the tables and `wire_frames.dart`.
+  * G5a's test name now says what it checks; that the app reads `wireBatchable` rests on the code at
+    `transcripts_notifier.dart:60`.
+  * A frame that is not an object has a test.
+* **Open questions, settled.**
+  * S5b stays live: R5b retired its test, not its outcome.
+  * Nesting: `wireDecode` overflowed the stack at depth 10,000 where `jsonDecode` did not. It now refuses depth
+    above 1,000 with a `FormatException`, so the frame takes the fallback, with a test and a plant (AD70 amended).
+
+**Plants** (go-shared `plant.py` at `e4deec5`, every Flutter command under `timeout -k 30 1800`): 14 of 14 caught.
+* Python: RC1 twice and G5a.
+* Dart: CS1 to CS4, FB1 twice, LN1, D2, S4a, S4b and G5a.
+* LN1's plant (the facade reads a swapped type with `SessionEvent.fromJson`) is caught by LN1 and also fails CS1 to
+  CS3. Those serve the same lenient frame through the same facade: a by-design overlap, as AD67 and its 2026-12-03
+  extension rule for one code path checked by two rows.
+
+**Gates.**
+* `make ci-windows` on the laptop: passed.
+* `make preflight` on the Linux machine: passed under `timeout`; Flutter ran 1,899 tests, all passing.
+* `make preflight` on this Mac: passed under `timeout`; Flutter ran 1,896 tests, all passing, with 3 skipped.
+
+**P5 state: built, plants judged.**

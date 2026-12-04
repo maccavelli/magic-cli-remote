@@ -603,8 +603,13 @@ final class WireNumber {
   String toString() => text;
 }
 
+/// How deep [wireDecode] nests objects and arrays. Go's frames nest a few
+/// levels; deeper text is refused rather than overflowing the stack (AD70).
+const wireMaxDepth = 1000;
+
 /// Decodes one JSON text, keeping every number's text and every object's key
-/// order (AD64). Throws [FormatException] on text that is not JSON.
+/// order (AD64). Throws [FormatException] on text that is not JSON, or that
+/// nests deeper than [wireMaxDepth].
 Object? wireDecode(String source) {
   final r = _WireReader(source);
   r.space();
@@ -619,8 +624,20 @@ final class _WireReader {
 
   final String s;
   int i = 0;
+  int depth = 0;
 
   Never fail(String why) => throw FormatException('wire JSON: $why', s, i);
+
+  /// Reads one object or array, refusing nesting deeper than [wireMaxDepth]
+  /// rather than overflowing the stack; the caller falls back (AD70, FB1).
+  T nested<T>(T Function() read) {
+    if (++depth > wireMaxDepth) fail('nesting deeper than $wireMaxDepth');
+    try {
+      return read();
+    } finally {
+      depth--;
+    }
+  }
 
   int get _c => i < s.length ? s.codeUnitAt(i) : -1;
 
@@ -635,9 +652,9 @@ final class _WireReader {
   Object? value() {
     switch (_c) {
       case 0x7b:
-        return object();
+        return nested(object);
       case 0x5b:
-        return array();
+        return nested(array);
       case 0x22:
         return string();
       case 0x74:
@@ -1240,7 +1257,17 @@ def dart_wire(schema: dict) -> str:
         "  SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));",
         "}",
     ]
-    return "\n".join(head + enum_lines + body) + "\n"
+    tables = ["", "/// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).",
+              "const wireOps = <String, String>{"]
+    tables += [f"  {dart_str(v[len('variant.'):])}: {dart_str(defs[v]['x-mcr-op'])}," for v in variants]
+    tables += ["};", "", "/// Each keyed event type's `x-mcr-key` (AD73, row S4a).", "const wireKeys = <String, String>{"]
+    tables += [f"  {dart_str(v[len('variant.'):])}: {dart_str(defs[v]['x-mcr-key'])}," for v in variants
+               if defs[v].get("x-mcr-key")]
+    tables += ["};", "", "/// The types a client may batch into one commit: `x-mcr-batch` (AD74, row G5a).",
+               "const wireBatchable = <String>{"]
+    tables += [f"  {dart_str(v[len('variant.'):])}," for v in variants if defs[v].get("x-mcr-batch")]
+    tables += ["};"]
+    return "\n".join(head + tables + enum_lines + body) + "\n"
 
 
 def flutter_pin_problem(root: Path, which, run) -> "str | None":

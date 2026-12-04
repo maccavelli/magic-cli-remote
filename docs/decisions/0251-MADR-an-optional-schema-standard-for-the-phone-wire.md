@@ -1478,4 +1478,95 @@ Its owner ruling R2, quoted exactly with its option text: "After 0251's current 
 | W23, superseded | 0254 MADR rows A19 and A25 | AD59 no longer holds | S6x as amended | S6x's |
 | S6x, amended | P3: S6t's exemption list | Empty: every `event.Types()` entry has a corpus frame, `artifact` from `acpagent-artifact` | `TestCorpusCoversEveryType` | delete `acpagent-artifact/events.jsonl` on a copy (fails "no corpus frame of artifact"); exempt a type (fails "1 exemptions") |
 
-Rows now: 187 live (two amended). Open: none.
+Rows now: ~~187~~ 199 live (two amended; W23 superseded). Open: none. *(Corrected 2026-12-03 by Amendment V,
+which counted the rows with `scripts/count_record_rows.py`.)*
+
+### Amendment V, 2026-12-03: P5's cases, ruled
+
+P5's re-ground (PLAN, "P5 re-ground and missing-cases review") found five open cases and one wrong count. The owner's
+rulings, as the coordinator relayed them on 2026-12-03, quoted exactly with their option text:
+
+1. **"Move the four app call sites onto the exact-text decoder now"**. "Pulls P13's client work forward."
+2. **"Stay lenient (never throws on receipt), pinned by a test (Recommended)"**. "Matches the record's 'open on
+   receipt, never throws'."
+3. **"Fold each corpus case through both parsers; require equal transcript state (Recommended)"**. "Proves the swap
+   changes nothing, without P10's files."
+4. **"Generate the op/key/batch tables in Dart and test each swapped type's merge rule through the reducer
+   (Recommended)"**. "Includes 'absent list keeps the old one' and 'diagnostics_changed leaves the transcript
+   unchanged'; other types follow in P6."
+5. **"The app reads the generated batchable set; a test pins it to today's nine (Recommended)"**. "One source of
+   truth."
+
+The sixth case was a fact to correct, not a ruling. Amendment U's "Rows now: 187 live" is wrong.
+`scripts/count_record_rows.py`, new, counts this MADR's decision rows:
+* rows are keyed by id, and a later row amends an earlier one;
+* a row is dead when any of its cells is struck, when it says it is superseded, when prose replaces it, or when it
+  is listed under "Struck above" or "Superseded rows above are struck in place";
+* a row whose test is retired but whose outcome still holds stays live. S5b is one: R5b retired its test, and S5c's
+  test replaced it.
+
+On 2026-12-03, before this amendment, it counted 229 row ids, 199 live and 30 dead. S5, struck in its Condition cell,
+was missed by the first version of the counter, which gave 200; the review caught it. Amendment T left 201, and
+Amendment U superseded W23. Amendment U's count is corrected here.
+
+#### The amended decisions
+
+* **AD70. The phone decodes events with the exact-text decoder (ruling 1).**
+  * **The frame.** `McremoteClient._onMessage` decodes each text frame once, with `wireDecode`. `Envelope.fromJson`
+    reads its plain form (`wirePlain`), so every other reader is unchanged. The `Envelope` keeps its payload's
+    decoded tree as `wirePayload`.
+  * **The four call sites** build each event from that tree:
+    * the live event at `mcremote_client.dart:2984`;
+    * the history page at `:3519-3521`;
+    * the earlier page at `:3578-3580`;
+    * the pending asks at `:3614`.
+
+    Each calls `sessionEventFromWire` in the hand-written `apps/mobile/lib/data/protocol/wire_frames.dart`. It
+    sends the nine keyed-snapshot types through `WireEvent.fromWire(...).toSessionEvent()`, and every other type
+    through `SessionEvent.fromJson` of the plain form, until P6.
+  * **`SessionEvent.fromJson` stays the hand-written parser.** It is D1's and D2's oracle until P6 retires it. AD65's
+    "behind `SessionEvent.fromJson`" now means behind this facade.
+  * **Fallback.** When `wireDecode` refuses a frame, `_onMessage` decodes it with `jsonDecode`, as today, with no
+    `wirePayload`. Its events go through `SessionEvent.fromJson`, and a debug line names the frame type. A probe found
+    no text that `jsonDecode` accepts and `wireDecode` refuses: 24 forms, including leading zeros, `1.`, `+1`, `NaN`,
+    a BOM, raw controls, U+2028, `\/` and trailing commas. So the fallback is tested through an injected decoder.
+    The one difference the review found was nesting: `wireDecode` is recursive, and at depth 10,000 it overflowed
+    the stack where `jsonDecode` did not. It now refuses nesting deeper than 1,000 (`wireMaxDepth`) with a
+    `FormatException`, so such a frame takes the fallback.
+  * **What moves from P13.** No P13 row moves whole. P5 takes the receive side of AD25 and AD64: the phone now holds
+    each number's received text. P13 keeps X3, X4, X4a, X5a, X5b and X12, the hash encoder (AD62) and the hash over
+    the kept text.
+* **AD71. Lenient on receipt (ruling 2).** For a swapped type, a field of the wrong type reads as null and the rest of
+  the frame is kept; the facade never throws on receipt. `SessionEvent.fromJson` throws on such a field, and those
+  frames were lost; that is the behaviour change.
+* **AD72. D2 at P5 (ruling 3).** For each corpus case, all its frames are folded through `applySessionEvent` twice,
+  starting from an empty `SessionTranscript`: once from `SessionEvent.fromJson`, once from `sessionEventFromWire`.
+  The two states must be equal. The comparison covers every field of `SessionTranscript`; the field list is checked
+  against its constructor, and items are compared by their `toJson`. `state.json` stays with K2 in P10.
+* **AD73. S4a's Dart half (ruling 4).** `wire_gen.dart` gains `wireOps`, `wireKeys` and `wireBatchable`, generated
+  from `x-mcr-op`, `x-mcr-key` and `x-mcr-batch`. `wire_tables_test.dart` drives `applySessionEvent` with two frames
+  for each of the nine swapped types, and asserts the fold that type's generated op names:
+  * `replace` drops the old value;
+  * a keyed `replace` keeps other keys;
+  * `upsert` by key keeps other keys;
+  * `upsert` without a key keeps the fields the second frame leaves out (S4b: an absent list keeps the old one).
+
+  `diagnostics_changed` leaves the transcript unchanged, as DC1's entry asks of P5. P6 adds the other types.
+* **AD74. G5a (ruling 5).** `_isBatchableEvent` reads `wireBatchable`, and `wire_tables_test.dart` pins
+  `wireBatchable` to today's nine types.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W28 | The five rulings above | AD70 to AD74 | the rows below | theirs |
+| CS1 | P5: a live `event` frame of a swapped type, holding `seq` and a field of the wrong type | The client emits one event: `seq` kept from the exact-text tree, the bad field null | `wire_frames_test.dart` live case (a local TLS daemon) | the call site parses with `SessionEvent.fromJson` again |
+| CS2 | P5: a `session.history` page holding such an event | The page holds it, as CS1 | `wire_frames_test.dart` history case | the same, at `:3519` |
+| CS3 | P5: an earlier history page (`before_seq`) holding such an event | The same | `wire_frames_test.dart` earlier-page case | the same, at `:3578` |
+| CS4 | P5: `session.pending_asks` holding a `permission_request` with `seq` | The event keeps its `seq` | `wire_frames_test.dart` pending-asks case | the same, at `:3614` |
+| FB1 | P5: a frame `wireDecode` refuses | Decoded as today with `jsonDecode`; its events read by `SessionEvent.fromJson` | `wire_frames_test.dart` fallback case (injected decoder) | drop the fallback |
+| LN1 | P5: a swapped type with a field of the wrong type | No throw; that field null, the rest kept | `wire_frames_test.dart` lenient case | the facade rethrows |
+| D2 | *(amended, AD72)* Each corpus case folded through `applySessionEvent` from both parsers | Equal transcript state | `wire_corpus_test.dart` fold case | fold `identified_plan` as a merge (by the generated path) |
+| S4a | *(Dart half defined, AD73)* Each of the nine swapped types | The reducer folds as `wireOps` and `wireKeys` say; `diagnostics_changed` leaves the transcript unchanged | `wire_tables_test.dart` | set `identified_plan`'s generated op to `upsert` |
+| G5a | *(amended, AD74)* The phone's batchable set | `_isBatchableEvent` reads `wireBatchable`, pinned to today's nine | `wire_tables_test.dart` | drop `plan` from the generated set |
+| RC1 | The live-row count | `scripts/count_record_rows.py` counts as described; "Rows now" states its number | `count_record_rows_test.py` | count an amended id twice |
+
+Rows now: 207 live (199 + 8 new; D2, S4a and G5a amended in place), by `scripts/count_record_rows.py`. Open: none.

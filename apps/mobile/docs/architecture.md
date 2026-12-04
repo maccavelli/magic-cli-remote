@@ -59,8 +59,10 @@ apps/mobile/
 
 `lib/data/protocol/wire_gen.dart` is generated from the repository's `schema/mcremote-wire.schema.json` by
 `scripts/wiregen.py`; do not edit it. Run `make wiregen` from the repository root with the Flutter that CI pins. It
-holds the wire's event types and `toSessionEvent()`, checked against `SessionEvent.fromJson` over the wire corpus
-(`test/wire_gen_parity_test.dart`) until the app reads events through it
+holds the wire's event types, `toSessionEvent()`, and the op, key and batch tables. The app reads the
+keyed-snapshot event types through it, by way of the hand-written `lib/data/protocol/wire_frames.dart`; the rest
+go through `SessionEvent.fromJson` until 0251's P6. `test/wire_gen_parity_test.dart` and
+`test/wire_corpus_test.dart` check the two paths agree over the wire corpus
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](../../../docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
 CI builds the Android APK with JDK 25 (`actions/setup-java`, Temurin). `scripts/build-apk.sh`

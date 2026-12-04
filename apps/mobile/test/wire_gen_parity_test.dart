@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
 import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
 
+import 'support/wire_dump.dart';
+
 const corpusDir = '../../testdata/wire-corpus';
 
 /// Every corpus frame, as (case/line, text).
@@ -26,75 +28,6 @@ List<(String, String)> corpusFrames() {
           ('${c.uri.pathSegments.reversed.skip(1).first}:${i + 1}', line),
   ];
 }
-
-/// Every SessionEvent field. A nested object is compared by presence or
-/// length here, and by its plain JSON against the frame's subtree below.
-Map<String, Object?> dump(SessionEvent e) => {
-  'type': e.type,
-  'sessionId': e.sessionId,
-  'timestamp': e.timestamp,
-  'status': e.status,
-  'title': e.title,
-  'noticeSeverity': e.noticeSeverity,
-  'noticeTitle': e.noticeTitle,
-  'noticeDescription': e.noticeDescription,
-  'resultMethod': e.resultMethod,
-  'compactionId': e.compactionId,
-  'compactionStatus': e.compactionStatus,
-  'compactionSummary': e.compactionSummary,
-  'compactionError': e.compactionError,
-  'compactionTruncated': e.compactionTruncated,
-  'planId': e.planId,
-  'planKind': e.planKind,
-  'planContent': e.planContent,
-  'planTruncated': e.planTruncated,
-  'planRemoved': e.planRemoved,
-  'text': e.text,
-  'toolId': e.toolId,
-  'toolName': e.toolName,
-  'toolKind': e.toolKind,
-  'toolTruncated': e.toolTruncated,
-  'diffs': e.diffs.length,
-  'error': e.error,
-  'errorKind': e.errorKind,
-  'retryAt': e.retryAt,
-  'limitScope': e.limitScope,
-  'limitWindowMinutes': e.limitWindowMinutes,
-  'limitProvider': e.limitProvider,
-  'limitCode': e.limitCode,
-  'permissionId': e.permissionId,
-  'options': e.options.length,
-  'questionId': e.questionId,
-  'questions': e.questions.length,
-  'allowDecline': e.allowDecline,
-  'commands': e.commands.length,
-  'remoteCommands': e.remoteCommands.length,
-  'plan': e.plan.length,
-  'subagents': e.subagents.length,
-  'approvalGroupId': e.approvalGroupId,
-  'approvals': e.approvals.length,
-  'agentSessionId': e.agentSessionId,
-  'stopReason': e.stopReason,
-  'usage': e.usage != null,
-  'capabilities': e.capabilities != null,
-  'modes': e.modes.length,
-  'currentModeId': e.currentModeId,
-  'collaborationModes': e.collaborationModes.length,
-  'currentCollaborationModeId': e.currentCollaborationModeId,
-  'goal': e.goal != null,
-  'configOptions': e.configOptions.length,
-  'attachments': e.attachments.length,
-  'seq': e.seq,
-  'replay': e.replay,
-  'timedOut': e.timedOut,
-  'codex': e.codex != null,
-  'nativeMessageId': e.nativeMessageId,
-  'nativePartId': e.nativePartId,
-  'removeFromSeq': e.removeFromSeq,
-  'removeToSeq': e.removeToSeq,
-  'replace': e.replace,
-  'artifact': e.artifact != null,
-};
 
 /// Frames for the nested defs no corpus case holds (the branch audit, P4): each
 /// is written in Go's key order with every field Go always writes.
@@ -155,7 +88,11 @@ void expectParity(String name, String line) {
     hand.timestamp,
     reason: '[D1] $name: the DateTime getter (AD64)',
   );
-  expect(dump(gen.toSessionEvent()), dump(hand), reason: '[D1] $name');
+  expect(
+    dumpEvent(gen.toSessionEvent()),
+    dumpEvent(hand),
+    reason: '[D1] $name',
+  );
   final wire = gen.toWire();
   for (final MapEntry(:key, :value) in json.entries) {
     if (value is Map || value is List) {
@@ -176,15 +113,13 @@ void main() {
   });
 
   test('[D1] dump compares every SessionEvent constructor parameter', () {
-    final src = File('lib/data/protocol/models.dart').readAsStringSync();
-    final start = src.indexOf('  SessionEvent({');
-    final params = RegExp(r'this\.(\w+)')
-        .allMatches(src.substring(start, src.indexOf('});', start)))
-        .map((m) => m.group(1))
-        .toSet();
+    final params = constructorParams(
+      'lib/data/protocol/models.dart',
+      'SessionEvent',
+    );
     final probe = SessionEvent(type: 't', sessionId: 's');
     expect(
-      dump(probe).keys.toSet(),
+      dumpEvent(probe).keys.toSet(),
       params,
       reason: '[D1] a new field must be compared',
     );
@@ -251,8 +186,8 @@ void main() {
       jsonDecode(line) as Map<String, dynamic>,
     );
     expect(
-      dump(se),
-      dump(today),
+      dumpEvent(se),
+      dumpEvent(today),
       reason: '[D4] the same SessionEvent as today',
     );
   });

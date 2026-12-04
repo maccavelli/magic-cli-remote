@@ -584,6 +584,23 @@ class DartTarget(unittest.TestCase):
         text = wiregen.dart_wire(self.real())
         self.assertIn("'amount': amount ?? const WireNumber('0'),", text, "[AD64] Go always writes amount")
 
+    def test_op_key_and_batch_tables(self):
+        s = self.real()
+        text = wiregen.dart_wire(s)
+        ops = text[text.index("const wireOps"):]
+        ops = ops[:ops.index("};")]
+        keys = text[text.index("const wireKeys"):]
+        keys = keys[:keys.index("};")]
+        batch = text[text.index("const wireBatchable"):]
+        batch = batch[:batch.index("};")]
+        variants = [n[len("variant."):] for n in s["$defs"] if n.startswith("variant.")]
+        for typ in variants:
+            node = s["$defs"]["variant." + typ]
+            self.assertIn(f"  '{typ}': '{node['x-mcr-op']}',", ops, "[S4a] every type's op")
+            key = node.get("x-mcr-key")
+            self.assertEqual(f"  '{typ}': '{key}'," in keys, bool(key), f"[S4a] {typ}'s key")
+            self.assertEqual(f"  '{typ}'," in batch, bool(node.get("x-mcr-batch")), f"[G5a] {typ}")
+
     def test_enum_values_are_string_constants(self):
         self.assertIn("static const inProgress = 'in_progress';", wiregen.dart_wire(self.real()), "[D3]")
 

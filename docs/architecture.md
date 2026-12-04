@@ -100,7 +100,13 @@ on receipt), a JSON decoder that keeps each number's text and each object's key 
 Go's wire form (keys in each def's `x-mcr-order`, Go's string escapes), and `toSessionEvent()` for today's
 `SessionEvent`. Every corpus frame round-trips through it byte for byte, and its `toSessionEvent()` equals
 `SessionEvent.fromJson` field for field (`apps/mobile/test/wire_corpus_test.dart`, `wire_gen_parity_test.dart`).
-The app does not read events through it yet; P5 and P6 of 0251 move `SessionEvent.fromJson` onto it.
+The app decodes each frame with that decoder (`lib/data/protocol/wire_frames.dart`, `decodeFrame`), so an
+event keeps its numbers' received text. Its four event call sites read events through `sessionEventFromWire`:
+the nine keyed-snapshot types (`plan`, `identified_plan`, `session_config`, `available_commands`,
+`remote_commands`, `subagents`, `approval_summary`, `session_mode`, `collaboration_mode`) through the generated
+parser, which never throws on receipt, and the rest through `SessionEvent.fromJson` until P6. The generated
+`wireOps`, `wireKeys` and `wireBatchable` tables are checked against the reducer (`wire_tables_test.dart`), and
+the batching layer reads `wireBatchable`.
 
 ## Providers
 

@@ -5,10 +5,17 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_cli_remote/data/chat/chat_models.dart';
+import 'package:magic_cli_remote/data/chat/transcript_reducer.dart';
+import 'package:magic_cli_remote/data/protocol/models.dart';
+import 'package:magic_cli_remote/data/protocol/wire_frames.dart';
 import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
+
+import 'support/wire_dump.dart';
 
 const corpusDir = '../../testdata/wire-corpus';
 
@@ -19,6 +26,41 @@ void main() {
   test('[X5c] the corpus is there to round-trip', () {
     expect(cases.length, greaterThan(20), reason: '[X5c] read $corpusDir');
   });
+
+  test('[D2] dumpTranscript compares every SessionTranscript field', () {
+    expect(
+      dumpTranscript(const SessionTranscript(sessionId: 's')).keys.toSet(),
+      constructorParams('lib/data/chat/chat_models.dart', 'SessionTranscript'),
+      reason: '[D2] a new field must be compared',
+    );
+  });
+
+  for (final c in cases) {
+    final name = c.uri.pathSegments.reversed.skip(1).first;
+    test('[D2] $name: the swap folds to the same transcript', () {
+      final lines = File(
+        '${c.path}/events.jsonl',
+      ).readAsLinesSync().where((l) => l.isNotEmpty).toList();
+      final sessionId =
+          (jsonDecode(lines.first) as Map<String, dynamic>)['session_id']
+              as String;
+      var hand = SessionTranscript(sessionId: sessionId);
+      var swapped = SessionTranscript(sessionId: sessionId);
+      for (final line in lines) {
+        final plain = jsonDecode(line) as Map<String, dynamic>;
+        hand = applySessionEvent(hand, SessionEvent.fromJson(plain));
+        swapped = applySessionEvent(
+          swapped,
+          sessionEventFromWire(wireDecode(line), plain),
+        );
+      }
+      expect(
+        dumpTranscript(swapped),
+        dumpTranscript(hand),
+        reason: '[D2] $name',
+      );
+    });
+  }
 
   for (final c in cases) {
     final name = c.uri.pathSegments.reversed.skip(1).first;

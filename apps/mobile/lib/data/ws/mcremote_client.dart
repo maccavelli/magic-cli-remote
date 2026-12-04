@@ -25,6 +25,7 @@ import '../protocol/frame_budget.dart';
 import '../protocol/pair_uri.dart';
 import '../protocol/picker.dart';
 import '../protocol/transport_policy.dart';
+import '../protocol/wire_frames.dart';
 import 'client_identity.dart';
 import 'jws.dart';
 import 'link_health.dart';
@@ -2919,8 +2920,11 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
         debugPrint('mcremote: ignoring non-text frame (${data.runtimeType})');
         return;
       }
-      final map = jsonDecode(data) as Map<String, dynamic>;
-      final env = Envelope.fromJson(map);
+      // The exact-text decoder keeps each number's received text for the
+      // event call sites below (0251 MADR AD70); everything else reads the
+      // plain form, as before.
+      final frame = decodeFrame(data);
+      final env = Envelope.fromJson(frame.map, wire: frame.wire);
       // Accept anything up to the highest version we offer (MADR 0068 D1):
       // the auth_ok that *concludes* negotiation is already stamped with the
       // picked version, so gating on `_negotiated` here would reject it.
@@ -2981,7 +2985,12 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
           evMap = env.payload;
         }
         if (evMap != null) {
-          _events.add(SessionEvent.fromJson(evMap));
+          final evWire = switch (env.wirePayload?['event']) {
+            final Map<String, Object?> w => w,
+            _ when identical(evMap, env.payload) => env.wirePayload,
+            _ => null,
+          };
+          _events.add(sessionEventFromWire(evWire, evMap));
         }
         return;
       }
@@ -3514,11 +3523,13 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
         }
         return out;
       }
-      for (final e in list) {
+      final wires = res.wirePayload?['events'];
+      for (final (i, e) in list.indexed) {
+        final w = wires is List<Object?> && i < wires.length ? wires[i] : null;
         if (e is Map<String, dynamic>) {
-          out.add(SessionEvent.fromJson(e));
+          out.add(sessionEventFromWire(w, e));
         } else if (e is Map) {
-          out.add(SessionEvent.fromJson(Map<String, dynamic>.from(e)));
+          out.add(sessionEventFromWire(w, Map<String, dynamic>.from(e)));
         }
       }
       final truncated = res.payload?['truncated'] == true;
@@ -3573,11 +3584,13 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
       );
     }
     final events = <SessionEvent>[];
-    for (final e in list) {
+    final wires = res.wirePayload?['events'];
+    for (final (i, e) in list.indexed) {
+      final w = wires is List<Object?> && i < wires.length ? wires[i] : null;
       if (e is Map<String, dynamic>) {
-        events.add(SessionEvent.fromJson(e));
+        events.add(sessionEventFromWire(w, e));
       } else if (e is Map) {
-        events.add(SessionEvent.fromJson(Map<String, dynamic>.from(e)));
+        events.add(sessionEventFromWire(w, Map<String, dynamic>.from(e)));
       }
     }
     final truncated = res.payload?['truncated'] == true;
@@ -3609,9 +3622,15 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
     }
     final raw = res.payload?['events'];
     if (raw is! List) return const [];
-    return raw
-        .whereType<Map<dynamic, dynamic>>()
-        .map((event) => SessionEvent.fromJson(Map<String, dynamic>.from(event)))
+    final wires = res.wirePayload?['events'];
+    return [
+          for (final (i, event) in raw.indexed)
+            if (event is Map)
+              sessionEventFromWire(
+                wires is List<Object?> && i < wires.length ? wires[i] : null,
+                Map<String, dynamic>.from(event),
+              ),
+        ]
         .where(
           (event) =>
               (event.type == 'permission_request' &&

@@ -27,8 +27,13 @@ final class WireNumber {
   String toString() => text;
 }
 
+/// How deep [wireDecode] nests objects and arrays. Go's frames nest a few
+/// levels; deeper text is refused rather than overflowing the stack (AD70).
+const wireMaxDepth = 1000;
+
 /// Decodes one JSON text, keeping every number's text and every object's key
-/// order (AD64). Throws [FormatException] on text that is not JSON.
+/// order (AD64). Throws [FormatException] on text that is not JSON, or that
+/// nests deeper than [wireMaxDepth].
 Object? wireDecode(String source) {
   final r = _WireReader(source);
   r.space();
@@ -43,8 +48,20 @@ final class _WireReader {
 
   final String s;
   int i = 0;
+  int depth = 0;
 
   Never fail(String why) => throw FormatException('wire JSON: $why', s, i);
+
+  /// Reads one object or array, refusing nesting deeper than [wireMaxDepth]
+  /// rather than overflowing the stack; the caller falls back (AD70, FB1).
+  T nested<T>(T Function() read) {
+    if (++depth > wireMaxDepth) fail('nesting deeper than $wireMaxDepth');
+    try {
+      return read();
+    } finally {
+      depth--;
+    }
+  }
 
   int get _c => i < s.length ? s.codeUnitAt(i) : -1;
 
@@ -59,9 +76,9 @@ final class _WireReader {
   Object? value() {
     switch (_c) {
       case 0x7b:
-        return object();
+        return nested(object);
       case 0x5b:
-        return array();
+        return nested(array);
       case 0x22:
         return string();
       case 0x74:
@@ -419,6 +436,77 @@ final class WireUnknown extends WireEvent {
   @override
   SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));
 }
+
+/// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
+const wireOps = <String, String>{
+  'agent_notice': 'point',
+  'approval_summary': 'replace',
+  'artifact': 'point',
+  'assistant_message_chunk': 'append',
+  'available_commands': 'replace',
+  'codex_model_reroute': 'upsert',
+  'codex_model_verification': 'upsert',
+  'codex_progress': 'upsert',
+  'codex_terminal_interaction': 'upsert',
+  'codex_unsupported_item': 'upsert',
+  'codex_warning': 'upsert',
+  'collaboration_mode': 'upsert',
+  'compaction': 'upsert',
+  'diagnostics_changed': 'point',
+  'engine_result': 'point',
+  'error': 'point',
+  'identified_plan': 'replace',
+  'notice': 'point',
+  'permission_request': 'status',
+  'permission_resolved': 'status',
+  'plan': 'replace',
+  'question_request': 'status',
+  'question_resolved': 'status',
+  'remote_commands': 'replace',
+  'session_capabilities': 'set',
+  'session_config': 'upsert',
+  'session_goal': 'set',
+  'session_mode': 'upsert',
+  'session_status': 'status',
+  'session_title': 'set',
+  'subagents': 'replace',
+  'thought_chunk': 'append',
+  'tool_call': 'upsert',
+  'tool_call_update': 'upsert',
+  'transcript_remove': 'remove',
+  'turn_complete': 'status',
+  'usage_update': 'set',
+  'user_message': 'point',
+};
+
+/// Each keyed event type's `x-mcr-key` (AD73, row S4a).
+const wireKeys = <String, String>{
+  'approval_summary': 'approval_group_id',
+  'codex_model_reroute': 'codex.key',
+  'codex_model_verification': 'codex.key',
+  'codex_progress': 'codex.key',
+  'codex_terminal_interaction': 'codex.key',
+  'codex_unsupported_item': 'codex.key',
+  'codex_warning': 'codex.key',
+  'compaction': 'compaction_id',
+  'identified_plan': 'plan_id',
+  'session_config': 'config_options[].id',
+  'tool_call': 'tool_id',
+  'tool_call_update': 'tool_id',
+};
+
+/// The types a client may batch into one commit: `x-mcr-batch` (AD74, row G5a).
+const wireBatchable = <String>{
+  'assistant_message_chunk',
+  'available_commands',
+  'identified_plan',
+  'plan',
+  'remote_commands',
+  'thought_chunk',
+  'tool_call',
+  'tool_call_update',
+  'usage_update',
+};
 
 /// The values the schema lists for `notice_severity`. The enum is open: a value
 /// outside them is kept as received (AD66).

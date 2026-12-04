@@ -339,13 +339,24 @@ class DeviceInfo {
 }
 
 class Envelope {
-  Envelope({this.v = 1, required this.type, this.id, this.payload, this.token});
+  Envelope({
+    this.v = 1,
+    required this.type,
+    this.id,
+    this.payload,
+    this.token,
+    this.wirePayload,
+  });
 
   final int v;
   final String type;
   final String? id;
   final Map<String, dynamic>? payload;
   final String? token;
+
+  /// [payload] as the exact-text decoder read it, numbers kept as received
+  /// (0251 MADR AD70). Null when the frame was decoded as plain JSON.
+  final Map<String, Object?>? wirePayload;
 
   Map<String, dynamic> toJson() {
     final m = <String, dynamic>{'v': v, 'type': type};
@@ -355,7 +366,10 @@ class Envelope {
     return m;
   }
 
-  factory Envelope.fromJson(Map<String, dynamic> json) {
+  factory Envelope.fromJson(
+    Map<String, dynamic> json, {
+    Map<String, Object?>? wire,
+  }) {
     Map<String, dynamic>? payload;
     final raw = json['payload'];
     if (raw is Map<String, dynamic>) {
@@ -372,6 +386,10 @@ class Envelope {
       id: json['id'] as String?,
       payload: payload,
       token: json['token'] as String?,
+      wirePayload: switch (wire?['payload']) {
+        final Map<String, Object?> p => p,
+        _ => null,
+      },
     );
   }
 }
