@@ -23,6 +23,10 @@ import (
 
 var update = flag.Bool("update-corpus", false, "rewrite testdata/wire-corpus/ from the producers (0251 AD53)")
 
+// Updating reports whether the test binary runs with -update-corpus, for the
+// fixture sets outside this package that the flag also rewrites (0251 AD78).
+func Updating() bool { return *update }
+
 // Dir is the corpus directory, relative to the repository root.
 const Dir = "testdata/wire-corpus"
 

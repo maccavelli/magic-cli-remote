@@ -1,0 +1,1 @@
+{"entries":[{"jws":"jws","statement":{"_type":"_type","subject":[{"name":"name","digest":{"k":"digest"}}],"predicateType":"predicateType","predicate":{"k":"v"},"chain":{"scope":"scope","prev_sha256":"prev_sha256"}}}]}

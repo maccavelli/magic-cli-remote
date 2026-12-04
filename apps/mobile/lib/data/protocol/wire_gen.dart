@@ -242,7 +242,7 @@ String wireEncode(Object? v) {
 
 void _write(StringBuffer b, Object? v) {
   switch (v) {
-    case null:
+    case null || WireJsonNull():
       b.write('null');
     case bool():
       b.write(v ? 'true' : 'false');
@@ -324,6 +324,7 @@ void _writeString(StringBuffer b, String s) {
 /// for the hand-written `fromJson` constructors.
 Object? wirePlain(Object? v) => switch (v) {
   WireNumber() => v.value,
+  WireJsonNull() => null,
   List<Object?>() => [for (final e in v) wirePlain(e)],
   Map<String, Object?>() => <String, dynamic>{
     for (final MapEntry(:key, :value) in v.entries) key: wirePlain(value),
@@ -352,15 +353,63 @@ DateTime? _time(String? s) => s == null ? null : DateTime.tryParse(s);
 T? _hand<T>(Map<String, Object?>? m, T Function(Map<String, dynamic>) read) =>
     m == null ? null : read(_plainMap(m));
 
+WireEvent? _event(Object? v) => v == null ? null : WireEvent.fromWire(v);
+
+Map<String, T>? _map<T extends Object>(Object? v, T? Function(Object?) read) =>
+    v is Map<String, Object?>
+    ? {for (final MapEntry(:key, :value) in v.entries) key: ?read(value)}
+    : null;
+
+/// A map that an older peer sent as an ordered list of its values: read with
+/// each value's index as its key, as Go's reader does (AD66, AD77).
+Map<String, T>? _mapOrOrdered<T extends Object>(
+  Object? v,
+  T? Function(Object?) read,
+) => v is List<Object?>
+    ? {for (final (i, e) in v.indexed) '$i': ?read(e)}
+    : _map(v, read);
+
+/// A raw field: [wireJsonNull] when it was sent as JSON null, null when it was
+/// not sent at all, so the two are written back as Go writes them (AD64).
+Object? _raw(Map<String, Object?> m, String key) =>
+    m.containsKey(key) ? (m[key] ?? wireJsonNull) : null;
+
+/// JSON null, received in a raw field (AD64).
+final class WireJsonNull {
+  const WireJsonNull();
+}
+
+/// The one [WireJsonNull].
+const wireJsonNull = WireJsonNull();
+
+/// Go's order for map keys: by UTF-8 bytes, which is code-point order (AD63).
+int _goKeyOrder(String a, String b) {
+  final x = a.runes.iterator;
+  final y = b.runes.iterator;
+  while (true) {
+    final hasX = x.moveNext();
+    final hasY = y.moveNext();
+    if (!hasX || !hasY) return hasX ? 1 : (hasY ? -1 : 0);
+    if (x.current != y.current) return x.current - y.current;
+  }
+}
+
+/// A value with a wire form (AD77): every generated class, events included.
+abstract interface class WireValue {
+  /// This value in Go's wire form.
+  Map<String, Object?> toWire();
+}
+
 /// One event on the wire. A type this build does not know is [WireUnknown],
 /// kept whole, so a new type never breaks an old phone (AD66, row D4).
-sealed class WireEvent {
+sealed class WireEvent implements WireValue {
   const WireEvent();
 
   /// The event's `type`.
   String get type;
 
   /// This event in Go's wire form.
+  @override
   Map<String, Object?> toWire();
 
   /// Today's [SessionEvent] for this event, as `SessionEvent.fromJson` gives it
@@ -437,6 +486,13 @@ final class WireUnknown extends WireEvent {
   SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));
 }
 
+Map<String, T?>? _mapN<T extends Object>(
+  Object? v,
+  T? Function(Object?) read,
+) => v is Map<String, Object?>
+    ? {for (final MapEntry(:key, :value) in v.entries) key: read(value)}
+    : null;
+
 /// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
 const wireOps = <String, String>{
   'agent_notice': 'point',
@@ -508,6 +564,115 @@ const wireBatchable = <String>{
   'usage_update',
 };
 
+/// A reader for each protocol payload root, by its schema def (AD77, rows D1 and D5).
+const wirePayloadReaders = <String, WireValue? Function(Object?)>{
+  'protocol.AgentSessionsListPayload': WireAgentSessionsListPayload.fromWire,
+  'protocol.AgentSessionsResultPayload':
+      WireAgentSessionsResultPayload.fromWire,
+  'protocol.AgentsListPayload': WireAgentsListPayload.fromWire,
+  'protocol.AuthCatalogPayload': WireAuthCatalogPayload.fromWire,
+  'protocol.AuthCatalogRequestPayload': WireAuthCatalogRequestPayload.fromWire,
+  'protocol.AuthInputConditionPayload': WireAuthInputConditionPayload.fromWire,
+  'protocol.AuthInputOptionPayload': WireAuthInputOptionPayload.fromWire,
+  'protocol.AuthInputPayload': WireAuthInputPayload.fromWire,
+  'protocol.AuthMethodPayload': WireAuthMethodPayload.fromWire,
+  'protocol.AuthOKPayload': WireAuthOKPayload.fromWire,
+  'protocol.AuthPayload': WireAuthPayload.fromWire,
+  'protocol.AuthResumePayload': WireAuthResumePayload.fromWire,
+  'protocol.ClearCredentialPayload': WireClearCredentialPayload.fromWire,
+  'protocol.CodexExecutionReadPayload': WireCodexExecutionReadPayload.fromWire,
+  'protocol.CodexExecutionReadResultPayload':
+      WireCodexExecutionReadResultPayload.fromWire,
+  'protocol.CodexExecutionWritePayload':
+      WireCodexExecutionWritePayload.fromWire,
+  'protocol.CodexExecutionWriteResultPayload':
+      WireCodexExecutionWriteResultPayload.fromWire,
+  'protocol.CodexPermissionsWritePayload':
+      WireCodexPermissionsWritePayload.fromWire,
+  'protocol.CodexTerminalOutputPayload':
+      WireCodexTerminalOutputPayload.fromWire,
+  'protocol.CodexThreadsReadPayload': WireCodexThreadsReadPayload.fromWire,
+  'protocol.CodexThreadsReadResultPayload':
+      WireCodexThreadsReadResultPayload.fromWire,
+  'protocol.CodexThreadsWritePayload': WireCodexThreadsWritePayload.fromWire,
+  'protocol.CodexThreadsWriteResultPayload':
+      WireCodexThreadsWriteResultPayload.fromWire,
+  'protocol.CommandsListPayload': WireCommandsListPayload.fromWire,
+  'protocol.DeviceFlowPayload': WireDeviceFlowPayload.fromWire,
+  'protocol.DeviceFlowResultPayload': WireDeviceFlowResultPayload.fromWire,
+  'protocol.DeviceFlowUpdatePayload': WireDeviceFlowUpdatePayload.fromWire,
+  'protocol.DevicesListResultPayload': WireDevicesListResultPayload.fromWire,
+  'protocol.ErrorPayload': WireErrorPayload.fromWire,
+  'protocol.EventPayload': WireEventPayload.fromWire,
+  'protocol.ModelsListPayload': WireModelsListPayload.fromWire,
+  'protocol.ModelsResultPayload': WireModelsResultPayload.fromWire,
+  'protocol.OAuthCancelPayload': WireOAuthCancelPayload.fromWire,
+  'protocol.PairClaimPayload': WirePairClaimPayload.fromWire,
+  'protocol.PairOKPayload': WirePairOKPayload.fromWire,
+  'protocol.PermissionReceiptPayload': WirePermissionReceiptPayload.fromWire,
+  'protocol.PermissionReceiptRequestPayload':
+      WirePermissionReceiptRequestPayload.fromWire,
+  'protocol.PermissionRespondPayload': WirePermissionRespondPayload.fromWire,
+  'protocol.ProjectsListPayload': WireProjectsListPayload.fromWire,
+  'protocol.ProjectsResultPayload': WireProjectsResultPayload.fromWire,
+  'protocol.ProviderAuthPayload': WireProviderAuthPayload.fromWire,
+  'protocol.ProviderInfoPayload': WireProviderInfoPayload.fromWire,
+  'protocol.ProvidersPrewarmPayload': WireProvidersPrewarmPayload.fromWire,
+  'protocol.ProvidersResultPayload': WireProvidersResultPayload.fromWire,
+  'protocol.ProvidersSetPrewarmPayload':
+      WireProvidersSetPrewarmPayload.fromWire,
+  'protocol.QuestionRespondPayload': WireQuestionRespondPayload.fromWire,
+  'protocol.ReceiptsListResultPayload': WireReceiptsListResultPayload.fromWire,
+  'protocol.ResumedPayload': WireResumedPayload.fromWire,
+  'protocol.SeqBoundsPayload': WireSeqBoundsPayload.fromWire,
+  'protocol.SessionCreatePayload': WireSessionCreatePayload.fromWire,
+  'protocol.SessionDiagnosticsResultPayload':
+      WireSessionDiagnosticsResultPayload.fromWire,
+  'protocol.SessionDiffPayload': WireSessionDiffPayload.fromWire,
+  'protocol.SessionDiffResultPayload': WireSessionDiffResultPayload.fromWire,
+  'protocol.SessionForkPayload': WireSessionForkPayload.fromWire,
+  'protocol.SessionHistoryPayload': WireSessionHistoryPayload.fromWire,
+  'protocol.SessionHistoryResultPayload':
+      WireSessionHistoryResultPayload.fromWire,
+  'protocol.SessionIDPayload': WireSessionIDPayload.fromWire,
+  'protocol.SessionListResultPayload': WireSessionListResultPayload.fromWire,
+  'protocol.SessionPendingAsksResultPayload':
+      WireSessionPendingAsksResultPayload.fromWire,
+  'protocol.SessionPromptPayload': WireSessionPromptPayload.fromWire,
+  'protocol.SessionRefreshSkillsPayload':
+      WireSessionRefreshSkillsPayload.fromWire,
+  'protocol.SessionReleasePayload': WireSessionReleasePayload.fromWire,
+  'protocol.SessionRenamePayload': WireSessionRenamePayload.fromWire,
+  'protocol.SessionRenameResultPayload':
+      WireSessionRenameResultPayload.fromWire,
+  'protocol.SessionRevertPayload': WireSessionRevertPayload.fromWire,
+  'protocol.SessionSetCollaborationPayload':
+      WireSessionSetCollaborationPayload.fromWire,
+  'protocol.SessionSetConfigPayload': WireSessionSetConfigPayload.fromWire,
+  'protocol.SessionSetModePayload': WireSessionSetModePayload.fromWire,
+  'protocol.SessionSharePayload': WireSessionSharePayload.fromWire,
+  'protocol.SessionShareStateResultPayload':
+      WireSessionShareStateResultPayload.fromWire,
+  'protocol.SessionShellPayload': WireSessionShellPayload.fromWire,
+  'protocol.SessionToolOutputPayload': WireSessionToolOutputPayload.fromWire,
+  'protocol.SessionToolOutputResultPayload':
+      WireSessionToolOutputResultPayload.fromWire,
+  'protocol.SessionUnrevertPayload': WireSessionUnrevertPayload.fromWire,
+  'protocol.SetActiveUpstreamPayload': WireSetActiveUpstreamPayload.fromWire,
+  'protocol.SetCredentialPayload': WireSetCredentialPayload.fromWire,
+  'protocol.StartAuthPayload': WireStartAuthPayload.fromWire,
+  'protocol.UpstreamAuthPayload': WireUpstreamAuthPayload.fromWire,
+  'protocol.WorkspaceListPayload': WireWorkspaceListPayload.fromWire,
+  'protocol.WorkspaceListResultPayload':
+      WireWorkspaceListResultPayload.fromWire,
+  'protocol.WorkspaceReadPayload': WireWorkspaceReadPayload.fromWire,
+  'protocol.WorkspaceReadResultPayload':
+      WireWorkspaceReadResultPayload.fromWire,
+  'protocol.WorkspaceSearchPayload': WireWorkspaceSearchPayload.fromWire,
+  'protocol.WorkspaceSearchResultPayload':
+      WireWorkspaceSearchResultPayload.fromWire,
+};
+
 /// The values the schema lists for `notice_severity`. The enum is open: a value
 /// outside them is kept as received (AD66).
 abstract final class WireAgentNoticeNoticeSeverity {
@@ -523,6 +688,201 @@ abstract final class WireConfigOptionKind {
   static const select = 'select';
   static const boolean = 'boolean';
   static const all = <String>[select, boolean];
+}
+
+/// The values the schema lists for `code`. The enum is open: a value outside
+/// them is kept as received (AD66).
+abstract final class WireErrorPayloadCode {
+  static const agentSessionsListFailed = 'agent_sessions_list_failed';
+  static const alreadyAuthed = 'already_authed';
+  static const authFailed = 'auth_failed';
+  static const badAgent = 'bad_agent';
+  static const badJson = 'bad_json';
+  static const badPayload = 'bad_payload';
+  static const badVersion = 'bad_version';
+  static const binaryContent = 'binary_content';
+  static const clientKeyMismatch = 'client_key_mismatch';
+  static const clientKeyRequired = 'client_key_required';
+  static const codexExecutionReadFailed = 'codex_execution_read_failed';
+  static const codexExecutionWriteFailed = 'codex_execution_write_failed';
+  static const codexThreadsReadFailed = 'codex_threads_read_failed';
+  static const codexThreadsWriteFailed = 'codex_threads_write_failed';
+  static const collaborationModeInvalid = 'collaboration_mode_invalid';
+  static const collaborationModeUnsupported = 'collaboration_mode_unsupported';
+  static const configWriteFailed = 'config_write_failed';
+  static const confirmRequired = 'confirm_required';
+  static const createFailed = 'create_failed';
+  static const credentialConflict = 'credential_conflict';
+  static const credentialFailed = 'credential_failed';
+  static const credentialNotAccepted = 'credential_not_accepted';
+  static const deadlineExceeded = 'deadline_exceeded';
+  static const devicesListFailed = 'devices_list_failed';
+  static const diagnosticFailed = 'diagnostic_failed';
+  static const engineUnavailable = 'engine_unavailable';
+  static const expired = 'expired';
+  static const instanceBusy = 'instance_busy';
+  static const invalidCode = 'invalid_code';
+  static const invalidCommand = 'invalid_command';
+  static const invalidKey = 'invalid_key';
+  static const invalidPath = 'invalid_path';
+  static const invalidQuery = 'invalid_query';
+  static const invalidToken = 'invalid_token';
+  static const methodUnsupported = 'method_unsupported';
+  static const nativeUnavailable = 'native_unavailable';
+  static const notFound = 'not_found';
+  static const outcomeUnknown = 'outcome_unknown';
+  static const pathEscape = 'path_escape';
+  static const pathSymlink = 'path_symlink';
+  static const permissionDenied = 'permission_denied';
+  static const permissionFailed = 'permission_failed';
+  static const persistFailed = 'persist_failed';
+  static const projectsListFailed = 'projects_list_failed';
+  static const providerAuthBusy = 'provider_auth_busy';
+  static const providerBusy = 'provider_busy';
+  static const providerNotReady = 'provider_not_ready';
+  static const providerUnavailable = 'provider_unavailable';
+  static const questionFailed = 'question_failed';
+  static const questionInvalid = 'question_invalid';
+  static const rateLimited = 'rate_limited';
+  static const receiptsListFailed = 'receipts_list_failed';
+  static const recoveryRequired = 'recovery_required';
+  static const resultTooLarge = 'result_too_large';
+  static const retryNoResult = 'retry_no_result';
+  static const sessionCancelFailed = 'session_cancel_failed';
+  static const sessionCancelTimeout = 'session_cancel_timeout';
+  static const sessionClaimFailed = 'session_claim_failed';
+  static const sessionCloseFailed = 'session_close_failed';
+  static const sessionCreateFailed = 'session_create_failed';
+  static const sessionDeleteFailed = 'session_delete_failed';
+  static const sessionDiagnosticsFailed = 'session_diagnostics_failed';
+  static const sessionDiffFailed = 'session_diff_failed';
+  static const sessionForbidden = 'session_forbidden';
+  static const sessionForkFailed = 'session_fork_failed';
+  static const sessionHistoryFailed = 'session_history_failed';
+  static const sessionLimit = 'session_limit';
+  static const sessionListFailed = 'session_list_failed';
+  static const sessionNotLive = 'session_not_live';
+  static const sessionNotReleased = 'session_not_released';
+  static const sessionPromptFailed = 'session_prompt_failed';
+  static const sessionRefreshSkillsFailed = 'session_refresh_skills_failed';
+  static const sessionReleaseFailed = 'session_release_failed';
+  static const sessionRenameFailed = 'session_rename_failed';
+  static const sessionRevertFailed = 'session_revert_failed';
+  static const sessionSetConfigFailed = 'session_set_config_failed';
+  static const sessionSetModeFailed = 'session_set_mode_failed';
+  static const sessionShareFailed = 'session_share_failed';
+  static const sessionShellFailed = 'session_shell_failed';
+  static const sessionUnrevertFailed = 'session_unrevert_failed';
+  static const setCollaborationModeFailed = 'set_collaboration_mode_failed';
+  static const shareDisabled = 'share_disabled';
+  static const shellDisabled = 'shell_disabled';
+  static const shuttingDown = 'shutting_down';
+  static const tooManySignIns = 'too_many_sign_ins';
+  static const toolOutputNotFound = 'tool_output_not_found';
+  static const turnBusy = 'turn_busy';
+  static const unauthorized = 'unauthorized';
+  static const unavailable = 'unavailable';
+  static const unknownProvider = 'unknown_provider';
+  static const unknownType = 'unknown_type';
+  static const unsupported = 'unsupported';
+  static const unsupportedBackend = 'unsupported_backend';
+  static const workspaceFailed = 'workspace_failed';
+  static const all = <String>[
+    agentSessionsListFailed,
+    alreadyAuthed,
+    authFailed,
+    badAgent,
+    badJson,
+    badPayload,
+    badVersion,
+    binaryContent,
+    clientKeyMismatch,
+    clientKeyRequired,
+    codexExecutionReadFailed,
+    codexExecutionWriteFailed,
+    codexThreadsReadFailed,
+    codexThreadsWriteFailed,
+    collaborationModeInvalid,
+    collaborationModeUnsupported,
+    configWriteFailed,
+    confirmRequired,
+    createFailed,
+    credentialConflict,
+    credentialFailed,
+    credentialNotAccepted,
+    deadlineExceeded,
+    devicesListFailed,
+    diagnosticFailed,
+    engineUnavailable,
+    expired,
+    instanceBusy,
+    invalidCode,
+    invalidCommand,
+    invalidKey,
+    invalidPath,
+    invalidQuery,
+    invalidToken,
+    methodUnsupported,
+    nativeUnavailable,
+    notFound,
+    outcomeUnknown,
+    pathEscape,
+    pathSymlink,
+    permissionDenied,
+    permissionFailed,
+    persistFailed,
+    projectsListFailed,
+    providerAuthBusy,
+    providerBusy,
+    providerNotReady,
+    providerUnavailable,
+    questionFailed,
+    questionInvalid,
+    rateLimited,
+    receiptsListFailed,
+    recoveryRequired,
+    resultTooLarge,
+    retryNoResult,
+    sessionCancelFailed,
+    sessionCancelTimeout,
+    sessionClaimFailed,
+    sessionCloseFailed,
+    sessionCreateFailed,
+    sessionDeleteFailed,
+    sessionDiagnosticsFailed,
+    sessionDiffFailed,
+    sessionForbidden,
+    sessionForkFailed,
+    sessionHistoryFailed,
+    sessionLimit,
+    sessionListFailed,
+    sessionNotLive,
+    sessionNotReleased,
+    sessionPromptFailed,
+    sessionRefreshSkillsFailed,
+    sessionReleaseFailed,
+    sessionRenameFailed,
+    sessionRevertFailed,
+    sessionSetConfigFailed,
+    sessionSetModeFailed,
+    sessionShareFailed,
+    sessionShellFailed,
+    sessionUnrevertFailed,
+    setCollaborationModeFailed,
+    shareDisabled,
+    shellDisabled,
+    shuttingDown,
+    tooManySignIns,
+    toolOutputNotFound,
+    turnBusy,
+    unauthorized,
+    unavailable,
+    unknownProvider,
+    unknownType,
+    unsupported,
+    unsupportedBackend,
+    workspaceFailed,
+  ];
 }
 
 /// The values the schema lists for `plan_kind`. The enum is open: a value
@@ -589,7 +949,7 @@ abstract final class WireToolCallToolKind {
 }
 
 /// The wire form of Go's event.ApprovalItem.
-final class WireApprovalItem {
+final class WireApprovalItem implements WireValue {
   const WireApprovalItem({this.toolName, this.detail, this.time});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -613,6 +973,7 @@ final class WireApprovalItem {
   DateTime? get timeTime => _time(time);
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'tool_name': toolName ?? '',
     'detail': detail ?? '',
@@ -621,7 +982,7 @@ final class WireApprovalItem {
 }
 
 /// The wire form of Go's event.Artifact.
-final class WireArtifact {
+final class WireArtifact implements WireValue {
   const WireArtifact({
     this.filename,
     this.mime,
@@ -658,6 +1019,7 @@ final class WireArtifact {
   final bool? truncated;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'filename': ?filename,
     'mime': ?mime,
@@ -669,7 +1031,7 @@ final class WireArtifact {
 }
 
 /// The wire form of Go's event.AttachmentInfo.
-final class WireAttachmentInfo {
+final class WireAttachmentInfo implements WireValue {
   const WireAttachmentInfo({this.kind, this.mimeType});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -687,6 +1049,7 @@ final class WireAttachmentInfo {
   final String? mimeType;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'kind': kind ?? '',
     'mime_type': ?mimeType,
@@ -694,7 +1057,7 @@ final class WireAttachmentInfo {
 }
 
 /// The wire form of Go's event.AvailableCommand.
-final class WireAvailableCommand {
+final class WireAvailableCommand implements WireValue {
   const WireAvailableCommand({this.name, this.description, this.hint});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -715,6 +1078,7 @@ final class WireAvailableCommand {
   final String? hint;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'name': name ?? '',
     'description': ?description,
@@ -723,7 +1087,7 @@ final class WireAvailableCommand {
 }
 
 /// The wire form of Go's event.Capabilities.
-final class WireCapabilities {
+final class WireCapabilities implements WireValue {
   const WireCapabilities({
     this.image,
     this.audio,
@@ -792,6 +1156,7 @@ final class WireCapabilities {
   final bool? shell;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'image': image ?? false,
     'audio': audio ?? false,
@@ -811,7 +1176,7 @@ final class WireCapabilities {
 }
 
 /// The wire form of Go's event.CodexPayload.
-final class WireCodexPayload {
+final class WireCodexPayload implements WireValue {
   const WireCodexPayload({
     this.key,
     this.kind,
@@ -864,6 +1229,7 @@ final class WireCodexPayload {
   final bool? resolved;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'key': key ?? '',
     'kind': kind ?? '',
@@ -879,7 +1245,7 @@ final class WireCodexPayload {
 }
 
 /// The wire form of Go's event.CollaborationMode.
-final class WireCollaborationMode {
+final class WireCollaborationMode implements WireValue {
   const WireCollaborationMode({this.id, this.name, this.description});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -900,6 +1266,7 @@ final class WireCollaborationMode {
   final String? description;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': id ?? '',
     'name': name ?? '',
@@ -908,7 +1275,7 @@ final class WireCollaborationMode {
 }
 
 /// The wire form of Go's event.ConfigOption.
-final class WireConfigOption {
+final class WireConfigOption implements WireValue {
   const WireConfigOption({
     this.id,
     this.name,
@@ -953,6 +1320,7 @@ final class WireConfigOption {
   final List<WireConfigOptionValue>? values_;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': id ?? '',
     'name': name ?? '',
@@ -961,12 +1329,15 @@ final class WireConfigOption {
     'category': ?category,
     'current_value': ?currentValue,
     'bool_value': ?boolValue,
-    'values': ?values_?.map((e) => e.toWire()).toList(),
+    'values': ?switch (values_) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
   };
 }
 
 /// The wire form of Go's event.ConfigOptionValue.
-final class WireConfigOptionValue {
+final class WireConfigOptionValue implements WireValue {
   const WireConfigOptionValue({this.id, this.name, this.group});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -987,6 +1358,7 @@ final class WireConfigOptionValue {
   final String? group;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': id ?? '',
     'name': name ?? '',
@@ -995,7 +1367,7 @@ final class WireConfigOptionValue {
 }
 
 /// The wire form of Go's event.Goal.
-final class WireGoal {
+final class WireGoal implements WireValue {
   const WireGoal({
     this.objective,
     this.status,
@@ -1024,6 +1396,7 @@ final class WireGoal {
   final int? tokenUsage;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'objective': ?objective,
     'status': ?status,
@@ -1033,7 +1406,7 @@ final class WireGoal {
 }
 
 /// The wire form of Go's event.PermissionOption.
-final class WirePermissionOption {
+final class WirePermissionOption implements WireValue {
   const WirePermissionOption({
     this.optionId,
     this.name,
@@ -1062,6 +1435,7 @@ final class WirePermissionOption {
   final String? description;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'option_id': optionId ?? '',
     'name': name ?? '',
@@ -1071,7 +1445,7 @@ final class WirePermissionOption {
 }
 
 /// The wire form of Go's event.PlanEntry.
-final class WirePlanEntry {
+final class WirePlanEntry implements WireValue {
   const WirePlanEntry({this.content, this.status, this.priority});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -1092,6 +1466,7 @@ final class WirePlanEntry {
   final String? priority;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'content': content ?? '',
     'status': status ?? '',
@@ -1100,7 +1475,7 @@ final class WirePlanEntry {
 }
 
 /// The wire form of Go's event.QuestionItem.
-final class WireQuestionItem {
+final class WireQuestionItem implements WireValue {
   const WireQuestionItem({
     this.id,
     this.header,
@@ -1185,6 +1560,7 @@ final class WireQuestionItem {
   final String? pattern;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': ?id,
     'header': ?header,
@@ -1192,7 +1568,10 @@ final class WireQuestionItem {
     'multiple': ?multiple,
     'custom': ?custom,
     'secret': ?secret,
-    'options': ?options?.map((e) => e.toWire()).toList(),
+    'options': ?switch (options) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'kind': ?kind,
     'optional': ?optional,
     'default': ?default_,
@@ -1208,7 +1587,7 @@ final class WireQuestionItem {
 }
 
 /// The wire form of Go's event.RemoteCommand.
-final class WireRemoteCommand {
+final class WireRemoteCommand implements WireValue {
   const WireRemoteCommand({
     this.name,
     this.hint,
@@ -1241,6 +1620,7 @@ final class WireRemoteCommand {
   final String? reason;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'name': name ?? '',
     'hint': ?hint,
@@ -1251,7 +1631,7 @@ final class WireRemoteCommand {
 }
 
 /// The wire form of Go's event.SessionCost.
-final class WireSessionCost {
+final class WireSessionCost implements WireValue {
   const WireSessionCost({this.amount, this.currency});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -1269,6 +1649,7 @@ final class WireSessionCost {
   final String? currency;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'amount': amount ?? const WireNumber('0'),
     'currency': currency ?? '',
@@ -1276,7 +1657,7 @@ final class WireSessionCost {
 }
 
 /// The wire form of Go's event.SessionMode.
-final class WireSessionMode {
+final class WireSessionMode implements WireValue {
   const WireSessionMode({this.id, this.name, this.description, this.dangerous});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -1300,6 +1681,7 @@ final class WireSessionMode {
   final bool? dangerous;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': id ?? '',
     'name': name ?? '',
@@ -1309,7 +1691,7 @@ final class WireSessionMode {
 }
 
 /// The wire form of Go's event.SubagentInfo.
-final class WireSubagentInfo {
+final class WireSubagentInfo implements WireValue {
   const WireSubagentInfo({this.id, this.name, this.task, this.status});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -1333,6 +1715,7 @@ final class WireSubagentInfo {
   final String? status;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'id': id ?? '',
     'name': name ?? '',
@@ -1342,7 +1725,7 @@ final class WireSubagentInfo {
 }
 
 /// The wire form of Go's event.ToolDiff.
-final class WireToolDiff {
+final class WireToolDiff implements WireValue {
   const WireToolDiff({this.path, this.oldText, this.newText});
 
   /// Reads a decoded object; null when [v] is not one.
@@ -1363,6 +1746,7 @@ final class WireToolDiff {
   final String? newText;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'path': path ?? '',
     'old_text': ?oldText,
@@ -1371,7 +1755,7 @@ final class WireToolDiff {
 }
 
 /// The wire form of Go's event.Usage.
-final class WireUsage {
+final class WireUsage implements WireValue {
   const WireUsage({
     this.used,
     this.size,
@@ -1420,6 +1804,7 @@ final class WireUsage {
   final WireSessionCost? sessionCost;
 
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
   Map<String, Object?> toWire() => <String, Object?>{
     'used': used ?? 0,
     'size': size ?? 0,
@@ -1430,6 +1815,4998 @@ final class WireUsage {
     'cache_write': ?cacheWrite,
     'cost_usd': ?costUsd,
     'session_cost': ?sessionCost?.toWire(),
+  };
+}
+
+/// The wire form of Go's picker.ModelInputs.
+final class WireModelInputs implements WireValue {
+  const WireModelInputs({
+    this.text,
+    this.image,
+    this.audio,
+    this.video,
+    this.pdf,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireModelInputs? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireModelInputs(
+      text: _bool(m['text']),
+      image: _bool(m['image']),
+      audio: _bool(m['audio']),
+      video: _bool(m['video']),
+      pdf: _bool(m['pdf']),
+    );
+  }
+
+  final bool? text;
+
+  final bool? image;
+
+  final bool? audio;
+
+  final bool? video;
+
+  final bool? pdf;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'text': ?text,
+    'image': ?image,
+    'audio': ?audio,
+    'video': ?video,
+    'pdf': ?pdf,
+  };
+}
+
+/// The wire form of Go's picker.Option.
+final class WireOption implements WireValue {
+  const WireOption({
+    this.id,
+    this.label,
+    this.description,
+    this.group,
+    this.enabled,
+    this.meta,
+    this.thinkingLevels,
+    this.inputs,
+    this.attachment,
+    this.toolcall,
+    this.reasoning,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireOption? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireOption(
+      id: _str(m['id']),
+      label: _str(m['label']),
+      description: _str(m['description']),
+      group: _str(m['group']),
+      enabled: _bool(m['enabled']),
+      meta: _map(m['meta'], (v) => _str(v)),
+      thinkingLevels: _list(m['thinking_levels'], WireThinkingLevel.fromWire),
+      inputs: WireModelInputs.fromWire(m['inputs']),
+      attachment: _bool(m['attachment']),
+      toolcall: _bool(m['toolcall']),
+      reasoning: _bool(m['reasoning']),
+    );
+  }
+
+  final String? id;
+
+  final String? label;
+
+  final String? description;
+
+  final String? group;
+
+  final bool? enabled;
+
+  final Map<String, String>? meta;
+
+  final List<WireThinkingLevel>? thinkingLevels;
+
+  final WireModelInputs? inputs;
+
+  final bool? attachment;
+
+  final bool? toolcall;
+
+  final bool? reasoning;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'label': ?label,
+    'description': ?description,
+    'group': ?group,
+    'enabled': ?enabled,
+    'meta': ?switch (meta) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+    'thinking_levels': ?switch (thinkingLevels) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'inputs': ?inputs?.toWire(),
+    'attachment': ?attachment,
+    'toolcall': ?toolcall,
+    'reasoning': ?reasoning,
+  };
+}
+
+/// The wire form of Go's picker.ThinkingLevel.
+final class WireThinkingLevel implements WireValue {
+  const WireThinkingLevel({
+    this.id,
+    this.label,
+    this.description,
+    this.default_,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireThinkingLevel? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireThinkingLevel(
+      id: _str(m['id']),
+      label: _str(m['label']),
+      description: _str(m['description']),
+      default_: _bool(m['default']),
+    );
+  }
+
+  final String? id;
+
+  final String? label;
+
+  final String? description;
+
+  final bool? default_;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'label': ?label,
+    'description': ?description,
+    'default': ?default_,
+  };
+}
+
+/// The wire form of Go's protocol.AgentSessionsListPayload.
+final class WireAgentSessionsListPayload implements WireValue {
+  const WireAgentSessionsListPayload({this.provider});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAgentSessionsListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAgentSessionsListPayload(provider: _str(m['provider']));
+  }
+
+  final String? provider;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.AgentSessionsResultPayload.
+final class WireAgentSessionsResultPayload implements WireValue {
+  const WireAgentSessionsResultPayload({this.provider, this.sessions});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAgentSessionsResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAgentSessionsResultPayload(
+      provider: _str(m['provider']),
+      sessions: _list(m['sessions'], WireAgentSessionMeta.fromWire),
+    );
+  }
+
+  final String? provider;
+
+  final List<WireAgentSessionMeta>? sessions;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'sessions': switch (sessions) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.AgentsListPayload.
+final class WireAgentsListPayload implements WireValue {
+  const WireAgentsListPayload({this.provider});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAgentsListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAgentsListPayload(provider: _str(m['provider']));
+  }
+
+  final String? provider;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.AuthCatalogPayload.
+final class WireAuthCatalogPayload implements WireValue {
+  const WireAuthCatalogPayload({
+    this.providerId,
+    this.upstreams,
+    this.offset,
+    this.truncated,
+    this.total,
+    this.source,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthCatalogPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthCatalogPayload(
+      providerId: _str(m['provider_id']),
+      upstreams: _list(m['upstreams'], WireUpstreamAuthPayload.fromWire),
+      offset: _int(m['offset']),
+      truncated: _bool(m['truncated']),
+      total: _int(m['total']),
+      source: _str(m['source']),
+    );
+  }
+
+  final String? providerId;
+
+  final List<WireUpstreamAuthPayload>? upstreams;
+
+  final int? offset;
+
+  final bool? truncated;
+
+  final int? total;
+
+  final String? source;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'upstreams': ?switch (upstreams) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'offset': ?offset,
+    'truncated': ?truncated,
+    'total': ?total,
+    'source': ?source,
+  };
+}
+
+/// The wire form of Go's protocol.AuthCatalogRequestPayload.
+final class WireAuthCatalogRequestPayload implements WireValue {
+  const WireAuthCatalogRequestPayload({
+    this.providerId,
+    this.query,
+    this.offset,
+    this.limit,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthCatalogRequestPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthCatalogRequestPayload(
+      providerId: _str(m['provider_id']),
+      query: _str(m['query']),
+      offset: _int(m['offset']),
+      limit: _int(m['limit']),
+    );
+  }
+
+  final String? providerId;
+
+  final String? query;
+
+  final int? offset;
+
+  final int? limit;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'query': ?query,
+    'offset': ?offset,
+    'limit': ?limit,
+  };
+}
+
+/// The wire form of Go's protocol.AuthInputConditionPayload.
+final class WireAuthInputConditionPayload implements WireValue {
+  const WireAuthInputConditionPayload({this.key, this.op, this.value});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthInputConditionPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthInputConditionPayload(
+      key: _str(m['key']),
+      op: _str(m['op']),
+      value: _str(m['value']),
+    );
+  }
+
+  final String? key;
+
+  final String? op;
+
+  final String? value;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'key': key ?? '',
+    'op': op ?? '',
+    'value': value ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.AuthInputOptionPayload.
+final class WireAuthInputOptionPayload implements WireValue {
+  const WireAuthInputOptionPayload({this.value, this.label, this.hint});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthInputOptionPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthInputOptionPayload(
+      value: _str(m['value']),
+      label: _str(m['label']),
+      hint: _str(m['hint']),
+    );
+  }
+
+  final String? value;
+
+  final String? label;
+
+  final String? hint;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'value': value ?? '',
+    'label': ?label,
+    'hint': ?hint,
+  };
+}
+
+/// The wire form of Go's protocol.AuthInputPayload.
+final class WireAuthInputPayload implements WireValue {
+  const WireAuthInputPayload({
+    this.key,
+    this.type_,
+    this.message,
+    this.options,
+    this.placeholder,
+    this.required_,
+    this.when_,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthInputPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthInputPayload(
+      key: _str(m['key']),
+      type_: _str(m['type']),
+      message: _str(m['message']),
+      options: _list(m['options'], WireAuthInputOptionPayload.fromWire),
+      placeholder: _str(m['placeholder']),
+      required_: _bool(m['required']),
+      when_: WireAuthInputConditionPayload.fromWire(m['when']),
+    );
+  }
+
+  final String? key;
+
+  final String? type_;
+
+  final String? message;
+
+  final List<WireAuthInputOptionPayload>? options;
+
+  final String? placeholder;
+
+  final bool? required_;
+
+  final WireAuthInputConditionPayload? when_;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'key': key ?? '',
+    'type': type_ ?? '',
+    'message': ?message,
+    'options': ?switch (options) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'placeholder': ?placeholder,
+    'required': ?required_,
+    'when': ?when_?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.AuthMethodPayload.
+final class WireAuthMethodPayload implements WireValue {
+  const WireAuthMethodPayload({
+    this.id,
+    this.type_,
+    this.label,
+    this.inputs,
+    this.available,
+    this.reason,
+    this.configured,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthMethodPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthMethodPayload(
+      id: _str(m['id']),
+      type_: _str(m['type']),
+      label: _str(m['label']),
+      inputs: _list(m['inputs'], WireAuthInputPayload.fromWire),
+      available: _bool(m['available']),
+      reason: _str(m['reason']),
+      configured: _bool(m['configured']),
+    );
+  }
+
+  final String? id;
+
+  final String? type_;
+
+  final String? label;
+
+  final List<WireAuthInputPayload>? inputs;
+
+  final bool? available;
+
+  final String? reason;
+
+  final bool? configured;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'type': type_ ?? '',
+    'label': label ?? '',
+    'inputs': ?switch (inputs) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'available': ?available,
+    'reason': ?reason,
+    'configured': ?configured,
+  };
+}
+
+/// The wire form of Go's protocol.AuthOKPayload.
+final class WireAuthOKPayload implements WireValue {
+  const WireAuthOKPayload({
+    this.deviceId,
+    this.deviceName,
+    this.homeDir,
+    this.displayName,
+    this.protocol,
+    this.caps,
+    this.resumeToken,
+    this.resumed,
+    this.resumeFailed,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthOKPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthOKPayload(
+      deviceId: _str(m['device_id']),
+      deviceName: _str(m['device_name']),
+      homeDir: _str(m['home_dir']),
+      displayName: _str(m['display_name']),
+      protocol: _int(m['protocol']),
+      caps: WireCaps.fromWire(m['caps']),
+      resumeToken: _str(m['resume_token']),
+      resumed: WireResumedPayload.fromWire(m['resumed']),
+      resumeFailed: _bool(m['resume_failed']),
+    );
+  }
+
+  final String? deviceId;
+
+  final String? deviceName;
+
+  final String? homeDir;
+
+  final String? displayName;
+
+  final int? protocol;
+
+  final WireCaps? caps;
+
+  final String? resumeToken;
+
+  final WireResumedPayload? resumed;
+
+  final bool? resumeFailed;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'device_id': deviceId ?? '',
+    'device_name': deviceName ?? '',
+    'home_dir': ?homeDir,
+    'display_name': ?displayName,
+    'protocol': ?protocol,
+    'caps': ?caps?.toWire(),
+    'resume_token': ?resumeToken,
+    'resumed': ?resumed?.toWire(),
+    'resume_failed': ?resumeFailed,
+  };
+}
+
+/// The wire form of Go's protocol.AuthPayload.
+final class WireAuthPayload implements WireValue {
+  const WireAuthPayload({
+    this.token,
+    this.codexSurfaceVersion,
+    this.protocols,
+    this.resume,
+    this.resumeWindowMs,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthPayload(
+      token: _str(m['token']),
+      codexSurfaceVersion: _int(m['codex_surface_version']),
+      protocols: _list(m['protocols'], (v) => _int(v)),
+      resume: WireAuthResumePayload.fromWire(m['resume']),
+      resumeWindowMs: _int(m['resume_window_ms']),
+    );
+  }
+
+  final String? token;
+
+  final int? codexSurfaceVersion;
+
+  final List<int>? protocols;
+
+  final WireAuthResumePayload? resume;
+
+  final int? resumeWindowMs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'token': token ?? '',
+    'codex_surface_version': ?codexSurfaceVersion,
+    'protocols': ?switch (protocols) {
+      final v? => [for (final e in v) e],
+      null => null,
+    },
+    'resume': ?resume?.toWire(),
+    'resume_window_ms': ?resumeWindowMs,
+  };
+}
+
+/// The wire form of Go's protocol.AuthResumePayload.
+final class WireAuthResumePayload implements WireValue {
+  const WireAuthResumePayload({this.token, this.sessions});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAuthResumePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAuthResumePayload(
+      token: _str(m['token']),
+      sessions: _map(m['sessions'], (v) => _int(v)),
+    );
+  }
+
+  final String? token;
+
+  final Map<String, int>? sessions;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'token': token ?? '',
+    'sessions': ?switch (sessions) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.Caps.
+final class WireCaps implements WireValue {
+  const WireCaps({
+    this.protocol,
+    this.readDeadlineMs,
+    this.pingIntervalMs,
+    this.wsPingResetsDeadline,
+    this.resume,
+    this.historyRing,
+    this.historyBudgetBytes,
+    this.maxFrameBytes,
+    this.tlsResumed,
+    this.epoch,
+    this.receipts,
+    this.providerAuth,
+    this.providerAuthTransactions,
+    this.codexSurface,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCaps? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCaps(
+      protocol: _int(m['protocol']),
+      readDeadlineMs: _int(m['read_deadline_ms']),
+      pingIntervalMs: _int(m['ping_interval_ms']),
+      wsPingResetsDeadline: _bool(m['ws_ping_resets_deadline']),
+      resume: WireResumeCaps.fromWire(m['resume']),
+      historyRing: _int(m['history_ring']),
+      historyBudgetBytes: _int(m['history_budget_bytes']),
+      maxFrameBytes: _int(m['max_frame_bytes']),
+      tlsResumed: _bool(m['tls_resumed']),
+      epoch: _str(m['epoch']),
+      receipts: _bool(m['receipts']),
+      providerAuth: _bool(m['provider_auth']),
+      providerAuthTransactions: _bool(m['provider_auth_transactions']),
+      codexSurface: WireCodexSurfaceCaps.fromWire(m['codex_surface']),
+    );
+  }
+
+  final int? protocol;
+
+  final int? readDeadlineMs;
+
+  final int? pingIntervalMs;
+
+  final bool? wsPingResetsDeadline;
+
+  final WireResumeCaps? resume;
+
+  final int? historyRing;
+
+  final int? historyBudgetBytes;
+
+  final int? maxFrameBytes;
+
+  final bool? tlsResumed;
+
+  final String? epoch;
+
+  final bool? receipts;
+
+  final bool? providerAuth;
+
+  final bool? providerAuthTransactions;
+
+  final WireCodexSurfaceCaps? codexSurface;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'protocol': protocol ?? 0,
+    'read_deadline_ms': readDeadlineMs ?? 0,
+    'ping_interval_ms': pingIntervalMs ?? 0,
+    'ws_ping_resets_deadline': wsPingResetsDeadline ?? false,
+    'resume': ?resume?.toWire(),
+    'history_ring': historyRing ?? 0,
+    'history_budget_bytes': ?historyBudgetBytes,
+    'max_frame_bytes': maxFrameBytes ?? 0,
+    'tls_resumed': tlsResumed ?? false,
+    'epoch': ?epoch,
+    'receipts': ?receipts,
+    'provider_auth': ?providerAuth,
+    'provider_auth_transactions': ?providerAuthTransactions,
+    'codex_surface': ?codexSurface?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.ClearCredentialPayload.
+final class WireClearCredentialPayload implements WireValue {
+  const WireClearCredentialPayload({
+    this.providerId,
+    this.upstreamId,
+    this.methodId,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireClearCredentialPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireClearCredentialPayload(
+      providerId: _str(m['provider_id']),
+      upstreamId: _str(m['upstream_id']),
+      methodId: _str(m['method_id']),
+    );
+  }
+
+  final String? providerId;
+
+  final String? upstreamId;
+
+  final String? methodId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'upstream_id': upstreamId ?? '',
+    'method_id': ?methodId,
+  };
+}
+
+/// The wire form of Go's protocol.CodexExecutionReadPayload.
+final class WireCodexExecutionReadPayload implements WireValue {
+  const WireCodexExecutionReadPayload({
+    this.action,
+    this.sessionId,
+    this.terminalId,
+    this.environmentId,
+    this.afterSequence,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexExecutionReadPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexExecutionReadPayload(
+      action: _str(m['action']),
+      sessionId: _str(m['session_id']),
+      terminalId: _str(m['terminal_id']),
+      environmentId: _str(m['environment_id']),
+      afterSequence: _int(m['after_sequence']),
+    );
+  }
+
+  final String? action;
+
+  final String? sessionId;
+
+  final String? terminalId;
+
+  final String? environmentId;
+
+  final int? afterSequence;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'action': action ?? '',
+    'session_id': sessionId ?? '',
+    'terminal_id': ?terminalId,
+    'environment_id': ?environmentId,
+    'after_sequence': ?afterSequence,
+  };
+}
+
+/// The wire form of Go's protocol.CodexExecutionReadResultPayload.
+final class WireCodexExecutionReadResultPayload implements WireValue {
+  const WireCodexExecutionReadResultPayload({
+    this.terminals,
+    this.output,
+    this.sequenceGap,
+    this.environments,
+    this.environmentStatus,
+    this.environmentInfo,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexExecutionReadResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexExecutionReadResultPayload(
+      terminals: _list(m['terminals'], WireTerminalInfo.fromWire),
+      output: _list(m['output'], WireTerminalOutput.fromWire),
+      sequenceGap: _bool(m['sequence_gap']),
+      environments: _list(m['environments'], WireExecutionEnvironment.fromWire),
+      environmentStatus: WireEnvironmentStatus.fromWire(
+        m['environment_status'],
+      ),
+      environmentInfo: WireEnvironmentInfo.fromWire(m['environment_info']),
+    );
+  }
+
+  final List<WireTerminalInfo>? terminals;
+
+  final List<WireTerminalOutput>? output;
+
+  final bool? sequenceGap;
+
+  final List<WireExecutionEnvironment>? environments;
+
+  final WireEnvironmentStatus? environmentStatus;
+
+  final WireEnvironmentInfo? environmentInfo;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'terminals': ?switch (terminals) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'output': ?switch (output) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'sequence_gap': ?sequenceGap,
+    'environments': ?switch (environments) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'environment_status': ?environmentStatus?.toWire(),
+    'environment_info': ?environmentInfo?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.CodexExecutionWritePayload.
+final class WireCodexExecutionWritePayload implements WireValue {
+  const WireCodexExecutionWritePayload({
+    this.action,
+    this.sessionId,
+    this.terminalId,
+    this.argv,
+    this.command,
+    this.cwd,
+    this.env,
+    this.permissionProfileId,
+    this.dataBase64,
+    this.closeStdin,
+    this.tty,
+    this.stream,
+    this.rows,
+    this.cols,
+    this.outputBytesCap,
+    this.timeoutMs,
+    this.environmentId,
+    this.runtimeWorkspaceRoots,
+    this.disableEnvironment,
+    this.confirm,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexExecutionWritePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexExecutionWritePayload(
+      action: _str(m['action']),
+      sessionId: _str(m['session_id']),
+      terminalId: _str(m['terminal_id']),
+      argv: _list(m['argv'], _str),
+      command: _str(m['command']),
+      cwd: _str(m['cwd']),
+      env: _mapN(m['env'], (v) => _str(v)),
+      permissionProfileId: _str(m['permission_profile_id']),
+      dataBase64: _str(m['data_base64']),
+      closeStdin: _bool(m['close_stdin']),
+      tty: _bool(m['tty']),
+      stream: _bool(m['stream']),
+      rows: _int(m['rows']),
+      cols: _int(m['cols']),
+      outputBytesCap: _int(m['output_bytes_cap']),
+      timeoutMs: _int(m['timeout_ms']),
+      environmentId: _str(m['environment_id']),
+      runtimeWorkspaceRoots: _list(m['runtime_workspace_roots'], _str),
+      disableEnvironment: _bool(m['disable_environment']),
+      confirm: _str(m['confirm']),
+    );
+  }
+
+  final String? action;
+
+  final String? sessionId;
+
+  final String? terminalId;
+
+  final List<String>? argv;
+
+  final String? command;
+
+  final String? cwd;
+
+  final Map<String, String?>? env;
+
+  final String? permissionProfileId;
+
+  final String? dataBase64;
+
+  final bool? closeStdin;
+
+  final bool? tty;
+
+  final bool? stream;
+
+  final int? rows;
+
+  final int? cols;
+
+  final int? outputBytesCap;
+
+  final int? timeoutMs;
+
+  final String? environmentId;
+
+  final List<String>? runtimeWorkspaceRoots;
+
+  final bool? disableEnvironment;
+
+  final String? confirm;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'action': action ?? '',
+    'session_id': sessionId ?? '',
+    'terminal_id': ?terminalId,
+    'argv': ?argv,
+    'command': ?command,
+    'cwd': ?cwd,
+    'env': ?switch (env) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k],
+      },
+      null => null,
+    },
+    'permission_profile_id': ?permissionProfileId,
+    'data_base64': ?dataBase64,
+    'close_stdin': ?closeStdin,
+    'tty': ?tty,
+    'stream': ?stream,
+    'rows': ?rows,
+    'cols': ?cols,
+    'output_bytes_cap': ?outputBytesCap,
+    'timeout_ms': ?timeoutMs,
+    'environment_id': ?environmentId,
+    'runtime_workspace_roots': ?runtimeWorkspaceRoots,
+    'disable_environment': ?disableEnvironment,
+    'confirm': ?confirm,
+  };
+}
+
+/// The wire form of Go's protocol.CodexExecutionWriteResultPayload.
+final class WireCodexExecutionWriteResultPayload implements WireValue {
+  const WireCodexExecutionWriteResultPayload({
+    this.ok,
+    this.exec,
+    this.execution,
+    this.process,
+    this.stopped,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexExecutionWriteResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexExecutionWriteResultPayload(
+      ok: _bool(m['ok']),
+      exec: WireExecResult.fromWire(m['exec']),
+      execution: WireExecutionResult.fromWire(m['execution']),
+      process: WireProcessInfo.fromWire(m['process']),
+      stopped: _int(m['stopped']),
+    );
+  }
+
+  final bool? ok;
+
+  final WireExecResult? exec;
+
+  final WireExecutionResult? execution;
+
+  final WireProcessInfo? process;
+
+  final int? stopped;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'ok': ok ?? false,
+    'exec': ?exec?.toWire(),
+    'execution': ?execution?.toWire(),
+    'process': ?process?.toWire(),
+    'stopped': ?stopped,
+  };
+}
+
+/// The wire form of Go's protocol.CodexPermissionsWritePayload.
+final class WireCodexPermissionsWritePayload implements WireValue {
+  const WireCodexPermissionsWritePayload({this.profileId, this.reviewer});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexPermissionsWritePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexPermissionsWritePayload(
+      profileId: _str(m['profile_id']),
+      reviewer: _str(m['reviewer']),
+    );
+  }
+
+  final String? profileId;
+
+  final String? reviewer;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'profile_id': profileId ?? '',
+    'reviewer': reviewer ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.CodexSurfaceCaps.
+final class WireCodexSurfaceCaps implements WireValue {
+  const WireCodexSurfaceCaps({
+    this.version,
+    this.operations,
+    this.experimental,
+    this.maxPageSize,
+    this.maxTextBytes,
+    this.maxBinaryChunkBytes,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexSurfaceCaps? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexSurfaceCaps(
+      version: _int(m['version']),
+      operations: _list(m['operations'], _str),
+      experimental: _list(m['experimental'], _str),
+      maxPageSize: _int(m['max_page_size']),
+      maxTextBytes: _int(m['max_text_bytes']),
+      maxBinaryChunkBytes: _int(m['max_binary_chunk_bytes']),
+    );
+  }
+
+  final int? version;
+
+  final List<String>? operations;
+
+  final List<String>? experimental;
+
+  final int? maxPageSize;
+
+  final int? maxTextBytes;
+
+  final int? maxBinaryChunkBytes;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'version': version ?? 0,
+    'operations': operations,
+    'experimental': ?experimental,
+    'max_page_size': maxPageSize ?? 0,
+    'max_text_bytes': maxTextBytes ?? 0,
+    'max_binary_chunk_bytes': maxBinaryChunkBytes ?? 0,
+  };
+}
+
+/// The wire form of Go's protocol.CodexTerminalOutputPayload.
+final class WireCodexTerminalOutputPayload implements WireValue {
+  const WireCodexTerminalOutputPayload({this.sessionId, this.output});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexTerminalOutputPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexTerminalOutputPayload(
+      sessionId: _str(m['session_id']),
+      output: WireTerminalOutput.fromWire(m['output']),
+    );
+  }
+
+  final String? sessionId;
+
+  final WireTerminalOutput? output;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': ?sessionId,
+    'output': switch (output) {
+      final v? => v.toWire(),
+      null => const WireTerminalOutput().toWire(),
+    },
+  };
+}
+
+/// The wire form of Go's protocol.CodexThreadsReadPayload.
+final class WireCodexThreadsReadPayload implements WireValue {
+  const WireCodexThreadsReadPayload({
+    this.action,
+    this.cursor,
+    this.limit,
+    this.archived,
+    this.term,
+    this.threadId,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexThreadsReadPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexThreadsReadPayload(
+      action: _str(m['action']),
+      cursor: _str(m['cursor']),
+      limit: _int(m['limit']),
+      archived: _bool(m['archived']),
+      term: _str(m['term']),
+      threadId: _str(m['thread_id']),
+    );
+  }
+
+  final String? action;
+
+  final String? cursor;
+
+  final int? limit;
+
+  final bool? archived;
+
+  final String? term;
+
+  final String? threadId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'action': action ?? '',
+    'cursor': ?cursor,
+    'limit': ?limit,
+    'archived': ?archived,
+    'term': ?term,
+    'thread_id': ?threadId,
+  };
+}
+
+/// The wire form of Go's protocol.CodexThreadsReadResultPayload.
+final class WireCodexThreadsReadResultPayload implements WireValue {
+  const WireCodexThreadsReadResultPayload({
+    this.threads,
+    this.sections,
+    this.projects,
+    this.deletePreview,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexThreadsReadResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexThreadsReadResultPayload(
+      threads: WireNativeThreadPage.fromWire(m['threads']),
+      sections: WireThreadSectionPage.fromWire(m['sections']),
+      projects: WireProjectPage.fromWire(m['projects']),
+      deletePreview: WireThreadDeletePreview.fromWire(m['delete_preview']),
+    );
+  }
+
+  final WireNativeThreadPage? threads;
+
+  final WireThreadSectionPage? sections;
+
+  final WireProjectPage? projects;
+
+  final WireThreadDeletePreview? deletePreview;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'threads': ?threads?.toWire(),
+    'sections': ?sections?.toWire(),
+    'projects': ?projects?.toWire(),
+    'delete_preview': ?deletePreview?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.CodexThreadsWritePayload.
+final class WireCodexThreadsWritePayload implements WireValue {
+  const WireCodexThreadsWritePayload({
+    this.action,
+    this.threadId,
+    this.name,
+    this.sectionId,
+    this.beforeId,
+    this.projectId,
+    this.projectSet,
+    this.icon,
+    this.color,
+    this.appearanceSet,
+    this.roots,
+    this.threadIds,
+    this.metadata,
+    this.confirm,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexThreadsWritePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexThreadsWritePayload(
+      action: _str(m['action']),
+      threadId: _str(m['thread_id']),
+      name: _str(m['name']),
+      sectionId: _str(m['section_id']),
+      beforeId: _str(m['before_id']),
+      projectId: _str(m['project_id']),
+      projectSet: _bool(m['project_set']),
+      icon: _str(m['icon']),
+      color: _str(m['color']),
+      appearanceSet: _bool(m['appearance_set']),
+      roots: _list(m['roots'], _str),
+      threadIds: _list(m['thread_ids'], _str),
+      metadata: _map(m['metadata'], (v) => _str(v)),
+      confirm: _str(m['confirm']),
+    );
+  }
+
+  final String? action;
+
+  final String? threadId;
+
+  final String? name;
+
+  final String? sectionId;
+
+  final String? beforeId;
+
+  final String? projectId;
+
+  final bool? projectSet;
+
+  final String? icon;
+
+  final String? color;
+
+  final bool? appearanceSet;
+
+  final List<String>? roots;
+
+  final List<String>? threadIds;
+
+  final Map<String, String>? metadata;
+
+  final String? confirm;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'action': action ?? '',
+    'thread_id': ?threadId,
+    'name': ?name,
+    'section_id': ?sectionId,
+    'before_id': ?beforeId,
+    'project_id': ?projectId,
+    'project_set': ?projectSet,
+    'icon': ?icon,
+    'color': ?color,
+    'appearance_set': ?appearanceSet,
+    'roots': ?roots,
+    'thread_ids': ?threadIds,
+    'metadata': ?switch (metadata) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+    'confirm': ?confirm,
+  };
+}
+
+/// The wire form of Go's protocol.CodexThreadsWriteResultPayload.
+final class WireCodexThreadsWriteResultPayload implements WireValue {
+  const WireCodexThreadsWriteResultPayload({
+    this.ok,
+    this.thread,
+    this.section,
+    this.project,
+    this.delete,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCodexThreadsWriteResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCodexThreadsWriteResultPayload(
+      ok: _bool(m['ok']),
+      thread: WireAgentSessionMeta.fromWire(m['thread']),
+      section: WireThreadSection.fromWire(m['section']),
+      project: WireProject.fromWire(m['project']),
+      delete: WireThreadDeleteResult.fromWire(m['delete']),
+    );
+  }
+
+  final bool? ok;
+
+  final WireAgentSessionMeta? thread;
+
+  final WireThreadSection? section;
+
+  final WireProject? project;
+
+  final WireThreadDeleteResult? delete;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'ok': ok ?? false,
+    'thread': ?thread?.toWire(),
+    'section': ?section?.toWire(),
+    'project': ?project?.toWire(),
+    'delete': ?delete?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.CommandsListPayload.
+final class WireCommandsListPayload implements WireValue {
+  const WireCommandsListPayload({this.provider, this.sessionId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireCommandsListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireCommandsListPayload(
+      provider: _str(m['provider']),
+      sessionId: _str(m['session_id']),
+    );
+  }
+
+  final String? provider;
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'session_id': ?sessionId,
+  };
+}
+
+/// The wire form of Go's protocol.DeviceFlowPayload.
+final class WireDeviceFlowPayload implements WireValue {
+  const WireDeviceFlowPayload({
+    this.flowId,
+    this.providerId,
+    this.upstreamId,
+    this.verificationUri,
+    this.userCode,
+    this.expiresIn,
+    this.interval,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDeviceFlowPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDeviceFlowPayload(
+      flowId: _str(m['flow_id']),
+      providerId: _str(m['provider_id']),
+      upstreamId: _str(m['upstream_id']),
+      verificationUri: _str(m['verification_uri']),
+      userCode: _str(m['user_code']),
+      expiresIn: _int(m['expires_in']),
+      interval: _int(m['interval']),
+    );
+  }
+
+  final String? flowId;
+
+  final String? providerId;
+
+  final String? upstreamId;
+
+  final String? verificationUri;
+
+  final String? userCode;
+
+  final int? expiresIn;
+
+  final int? interval;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'flow_id': flowId ?? '',
+    'provider_id': providerId ?? '',
+    'upstream_id': ?upstreamId,
+    'verification_uri': verificationUri ?? '',
+    'user_code': userCode ?? '',
+    'expires_in': ?expiresIn,
+    'interval': ?interval,
+  };
+}
+
+/// The wire form of Go's protocol.DeviceFlowResultPayload.
+final class WireDeviceFlowResultPayload implements WireValue {
+  const WireDeviceFlowResultPayload({
+    this.flowId,
+    this.ok,
+    this.error,
+    this.errorKind,
+    this.state,
+    this.retryable,
+    this.backupState,
+    this.recoveryAvailable,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDeviceFlowResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDeviceFlowResultPayload(
+      flowId: _str(m['flow_id']),
+      ok: _bool(m['ok']),
+      error: _str(m['error']),
+      errorKind: _str(m['error_kind']),
+      state: _str(m['state']),
+      retryable: _bool(m['retryable']),
+      backupState: _str(m['backup_state']),
+      recoveryAvailable: _bool(m['recovery_available']),
+    );
+  }
+
+  final String? flowId;
+
+  final bool? ok;
+
+  final String? error;
+
+  final String? errorKind;
+
+  final String? state;
+
+  final bool? retryable;
+
+  final String? backupState;
+
+  final bool? recoveryAvailable;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'flow_id': flowId ?? '',
+    'ok': ok ?? false,
+    'error': ?error,
+    'error_kind': ?errorKind,
+    'state': ?state,
+    'retryable': ?retryable,
+    'backup_state': ?backupState,
+    'recovery_available': ?recoveryAvailable,
+  };
+}
+
+/// The wire form of Go's protocol.DeviceFlowUpdatePayload.
+final class WireDeviceFlowUpdatePayload implements WireValue {
+  const WireDeviceFlowUpdatePayload({this.flowId, this.state});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDeviceFlowUpdatePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDeviceFlowUpdatePayload(
+      flowId: _str(m['flow_id']),
+      state: _str(m['state']),
+    );
+  }
+
+  final String? flowId;
+
+  final String? state;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'flow_id': flowId ?? '',
+    'state': state ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.DeviceInfo.
+final class WireDeviceInfo implements WireValue {
+  const WireDeviceInfo({this.deviceId, this.name, this.self});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDeviceInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDeviceInfo(
+      deviceId: _str(m['device_id']),
+      name: _str(m['name']),
+      self: _bool(m['self']),
+    );
+  }
+
+  final String? deviceId;
+
+  final String? name;
+
+  final bool? self;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'device_id': deviceId ?? '',
+    'name': name ?? '',
+    'self': self ?? false,
+  };
+}
+
+/// The wire form of Go's protocol.DevicesListResultPayload.
+final class WireDevicesListResultPayload implements WireValue {
+  const WireDevicesListResultPayload({this.devices});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDevicesListResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDevicesListResultPayload(
+      devices: _list(m['devices'], WireDeviceInfo.fromWire),
+    );
+  }
+
+  final List<WireDeviceInfo>? devices;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'devices': switch (devices) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.ErrorPayload.
+final class WireErrorPayload implements WireValue {
+  const WireErrorPayload({this.message, this.code});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireErrorPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireErrorPayload(message: _str(m['message']), code: _str(m['code']));
+  }
+
+  final String? message;
+
+  final String? code;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'message': message ?? '',
+    'code': ?code,
+  };
+}
+
+/// The wire form of Go's protocol.EventPayload.
+final class WireEventPayload implements WireValue {
+  const WireEventPayload({this.event});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireEventPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireEventPayload(event: _event(m['event']));
+  }
+
+  final WireEvent? event;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'event': switch (event) {
+      final v? => v.toWire(),
+      null => const <String, Object?>{
+        'type': '',
+        'session_id': '',
+        'timestamp': '0001-01-01T00:00:00Z',
+      },
+    },
+  };
+}
+
+/// The wire form of Go's protocol.ModelsListPayload.
+final class WireModelsListPayload implements WireValue {
+  const WireModelsListPayload({
+    this.provider,
+    this.scope,
+    this.modelProvider,
+    this.sessionId,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireModelsListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireModelsListPayload(
+      provider: _str(m['provider']),
+      scope: _str(m['scope']),
+      modelProvider: _str(m['model_provider']),
+      sessionId: _str(m['session_id']),
+    );
+  }
+
+  final String? provider;
+
+  final String? scope;
+
+  final String? modelProvider;
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'scope': ?scope,
+    'model_provider': ?modelProvider,
+    'session_id': ?sessionId,
+  };
+}
+
+/// The wire form of Go's protocol.ModelsResultPayload.
+final class WireModelsResultPayload implements WireValue {
+  const WireModelsResultPayload({
+    this.provider,
+    this.kind,
+    this.source,
+    this.options,
+    this.defaultIds,
+    this.allowCustom,
+    this.minSelect,
+    this.maxSelect,
+    this.modelProvider,
+    this.truncated,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireModelsResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireModelsResultPayload(
+      provider: _str(m['provider']),
+      kind: _str(m['kind']),
+      source: _str(m['source']),
+      options: _list(m['options'], WireOption.fromWire),
+      defaultIds: _list(m['default_ids'], _str),
+      allowCustom: _bool(m['allow_custom']),
+      minSelect: _int(m['min_select']),
+      maxSelect: _int(m['max_select']),
+      modelProvider: _str(m['model_provider']),
+      truncated: _bool(m['truncated']),
+    );
+  }
+
+  final String? provider;
+
+  final String? kind;
+
+  final String? source;
+
+  final List<WireOption>? options;
+
+  final List<String>? defaultIds;
+
+  final bool? allowCustom;
+
+  final int? minSelect;
+
+  final int? maxSelect;
+
+  final String? modelProvider;
+
+  final bool? truncated;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'kind': kind ?? '',
+    'source': ?source,
+    'options': switch (options) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'default_ids': ?defaultIds,
+    'allow_custom': ?allowCustom,
+    'min_select': ?minSelect,
+    'max_select': ?maxSelect,
+    'model_provider': ?modelProvider,
+    'truncated': ?truncated,
+  };
+}
+
+/// The wire form of Go's protocol.OAuthCancelPayload.
+final class WireOAuthCancelPayload implements WireValue {
+  const WireOAuthCancelPayload({this.flowId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireOAuthCancelPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireOAuthCancelPayload(flowId: _str(m['flow_id']));
+  }
+
+  final String? flowId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{'flow_id': flowId ?? ''};
+}
+
+/// The wire form of Go's protocol.PairClaimPayload.
+final class WirePairClaimPayload implements WireValue {
+  const WirePairClaimPayload({
+    this.code,
+    this.name,
+    this.protocols,
+    this.codexSurfaceVersion,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePairClaimPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePairClaimPayload(
+      code: _str(m['code']),
+      name: _str(m['name']),
+      protocols: _list(m['protocols'], (v) => _int(v)),
+      codexSurfaceVersion: _int(m['codex_surface_version']),
+    );
+  }
+
+  final String? code;
+
+  final String? name;
+
+  final List<int>? protocols;
+
+  final int? codexSurfaceVersion;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'code': code ?? '',
+    'name': ?name,
+    'protocols': ?switch (protocols) {
+      final v? => [for (final e in v) e],
+      null => null,
+    },
+    'codex_surface_version': ?codexSurfaceVersion,
+  };
+}
+
+/// The wire form of Go's protocol.PairOKPayload.
+final class WirePairOKPayload implements WireValue {
+  const WirePairOKPayload({
+    this.token,
+    this.deviceId,
+    this.deviceName,
+    this.displayName,
+    this.protocol,
+    this.caps,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePairOKPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePairOKPayload(
+      token: _str(m['token']),
+      deviceId: _str(m['device_id']),
+      deviceName: _str(m['device_name']),
+      displayName: _str(m['display_name']),
+      protocol: _int(m['protocol']),
+      caps: WireCaps.fromWire(m['caps']),
+    );
+  }
+
+  final String? token;
+
+  final String? deviceId;
+
+  final String? deviceName;
+
+  final String? displayName;
+
+  final int? protocol;
+
+  final WireCaps? caps;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'token': token ?? '',
+    'device_id': deviceId ?? '',
+    'device_name': deviceName ?? '',
+    'display_name': ?displayName,
+    'protocol': ?protocol,
+    'caps': ?caps?.toWire(),
+  };
+}
+
+/// The wire form of Go's protocol.PermissionReceiptPayload.
+final class WirePermissionReceiptPayload implements WireValue {
+  const WirePermissionReceiptPayload({
+    this.sessionId,
+    this.permissionId,
+    this.jws,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePermissionReceiptPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePermissionReceiptPayload(
+      sessionId: _str(m['session_id']),
+      permissionId: _str(m['permission_id']),
+      jws: _str(m['jws']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? permissionId;
+
+  final String? jws;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'permission_id': permissionId ?? '',
+    'jws': jws ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.PermissionReceiptRequestPayload.
+final class WirePermissionReceiptRequestPayload implements WireValue {
+  const WirePermissionReceiptRequestPayload({
+    this.sessionId,
+    this.permissionId,
+    this.statement,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePermissionReceiptRequestPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePermissionReceiptRequestPayload(
+      sessionId: _str(m['session_id']),
+      permissionId: _str(m['permission_id']),
+      statement: _raw(m, 'statement'),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? permissionId;
+
+  final Object? statement;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'permission_id': permissionId ?? '',
+    'statement': statement,
+  };
+}
+
+/// The wire form of Go's protocol.PermissionRespondPayload.
+final class WirePermissionRespondPayload implements WireValue {
+  const WirePermissionRespondPayload({
+    this.sessionId,
+    this.permissionId,
+    this.optionId,
+    this.cancelled,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePermissionRespondPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePermissionRespondPayload(
+      sessionId: _str(m['session_id']),
+      permissionId: _str(m['permission_id']),
+      optionId: _str(m['option_id']),
+      cancelled: _bool(m['cancelled']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? permissionId;
+
+  final String? optionId;
+
+  final bool? cancelled;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'permission_id': permissionId ?? '',
+    'option_id': ?optionId,
+    'cancelled': ?cancelled,
+  };
+}
+
+/// The wire form of Go's protocol.ProjectsListPayload.
+final class WireProjectsListPayload implements WireValue {
+  const WireProjectsListPayload({this.provider});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProjectsListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProjectsListPayload(provider: _str(m['provider']));
+  }
+
+  final String? provider;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.ProjectsResultPayload.
+final class WireProjectsResultPayload implements WireValue {
+  const WireProjectsResultPayload({this.provider, this.projects});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProjectsResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProjectsResultPayload(
+      provider: _str(m['provider']),
+      projects: _list(m['projects'], WireProjectMeta.fromWire),
+    );
+  }
+
+  final String? provider;
+
+  final List<WireProjectMeta>? projects;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'projects': switch (projects) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.PromptAttachment.
+final class WirePromptAttachment implements WireValue {
+  const WirePromptAttachment({
+    this.kind,
+    this.mimeType,
+    this.data,
+    this.filename,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WirePromptAttachment? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WirePromptAttachment(
+      kind: _str(m['kind']),
+      mimeType: _str(m['mime_type']),
+      data: _str(m['data']),
+      filename: _str(m['filename']),
+    );
+  }
+
+  final String? kind;
+
+  final String? mimeType;
+
+  final String? data;
+
+  final String? filename;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'kind': kind ?? '',
+    'mime_type': mimeType ?? '',
+    'data': data ?? '',
+    'filename': ?filename,
+  };
+}
+
+/// The wire form of Go's protocol.ProviderAuthPayload.
+final class WireProviderAuthPayload implements WireValue {
+  const WireProviderAuthPayload({
+    this.status,
+    this.activeUpstream,
+    this.upstreams,
+    this.upstreamSwitchUnsupported,
+    this.backupState,
+    this.recoveryAvailable,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProviderAuthPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProviderAuthPayload(
+      status: _str(m['status']),
+      activeUpstream: _str(m['active_upstream']),
+      upstreams: _list(m['upstreams'], WireUpstreamAuthPayload.fromWire),
+      upstreamSwitchUnsupported: _bool(m['upstream_switch_unsupported']),
+      backupState: _str(m['backup_state']),
+      recoveryAvailable: _bool(m['recovery_available']),
+    );
+  }
+
+  final String? status;
+
+  final String? activeUpstream;
+
+  final List<WireUpstreamAuthPayload>? upstreams;
+
+  final bool? upstreamSwitchUnsupported;
+
+  final String? backupState;
+
+  final bool? recoveryAvailable;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'status': status ?? '',
+    'active_upstream': ?activeUpstream,
+    'upstreams': ?switch (upstreams) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'upstream_switch_unsupported': ?upstreamSwitchUnsupported,
+    'backup_state': ?backupState,
+    'recovery_available': ?recoveryAvailable,
+  };
+}
+
+/// The wire form of Go's protocol.ProviderInfoPayload.
+final class WireProviderInfoPayload implements WireValue {
+  const WireProviderInfoPayload({this.id, this.ready, this.auth, this.prewarm});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProviderInfoPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProviderInfoPayload(
+      id: _str(m['id']),
+      ready: _bool(m['ready']),
+      auth: WireProviderAuthPayload.fromWire(m['auth']),
+      prewarm: _bool(m['prewarm']),
+    );
+  }
+
+  final String? id;
+
+  final bool? ready;
+
+  final WireProviderAuthPayload? auth;
+
+  final bool? prewarm;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'ready': ready ?? false,
+    'auth': ?auth?.toWire(),
+    'prewarm': prewarm ?? false,
+  };
+}
+
+/// The wire form of Go's protocol.ProvidersPrewarmPayload.
+final class WireProvidersPrewarmPayload implements WireValue {
+  const WireProvidersPrewarmPayload({
+    this.providerId,
+    this.prewarm,
+    this.engine,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProvidersPrewarmPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProvidersPrewarmPayload(
+      providerId: _str(m['provider_id']),
+      prewarm: _bool(m['prewarm']),
+      engine: _str(m['engine']),
+    );
+  }
+
+  final String? providerId;
+
+  final bool? prewarm;
+
+  final String? engine;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'prewarm': prewarm ?? false,
+    'engine': engine ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.ProvidersResultPayload.
+final class WireProvidersResultPayload implements WireValue {
+  const WireProvidersResultPayload({this.providers});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProvidersResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProvidersResultPayload(
+      providers: _list(m['providers'], WireProviderInfoPayload.fromWire),
+    );
+  }
+
+  final List<WireProviderInfoPayload>? providers;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'providers': switch (providers) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.ProvidersSetPrewarmPayload.
+final class WireProvidersSetPrewarmPayload implements WireValue {
+  const WireProvidersSetPrewarmPayload({this.providerId, this.prewarm});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProvidersSetPrewarmPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProvidersSetPrewarmPayload(
+      providerId: _str(m['provider_id']),
+      prewarm: _bool(m['prewarm']),
+    );
+  }
+
+  final String? providerId;
+
+  final bool? prewarm;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'prewarm': prewarm ?? false,
+  };
+}
+
+/// The wire form of Go's protocol.QuestionRespondPayload.
+final class WireQuestionRespondPayload implements WireValue {
+  const WireQuestionRespondPayload({
+    this.sessionId,
+    this.questionId,
+    this.answers,
+    this.cancelled,
+    this.declined,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireQuestionRespondPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireQuestionRespondPayload(
+      sessionId: _str(m['session_id']),
+      questionId: _str(m['question_id']),
+      answers: _mapOrOrdered(m['answers'], (v) => _list(v, _str)),
+      cancelled: _bool(m['cancelled']),
+      declined: _bool(m['declined']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? questionId;
+
+  final Map<String, List<String>>? answers;
+
+  final bool? cancelled;
+
+  final bool? declined;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'question_id': questionId ?? '',
+    'answers': ?switch (answers) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+    'cancelled': ?cancelled,
+    'declined': ?declined,
+  };
+}
+
+/// The wire form of Go's protocol.ReceiptsListResultPayload.
+final class WireReceiptsListResultPayload implements WireValue {
+  const WireReceiptsListResultPayload({this.entries});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireReceiptsListResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireReceiptsListResultPayload(
+      entries: _list(m['entries'], WireReceiptEntry.fromWire),
+    );
+  }
+
+  final List<WireReceiptEntry>? entries;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'entries': switch (entries) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.ResumeCaps.
+final class WireResumeCaps implements WireValue {
+  const WireResumeCaps({this.windowMs});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireResumeCaps? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireResumeCaps(windowMs: _int(m['window_ms']));
+  }
+
+  final int? windowMs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'window_ms': windowMs ?? 0,
+  };
+}
+
+/// The wire form of Go's protocol.ResumedPayload.
+final class WireResumedPayload implements WireValue {
+  const WireResumedPayload({this.sessions});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireResumedPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireResumedPayload(
+      sessions: _map(m['sessions'], (v) => WireSeqBoundsPayload.fromWire(v)),
+    );
+  }
+
+  final Map<String, WireSeqBoundsPayload>? sessions;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'sessions': switch (sessions) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!.toWire(),
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SeqBoundsPayload.
+final class WireSeqBoundsPayload implements WireValue {
+  const WireSeqBoundsPayload({this.firstSeq, this.latestSeq});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSeqBoundsPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSeqBoundsPayload(
+      firstSeq: _int(m['first_seq']),
+      latestSeq: _int(m['latest_seq']),
+    );
+  }
+
+  final int? firstSeq;
+
+  final int? latestSeq;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'first_seq': firstSeq ?? 0,
+    'latest_seq': latestSeq ?? 0,
+  };
+}
+
+/// The wire form of Go's protocol.SessionCreatePayload.
+final class WireSessionCreatePayload implements WireValue {
+  const WireSessionCreatePayload({
+    this.provider,
+    this.name,
+    this.cwd,
+    this.model,
+    this.thinkingLevel,
+    this.permissionProfileId,
+    this.approvalsReviewer,
+    this.agent,
+    this.agentSessionId,
+    this.sessionId,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionCreatePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionCreatePayload(
+      provider: _str(m['provider']),
+      name: _str(m['name']),
+      cwd: _str(m['cwd']),
+      model: _str(m['model']),
+      thinkingLevel: _str(m['thinking_level']),
+      permissionProfileId: _str(m['permission_profile_id']),
+      approvalsReviewer: _str(m['approvals_reviewer']),
+      agent: _str(m['agent']),
+      agentSessionId: _str(m['agent_session_id']),
+      sessionId: _str(m['session_id']),
+    );
+  }
+
+  final String? provider;
+
+  final String? name;
+
+  final String? cwd;
+
+  final String? model;
+
+  final String? thinkingLevel;
+
+  final String? permissionProfileId;
+
+  final String? approvalsReviewer;
+
+  final String? agent;
+
+  final String? agentSessionId;
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider': provider ?? '',
+    'name': ?name,
+    'cwd': ?cwd,
+    'model': ?model,
+    'thinking_level': ?thinkingLevel,
+    'permission_profile_id': ?permissionProfileId,
+    'approvals_reviewer': ?approvalsReviewer,
+    'agent': ?agent,
+    'agent_session_id': ?agentSessionId,
+    'session_id': ?sessionId,
+  };
+}
+
+/// The wire form of Go's protocol.SessionDiagnosticsResultPayload.
+final class WireSessionDiagnosticsResultPayload implements WireValue {
+  const WireSessionDiagnosticsResultPayload({this.sessionId, this.diagnostics});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionDiagnosticsResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionDiagnosticsResultPayload(
+      sessionId: _str(m['session_id']),
+      diagnostics: WireDiagnostics.fromWire(m['diagnostics']),
+    );
+  }
+
+  final String? sessionId;
+
+  final WireDiagnostics? diagnostics;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'diagnostics': switch (diagnostics) {
+      final v? => v.toWire(),
+      null => const WireDiagnostics().toWire(),
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionDiffPayload.
+final class WireSessionDiffPayload implements WireValue {
+  const WireSessionDiffPayload({this.sessionId, this.messageId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionDiffPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionDiffPayload(
+      sessionId: _str(m['session_id']),
+      messageId: _str(m['message_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? messageId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'message_id': ?messageId,
+  };
+}
+
+/// The wire form of Go's protocol.SessionDiffResultPayload.
+final class WireSessionDiffResultPayload implements WireValue {
+  const WireSessionDiffResultPayload({
+    this.sessionId,
+    this.summary,
+    this.baseSha,
+    this.scope,
+    this.truncated,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionDiffResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionDiffResultPayload(
+      sessionId: _str(m['session_id']),
+      summary: _str(m['summary']),
+      baseSha: _str(m['base_sha']),
+      scope: _str(m['scope']),
+      truncated: _bool(m['truncated']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? summary;
+
+  final String? baseSha;
+
+  final String? scope;
+
+  final bool? truncated;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'summary': summary ?? '',
+    'base_sha': ?baseSha,
+    'scope': ?scope,
+    'truncated': ?truncated,
+  };
+}
+
+/// The wire form of Go's protocol.SessionForkPayload.
+final class WireSessionForkPayload implements WireValue {
+  const WireSessionForkPayload({
+    this.sessionId,
+    this.messageId,
+    this.lastTurnId,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionForkPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionForkPayload(
+      sessionId: _str(m['session_id']),
+      messageId: _str(m['message_id']),
+      lastTurnId: _str(m['last_turn_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? messageId;
+
+  final String? lastTurnId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'message_id': ?messageId,
+    'last_turn_id': ?lastTurnId,
+  };
+}
+
+/// The wire form of Go's protocol.SessionHistoryPayload.
+final class WireSessionHistoryPayload implements WireValue {
+  const WireSessionHistoryPayload({
+    this.sessionId,
+    this.sinceSeq,
+    this.beforeSeq,
+    this.newest,
+    this.limit,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionHistoryPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionHistoryPayload(
+      sessionId: _str(m['session_id']),
+      sinceSeq: _int(m['since_seq']),
+      beforeSeq: _int(m['before_seq']),
+      newest: _bool(m['newest']),
+      limit: _int(m['limit']),
+    );
+  }
+
+  final String? sessionId;
+
+  final int? sinceSeq;
+
+  final int? beforeSeq;
+
+  final bool? newest;
+
+  final int? limit;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'since_seq': ?sinceSeq,
+    'before_seq': ?beforeSeq,
+    'newest': ?newest,
+    'limit': ?limit,
+  };
+}
+
+/// The wire form of Go's protocol.SessionHistoryResultPayload.
+final class WireSessionHistoryResultPayload implements WireValue {
+  const WireSessionHistoryResultPayload({
+    this.sessionId,
+    this.events,
+    this.truncated,
+    this.nextSinceSeq,
+    this.firstSeq,
+    this.latestSeq,
+    this.prevBeforeSeq,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionHistoryResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionHistoryResultPayload(
+      sessionId: _str(m['session_id']),
+      events: _list(m['events'], _event),
+      truncated: _bool(m['truncated']),
+      nextSinceSeq: _int(m['next_since_seq']),
+      firstSeq: _int(m['first_seq']),
+      latestSeq: _int(m['latest_seq']),
+      prevBeforeSeq: _int(m['prev_before_seq']),
+    );
+  }
+
+  final String? sessionId;
+
+  final List<WireEvent>? events;
+
+  final bool? truncated;
+
+  final int? nextSinceSeq;
+
+  final int? firstSeq;
+
+  final int? latestSeq;
+
+  final int? prevBeforeSeq;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'events': switch (events) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'truncated': ?truncated,
+    'next_since_seq': ?nextSinceSeq,
+    'first_seq': ?firstSeq,
+    'latest_seq': ?latestSeq,
+    'prev_before_seq': ?prevBeforeSeq,
+  };
+}
+
+/// The wire form of Go's protocol.SessionIDPayload.
+final class WireSessionIDPayload implements WireValue {
+  const WireSessionIDPayload({this.sessionId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionIDPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionIDPayload(sessionId: _str(m['session_id']));
+  }
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionListResultPayload.
+final class WireSessionListResultPayload implements WireValue {
+  const WireSessionListResultPayload({
+    this.sessions,
+    this.complete,
+    this.degraded,
+    this.skipped,
+    this.epoch,
+    this.seqs,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionListResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionListResultPayload(
+      sessions: _list(m['sessions'], WireMeta.fromWire),
+      complete: _bool(m['complete']),
+      degraded: _bool(m['degraded']),
+      skipped: _int(m['skipped']),
+      epoch: _str(m['epoch']),
+      seqs: _map(m['seqs'], (v) => WireSeqBoundsPayload.fromWire(v)),
+    );
+  }
+
+  final List<WireMeta>? sessions;
+
+  final bool? complete;
+
+  final bool? degraded;
+
+  final int? skipped;
+
+  final String? epoch;
+
+  final Map<String, WireSeqBoundsPayload>? seqs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'sessions': switch (sessions) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'complete': complete ?? false,
+    'degraded': ?degraded,
+    'skipped': ?skipped,
+    'epoch': ?epoch,
+    'seqs': ?switch (seqs) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!.toWire(),
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionPendingAsksResultPayload.
+final class WireSessionPendingAsksResultPayload implements WireValue {
+  const WireSessionPendingAsksResultPayload({this.events});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionPendingAsksResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionPendingAsksResultPayload(
+      events: _list(m['events'], _event),
+    );
+  }
+
+  final List<WireEvent>? events;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'events': switch (events) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionPromptPayload.
+final class WireSessionPromptPayload implements WireValue {
+  const WireSessionPromptPayload({this.sessionId, this.text, this.attachments});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionPromptPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionPromptPayload(
+      sessionId: _str(m['session_id']),
+      text: _str(m['text']),
+      attachments: _list(m['attachments'], WirePromptAttachment.fromWire),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? text;
+
+  final List<WirePromptAttachment>? attachments;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'text': text ?? '',
+    'attachments': ?switch (attachments) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionRefreshSkillsPayload.
+final class WireSessionRefreshSkillsPayload implements WireValue {
+  const WireSessionRefreshSkillsPayload({this.sessionId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionRefreshSkillsPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionRefreshSkillsPayload(sessionId: _str(m['session_id']));
+  }
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionReleasePayload.
+final class WireSessionReleasePayload implements WireValue {
+  const WireSessionReleasePayload({this.sessionId, this.toDeviceId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionReleasePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionReleasePayload(
+      sessionId: _str(m['session_id']),
+      toDeviceId: _str(m['to_device_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? toDeviceId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'to_device_id': ?toDeviceId,
+  };
+}
+
+/// The wire form of Go's protocol.SessionRenamePayload.
+final class WireSessionRenamePayload implements WireValue {
+  const WireSessionRenamePayload({this.sessionId, this.name});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionRenamePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionRenamePayload(
+      sessionId: _str(m['session_id']),
+      name: _str(m['name']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? name;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'name': name ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionRenameResultPayload.
+final class WireSessionRenameResultPayload implements WireValue {
+  const WireSessionRenameResultPayload({this.session});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionRenameResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionRenameResultPayload(
+      session: WireMeta.fromWire(m['session']),
+    );
+  }
+
+  final WireMeta? session;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session': switch (session) {
+      final v? => v.toWire(),
+      null => const WireMeta().toWire(),
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionRevertPayload.
+final class WireSessionRevertPayload implements WireValue {
+  const WireSessionRevertPayload({this.sessionId, this.messageId, this.partId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionRevertPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionRevertPayload(
+      sessionId: _str(m['session_id']),
+      messageId: _str(m['message_id']),
+      partId: _str(m['part_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? messageId;
+
+  final String? partId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'message_id': messageId ?? '',
+    'part_id': ?partId,
+  };
+}
+
+/// The wire form of Go's protocol.SessionSetCollaborationPayload.
+final class WireSessionSetCollaborationPayload implements WireValue {
+  const WireSessionSetCollaborationPayload({this.sessionId, this.modeId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionSetCollaborationPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionSetCollaborationPayload(
+      sessionId: _str(m['session_id']),
+      modeId: _str(m['mode_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? modeId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'mode_id': modeId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionSetConfigPayload.
+final class WireSessionSetConfigPayload implements WireValue {
+  const WireSessionSetConfigPayload({
+    this.sessionId,
+    this.optionId,
+    this.kind,
+    this.value,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionSetConfigPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionSetConfigPayload(
+      sessionId: _str(m['session_id']),
+      optionId: _str(m['option_id']),
+      kind: _str(m['kind']),
+      value: _str(m['value']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? optionId;
+
+  final String? kind;
+
+  final String? value;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'option_id': optionId ?? '',
+    'kind': kind ?? '',
+    'value': value ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionSetModePayload.
+final class WireSessionSetModePayload implements WireValue {
+  const WireSessionSetModePayload({this.sessionId, this.modeId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionSetModePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionSetModePayload(
+      sessionId: _str(m['session_id']),
+      modeId: _str(m['mode_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? modeId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'mode_id': modeId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionSharePayload.
+final class WireSessionSharePayload implements WireValue {
+  const WireSessionSharePayload({this.sessionId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionSharePayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionSharePayload(sessionId: _str(m['session_id']));
+  }
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionShareStateResultPayload.
+final class WireSessionShareStateResultPayload implements WireValue {
+  const WireSessionShareStateResultPayload({
+    this.sessionId,
+    this.shared,
+    this.url,
+    this.disabled,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionShareStateResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionShareStateResultPayload(
+      sessionId: _str(m['session_id']),
+      shared: _bool(m['shared']),
+      url: _str(m['url']),
+      disabled: _bool(m['disabled']),
+    );
+  }
+
+  final String? sessionId;
+
+  final bool? shared;
+
+  final String? url;
+
+  final bool? disabled;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'shared': shared ?? false,
+    'url': ?url,
+    'disabled': ?disabled,
+  };
+}
+
+/// The wire form of Go's protocol.SessionShellPayload.
+final class WireSessionShellPayload implements WireValue {
+  const WireSessionShellPayload({this.sessionId, this.command});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionShellPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionShellPayload(
+      sessionId: _str(m['session_id']),
+      command: _str(m['command']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? command;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'command': command ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionToolOutputPayload.
+final class WireSessionToolOutputPayload implements WireValue {
+  const WireSessionToolOutputPayload({this.sessionId, this.toolCallId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionToolOutputPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionToolOutputPayload(
+      sessionId: _str(m['session_id']),
+      toolCallId: _str(m['tool_call_id']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? toolCallId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'tool_call_id': toolCallId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SessionToolOutputResultPayload.
+final class WireSessionToolOutputResultPayload implements WireValue {
+  const WireSessionToolOutputResultPayload({
+    this.sessionId,
+    this.toolCallId,
+    this.text,
+    this.diffs,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionToolOutputResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionToolOutputResultPayload(
+      sessionId: _str(m['session_id']),
+      toolCallId: _str(m['tool_call_id']),
+      text: _str(m['text']),
+      diffs: _list(m['diffs'], WireToolDiff.fromWire),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? toolCallId;
+
+  final String? text;
+
+  final List<WireToolDiff>? diffs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'tool_call_id': toolCallId ?? '',
+    'text': ?text,
+    'diffs': ?switch (diffs) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.SessionUnrevertPayload.
+final class WireSessionUnrevertPayload implements WireValue {
+  const WireSessionUnrevertPayload({this.sessionId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSessionUnrevertPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSessionUnrevertPayload(sessionId: _str(m['session_id']));
+  }
+
+  final String? sessionId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SetActiveUpstreamPayload.
+final class WireSetActiveUpstreamPayload implements WireValue {
+  const WireSetActiveUpstreamPayload({this.providerId, this.upstreamId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSetActiveUpstreamPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSetActiveUpstreamPayload(
+      providerId: _str(m['provider_id']),
+      upstreamId: _str(m['upstream_id']),
+    );
+  }
+
+  final String? providerId;
+
+  final String? upstreamId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'upstream_id': upstreamId ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.SetCredentialPayload.
+final class WireSetCredentialPayload implements WireValue {
+  const WireSetCredentialPayload({
+    this.providerId,
+    this.upstreamId,
+    this.methodId,
+    this.secret,
+    this.inputs,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSetCredentialPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSetCredentialPayload(
+      providerId: _str(m['provider_id']),
+      upstreamId: _str(m['upstream_id']),
+      methodId: _str(m['method_id']),
+      secret: _str(m['secret']),
+      inputs: _map(m['inputs'], (v) => _str(v)),
+    );
+  }
+
+  final String? providerId;
+
+  final String? upstreamId;
+
+  final String? methodId;
+
+  final String? secret;
+
+  final Map<String, String>? inputs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'upstream_id': upstreamId ?? '',
+    'method_id': ?methodId,
+    'secret': secret ?? '',
+    'inputs': ?switch (inputs) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.StartAuthPayload.
+final class WireStartAuthPayload implements WireValue {
+  const WireStartAuthPayload({
+    this.providerId,
+    this.upstreamId,
+    this.methodId,
+    this.inputs,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireStartAuthPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireStartAuthPayload(
+      providerId: _str(m['provider_id']),
+      upstreamId: _str(m['upstream_id']),
+      methodId: _str(m['method_id']),
+      inputs: _map(m['inputs'], (v) => _str(v)),
+    );
+  }
+
+  final String? providerId;
+
+  final String? upstreamId;
+
+  final String? methodId;
+
+  final Map<String, String>? inputs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'provider_id': providerId ?? '',
+    'upstream_id': upstreamId ?? '',
+    'method_id': methodId ?? '',
+    'inputs': ?switch (inputs) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.UpstreamAuthPayload.
+final class WireUpstreamAuthPayload implements WireValue {
+  const WireUpstreamAuthPayload({
+    this.id,
+    this.label,
+    this.status,
+    this.methods,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireUpstreamAuthPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireUpstreamAuthPayload(
+      id: _str(m['id']),
+      label: _str(m['label']),
+      status: _str(m['status']),
+      methods: _list(m['methods'], WireAuthMethodPayload.fromWire),
+    );
+  }
+
+  final String? id;
+
+  final String? label;
+
+  final String? status;
+
+  final List<WireAuthMethodPayload>? methods;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'label': ?label,
+    'status': status ?? '',
+    'methods': ?switch (methods) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceListPayload.
+final class WireWorkspaceListPayload implements WireValue {
+  const WireWorkspaceListPayload({this.sessionId, this.path});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceListPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceListPayload(
+      sessionId: _str(m['session_id']),
+      path: _str(m['path']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? path;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'path': ?path,
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceListResultPayload.
+final class WireWorkspaceListResultPayload implements WireValue {
+  const WireWorkspaceListResultPayload({
+    this.sessionId,
+    this.path,
+    this.entries,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceListResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceListResultPayload(
+      sessionId: _str(m['session_id']),
+      path: _str(m['path']),
+      entries: _list(m['entries'], WireWorkspaceEntry.fromWire),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? path;
+
+  final List<WireWorkspaceEntry>? entries;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'path': path ?? '',
+    'entries': switch (entries) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceReadPayload.
+final class WireWorkspaceReadPayload implements WireValue {
+  const WireWorkspaceReadPayload({this.sessionId, this.path});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceReadPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceReadPayload(
+      sessionId: _str(m['session_id']),
+      path: _str(m['path']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? path;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'path': path ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceReadResultPayload.
+final class WireWorkspaceReadResultPayload implements WireValue {
+  const WireWorkspaceReadResultPayload({
+    this.sessionId,
+    this.path,
+    this.text,
+    this.bytes,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceReadResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceReadResultPayload(
+      sessionId: _str(m['session_id']),
+      path: _str(m['path']),
+      text: _str(m['text']),
+      bytes: _int(m['bytes']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? path;
+
+  final String? text;
+
+  final int? bytes;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'path': path ?? '',
+    'text': text ?? '',
+    'bytes': bytes ?? 0,
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceSearchPayload.
+final class WireWorkspaceSearchPayload implements WireValue {
+  const WireWorkspaceSearchPayload({this.sessionId, this.kind, this.query});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceSearchPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceSearchPayload(
+      sessionId: _str(m['session_id']),
+      kind: _str(m['kind']),
+      query: _str(m['query']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? kind;
+
+  final String? query;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'kind': kind ?? '',
+    'query': query ?? '',
+  };
+}
+
+/// The wire form of Go's protocol.WorkspaceSearchResultPayload.
+final class WireWorkspaceSearchResultPayload implements WireValue {
+  const WireWorkspaceSearchResultPayload({
+    this.sessionId,
+    this.kind,
+    this.matches,
+    this.cap,
+    this.truncated,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceSearchResultPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceSearchResultPayload(
+      sessionId: _str(m['session_id']),
+      kind: _str(m['kind']),
+      matches: _list(m['matches'], WireWorkspaceMatch.fromWire),
+      cap: _int(m['cap']),
+      truncated: _bool(m['truncated']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? kind;
+
+  final List<WireWorkspaceMatch>? matches;
+
+  final int? cap;
+
+  final bool? truncated;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'kind': kind ?? '',
+    'matches': switch (matches) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'cap': cap ?? 0,
+    'truncated': ?truncated,
+  };
+}
+
+/// The wire form of Go's provider.AgentSessionMeta.
+final class WireAgentSessionMeta implements WireValue {
+  const WireAgentSessionMeta({
+    this.id,
+    this.cwd,
+    this.title,
+    this.preview,
+    this.updatedAt,
+    this.createdAt,
+    this.nativeStatus,
+    this.archived,
+    this.pinned,
+    this.sectionId,
+    this.sectionName,
+    this.sectionIcon,
+    this.sectionColor,
+    this.parentThreadId,
+    this.forkedFromId,
+    this.source,
+    this.loaded,
+    this.projectId,
+    this.modelId,
+    this.thinkingLevel,
+    this.thinkingMutability,
+    this.agent,
+    this.aggregate,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAgentSessionMeta? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAgentSessionMeta(
+      id: _str(m['id']),
+      cwd: _str(m['cwd']),
+      title: _str(m['title']),
+      preview: _str(m['preview']),
+      updatedAt: _str(m['updated_at']),
+      createdAt: _str(m['created_at']),
+      nativeStatus: _str(m['native_status']),
+      archived: _bool(m['archived']),
+      pinned: _bool(m['pinned']),
+      sectionId: _str(m['section_id']),
+      sectionName: _str(m['section_name']),
+      sectionIcon: _str(m['section_icon']),
+      sectionColor: _str(m['section_color']),
+      parentThreadId: _str(m['parent_thread_id']),
+      forkedFromId: _str(m['forked_from_id']),
+      source: _str(m['source']),
+      loaded: _bool(m['loaded']),
+      projectId: _str(m['project_id']),
+      modelId: _str(m['model_id']),
+      thinkingLevel: _str(m['thinking_level']),
+      thinkingMutability: _str(m['thinking_mutability']),
+      agent: _str(m['agent']),
+      aggregate: WireAgentSessionUsage.fromWire(m['aggregate']),
+    );
+  }
+
+  final String? id;
+
+  final String? cwd;
+
+  final String? title;
+
+  final String? preview;
+
+  final String? updatedAt;
+
+  /// [updatedAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get updatedAtTime => _time(updatedAt);
+
+  final String? createdAt;
+
+  /// [createdAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get createdAtTime => _time(createdAt);
+
+  final String? nativeStatus;
+
+  final bool? archived;
+
+  final bool? pinned;
+
+  final String? sectionId;
+
+  final String? sectionName;
+
+  final String? sectionIcon;
+
+  final String? sectionColor;
+
+  final String? parentThreadId;
+
+  final String? forkedFromId;
+
+  final String? source;
+
+  final bool? loaded;
+
+  final String? projectId;
+
+  final String? modelId;
+
+  final String? thinkingLevel;
+
+  final String? thinkingMutability;
+
+  final String? agent;
+
+  final WireAgentSessionUsage? aggregate;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'cwd': ?cwd,
+    'title': ?title,
+    'preview': ?preview,
+    'updated_at': ?updatedAt,
+    'created_at': ?createdAt,
+    'native_status': ?nativeStatus,
+    'archived': ?archived,
+    'pinned': ?pinned,
+    'section_id': ?sectionId,
+    'section_name': ?sectionName,
+    'section_icon': ?sectionIcon,
+    'section_color': ?sectionColor,
+    'parent_thread_id': ?parentThreadId,
+    'forked_from_id': ?forkedFromId,
+    'source': ?source,
+    'loaded': ?loaded,
+    'project_id': ?projectId,
+    'model_id': ?modelId,
+    'thinking_level': ?thinkingLevel,
+    'thinking_mutability': ?thinkingMutability,
+    'agent': ?agent,
+    'aggregate': ?aggregate?.toWire(),
+  };
+}
+
+/// The wire form of Go's provider.AgentSessionUsage.
+final class WireAgentSessionUsage implements WireValue {
+  const WireAgentSessionUsage({
+    this.input,
+    this.output,
+    this.reasoning,
+    this.cacheRead,
+    this.cacheWrite,
+    this.costUsd,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireAgentSessionUsage? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireAgentSessionUsage(
+      input: _int(m['input']),
+      output: _int(m['output']),
+      reasoning: _int(m['reasoning']),
+      cacheRead: _int(m['cache_read']),
+      cacheWrite: _int(m['cache_write']),
+      costUsd: _num(m['cost_usd']),
+    );
+  }
+
+  final int? input;
+
+  final int? output;
+
+  final int? reasoning;
+
+  final int? cacheRead;
+
+  final int? cacheWrite;
+
+  final WireNumber? costUsd;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'input': ?input,
+    'output': ?output,
+    'reasoning': ?reasoning,
+    'cache_read': ?cacheRead,
+    'cache_write': ?cacheWrite,
+    'cost_usd': ?costUsd,
+  };
+}
+
+/// The wire form of Go's provider.Diagnostics.
+final class WireDiagnostics implements WireValue {
+  const WireDiagnostics({
+    this.branch,
+    this.defaultBranch,
+    this.vcs,
+    this.mcp,
+    this.skills,
+    this.lsp,
+    this.formatters,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireDiagnostics? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireDiagnostics(
+      branch: _str(m['branch']),
+      defaultBranch: _str(m['default_branch']),
+      vcs: WireVCSStatusSummary.fromWire(m['vcs']),
+      mcp: _list(m['mcp'], WireMCPServerStatus.fromWire),
+      skills: _list(m['skills'], WireSkillInfo.fromWire),
+      lsp: _list(m['lsp'], WireLSPStatus.fromWire),
+      formatters: _list(m['formatters'], WireFormatterInfo.fromWire),
+    );
+  }
+
+  final String? branch;
+
+  final String? defaultBranch;
+
+  final WireVCSStatusSummary? vcs;
+
+  final List<WireMCPServerStatus>? mcp;
+
+  final List<WireSkillInfo>? skills;
+
+  final List<WireLSPStatus>? lsp;
+
+  final List<WireFormatterInfo>? formatters;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'branch': ?branch,
+    'default_branch': ?defaultBranch,
+    'vcs': ?vcs?.toWire(),
+    'mcp': ?switch (mcp) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'skills': ?switch (skills) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'lsp': ?switch (lsp) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'formatters': ?switch (formatters) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's provider.EnvironmentInfo.
+final class WireEnvironmentInfo implements WireValue {
+  const WireEnvironmentInfo({
+    this.id,
+    this.shellName,
+    this.shellPath,
+    this.cwd,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireEnvironmentInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireEnvironmentInfo(
+      id: _str(m['id']),
+      shellName: _str(m['shell_name']),
+      shellPath: _str(m['shell_path']),
+      cwd: _str(m['cwd']),
+    );
+  }
+
+  final String? id;
+
+  final String? shellName;
+
+  final String? shellPath;
+
+  final String? cwd;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'shell_name': shellName ?? '',
+    'shell_path': shellPath ?? '',
+    'cwd': ?cwd,
+  };
+}
+
+/// The wire form of Go's provider.EnvironmentStatus.
+final class WireEnvironmentStatus implements WireValue {
+  const WireEnvironmentStatus({this.id, this.status, this.error});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireEnvironmentStatus? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireEnvironmentStatus(
+      id: _str(m['id']),
+      status: _str(m['status']),
+      error: _str(m['error']),
+    );
+  }
+
+  final String? id;
+
+  final String? status;
+
+  final String? error;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'status': status ?? '',
+    'error': ?error,
+  };
+}
+
+/// The wire form of Go's provider.ExecResult.
+final class WireExecResult implements WireValue {
+  const WireExecResult({
+    this.exitCode,
+    this.stdout,
+    this.stderr,
+    this.label,
+    this.auditClass,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireExecResult? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireExecResult(
+      exitCode: _int(m['exit_code']),
+      stdout: _str(m['stdout']),
+      stderr: _str(m['stderr']),
+      label: _str(m['label']),
+      auditClass: _str(m['audit_class']),
+    );
+  }
+
+  final int? exitCode;
+
+  final String? stdout;
+
+  final String? stderr;
+
+  final String? label;
+
+  final String? auditClass;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'exit_code': exitCode ?? 0,
+    'stdout': ?stdout,
+    'stderr': ?stderr,
+    'label': label ?? '',
+    'audit_class': auditClass ?? '',
+  };
+}
+
+/// The wire form of Go's provider.ExecutionEnvironment.
+final class WireExecutionEnvironment implements WireValue {
+  const WireExecutionEnvironment({this.id, this.runtimeWorkspaceRoots});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireExecutionEnvironment? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireExecutionEnvironment(
+      id: _str(m['id']),
+      runtimeWorkspaceRoots: _list(m['runtime_workspace_roots'], _str),
+    );
+  }
+
+  final String? id;
+
+  final List<String>? runtimeWorkspaceRoots;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'runtime_workspace_roots': ?runtimeWorkspaceRoots,
+  };
+}
+
+/// The wire form of Go's provider.ExecutionResult.
+final class WireExecutionResult implements WireValue {
+  const WireExecutionResult({this.started, this.label, this.auditClass});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireExecutionResult? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireExecutionResult(
+      started: _bool(m['started']),
+      label: _str(m['label']),
+      auditClass: _str(m['audit_class']),
+    );
+  }
+
+  final bool? started;
+
+  final String? label;
+
+  final String? auditClass;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'started': started ?? false,
+    'label': label ?? '',
+    'audit_class': auditClass ?? '',
+  };
+}
+
+/// The wire form of Go's provider.FormatterInfo.
+final class WireFormatterInfo implements WireValue {
+  const WireFormatterInfo({this.name, this.enabled, this.extensions});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireFormatterInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireFormatterInfo(
+      name: _str(m['name']),
+      enabled: _bool(m['enabled']),
+      extensions: _int(m['extensions']),
+    );
+  }
+
+  final String? name;
+
+  final bool? enabled;
+
+  final int? extensions;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'enabled': ?enabled,
+    'extensions': ?extensions,
+  };
+}
+
+/// The wire form of Go's provider.LSPStatus.
+final class WireLSPStatus implements WireValue {
+  const WireLSPStatus({this.name, this.status});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireLSPStatus? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireLSPStatus(name: _str(m['name']), status: _str(m['status']));
+  }
+
+  final String? name;
+
+  final String? status;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'status': ?status,
+  };
+}
+
+/// The wire form of Go's provider.MCPServerStatus.
+final class WireMCPServerStatus implements WireValue {
+  const WireMCPServerStatus({this.name, this.state});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireMCPServerStatus? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireMCPServerStatus(name: _str(m['name']), state: _str(m['state']));
+  }
+
+  final String? name;
+
+  final String? state;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'state': state ?? '',
+  };
+}
+
+/// The wire form of Go's provider.NativeThreadPage.
+final class WireNativeThreadPage implements WireValue {
+  const WireNativeThreadPage({
+    this.threads,
+    this.nextCursor,
+    this.backwardsCursor,
+    this.source,
+    this.limit,
+    this.truncated,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireNativeThreadPage? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireNativeThreadPage(
+      threads: _list(m['threads'], WireAgentSessionMeta.fromWire),
+      nextCursor: _str(m['next_cursor']),
+      backwardsCursor: _str(m['backwards_cursor']),
+      source: _str(m['source']),
+      limit: _int(m['limit']),
+      truncated: _bool(m['truncated']),
+    );
+  }
+
+  final List<WireAgentSessionMeta>? threads;
+
+  final String? nextCursor;
+
+  final String? backwardsCursor;
+
+  final String? source;
+
+  final int? limit;
+
+  final bool? truncated;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'threads': switch (threads) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'next_cursor': ?nextCursor,
+    'backwards_cursor': ?backwardsCursor,
+    'source': source ?? '',
+    'limit': limit ?? 0,
+    'truncated': ?truncated,
+  };
+}
+
+/// The wire form of Go's provider.ProcessInfo.
+final class WireProcessInfo implements WireValue {
+  const WireProcessInfo({
+    this.id,
+    this.generation,
+    this.label,
+    this.auditClass,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProcessInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProcessInfo(
+      id: _str(m['id']),
+      generation: _int(m['generation']),
+      label: _str(m['label']),
+      auditClass: _str(m['audit_class']),
+    );
+  }
+
+  final String? id;
+
+  final int? generation;
+
+  final String? label;
+
+  final String? auditClass;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'generation': generation ?? 0,
+    'label': label ?? '',
+    'audit_class': auditClass ?? '',
+  };
+}
+
+/// The wire form of Go's provider.Project.
+final class WireProject implements WireValue {
+  const WireProject({
+    this.id,
+    this.name,
+    this.roots,
+    this.metadata,
+    this.position,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProject? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProject(
+      id: _str(m['id']),
+      name: _str(m['name']),
+      roots: _list(m['roots'], _str),
+      metadata: _map(m['metadata'], (v) => _str(v)),
+      position: _int(m['position']),
+      createdAt: _str(m['created_at']),
+      updatedAt: _str(m['updated_at']),
+    );
+  }
+
+  final String? id;
+
+  final String? name;
+
+  final List<String>? roots;
+
+  final Map<String, String>? metadata;
+
+  final int? position;
+
+  final String? createdAt;
+
+  /// [createdAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get createdAtTime => _time(createdAt);
+
+  final String? updatedAt;
+
+  /// [updatedAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get updatedAtTime => _time(updatedAt);
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'name': name ?? '',
+    'roots': roots,
+    'metadata': ?switch (metadata) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+    'position': position ?? 0,
+    'created_at': ?createdAt,
+    'updated_at': ?updatedAt,
+  };
+}
+
+/// The wire form of Go's provider.ProjectMeta.
+final class WireProjectMeta implements WireValue {
+  const WireProjectMeta({this.id, this.name, this.worktree});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProjectMeta? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProjectMeta(
+      id: _str(m['id']),
+      name: _str(m['name']),
+      worktree: _str(m['worktree']),
+    );
+  }
+
+  final String? id;
+
+  final String? name;
+
+  final String? worktree;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'name': ?name,
+    'worktree': worktree ?? '',
+  };
+}
+
+/// The wire form of Go's provider.ProjectPage.
+final class WireProjectPage implements WireValue {
+  const WireProjectPage({
+    this.projects,
+    this.nextCursor,
+    this.limit,
+    this.truncated,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireProjectPage? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireProjectPage(
+      projects: _list(m['projects'], WireProject.fromWire),
+      nextCursor: _str(m['next_cursor']),
+      limit: _int(m['limit']),
+      truncated: _bool(m['truncated']),
+    );
+  }
+
+  final List<WireProject>? projects;
+
+  final String? nextCursor;
+
+  final int? limit;
+
+  final bool? truncated;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'projects': switch (projects) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'next_cursor': ?nextCursor,
+    'limit': limit ?? 0,
+    'truncated': ?truncated,
+  };
+}
+
+/// The wire form of Go's provider.SkillInfo.
+final class WireSkillInfo implements WireValue {
+  const WireSkillInfo({this.name, this.description});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSkillInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSkillInfo(
+      name: _str(m['name']),
+      description: _str(m['description']),
+    );
+  }
+
+  final String? name;
+
+  final String? description;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'description': ?description,
+  };
+}
+
+/// The wire form of Go's provider.TerminalInfo.
+final class WireTerminalInfo implements WireValue {
+  const WireTerminalInfo({
+    this.id,
+    this.threadId,
+    this.kind,
+    this.label,
+    this.command,
+    this.cwd,
+    this.generation,
+    this.tty,
+    this.running,
+    this.exitCode,
+    this.native,
+    this.auditClass,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireTerminalInfo? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireTerminalInfo(
+      id: _str(m['id']),
+      threadId: _str(m['thread_id']),
+      kind: _str(m['kind']),
+      label: _str(m['label']),
+      command: _str(m['command']),
+      cwd: _str(m['cwd']),
+      generation: _int(m['generation']),
+      tty: _bool(m['tty']),
+      running: _bool(m['running']),
+      exitCode: _int(m['exit_code']),
+      native: _bool(m['native']),
+      auditClass: _str(m['audit_class']),
+    );
+  }
+
+  final String? id;
+
+  final String? threadId;
+
+  final String? kind;
+
+  final String? label;
+
+  final String? command;
+
+  final String? cwd;
+
+  final int? generation;
+
+  final bool? tty;
+
+  final bool? running;
+
+  final int? exitCode;
+
+  final bool? native;
+
+  final String? auditClass;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'thread_id': ?threadId,
+    'kind': kind ?? '',
+    'label': label ?? '',
+    'command': ?command,
+    'cwd': ?cwd,
+    'generation': ?generation,
+    'tty': ?tty,
+    'running': running ?? false,
+    'exit_code': ?exitCode,
+    'native': ?native,
+    'audit_class': ?auditClass,
+  };
+}
+
+/// The wire form of Go's provider.TerminalOutput.
+final class WireTerminalOutput implements WireValue {
+  const WireTerminalOutput({
+    this.terminalId,
+    this.sequence,
+    this.stream,
+    this.data,
+    this.capReached,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireTerminalOutput? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireTerminalOutput(
+      terminalId: _str(m['terminal_id']),
+      sequence: _int(m['sequence']),
+      stream: _str(m['stream']),
+      data: _str(m['data']),
+      capReached: _bool(m['cap_reached']),
+    );
+  }
+
+  final String? terminalId;
+
+  final int? sequence;
+
+  final String? stream;
+
+  final String? data;
+
+  final bool? capReached;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'terminal_id': terminalId ?? '',
+    'sequence': sequence ?? 0,
+    'stream': stream ?? '',
+    'data': data,
+    'cap_reached': ?capReached,
+  };
+}
+
+/// The wire form of Go's provider.ThreadDeletePreview.
+final class WireThreadDeletePreview implements WireValue {
+  const WireThreadDeletePreview({
+    this.descendantIds,
+    this.hasLoadedDescendants,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireThreadDeletePreview? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireThreadDeletePreview(
+      descendantIds: _list(m['descendant_ids'], _str),
+      hasLoadedDescendants: _bool(m['has_loaded_descendants']),
+    );
+  }
+
+  final List<String>? descendantIds;
+
+  final bool? hasLoadedDescendants;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'descendant_ids': descendantIds,
+    'has_loaded_descendants': hasLoadedDescendants ?? false,
+  };
+}
+
+/// The wire form of Go's provider.ThreadDeleteResult.
+final class WireThreadDeleteResult implements WireValue {
+  const WireThreadDeleteResult({
+    this.deleted,
+    this.reconciled,
+    this.descendantIds,
+    this.failedDescendantIds,
+    this.partial,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireThreadDeleteResult? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireThreadDeleteResult(
+      deleted: _bool(m['deleted']),
+      reconciled: _bool(m['reconciled']),
+      descendantIds: _list(m['descendant_ids'], _str),
+      failedDescendantIds: _list(m['failed_descendant_ids'], _str),
+      partial: _bool(m['partial']),
+    );
+  }
+
+  final bool? deleted;
+
+  final bool? reconciled;
+
+  final List<String>? descendantIds;
+
+  final List<String>? failedDescendantIds;
+
+  final bool? partial;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'deleted': deleted ?? false,
+    'reconciled': ?reconciled,
+    'descendant_ids': ?descendantIds,
+    'failed_descendant_ids': ?failedDescendantIds,
+    'partial': ?partial,
+  };
+}
+
+/// The wire form of Go's provider.ThreadSection.
+final class WireThreadSection implements WireValue {
+  const WireThreadSection({this.id, this.name, this.icon, this.color});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireThreadSection? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireThreadSection(
+      id: _str(m['id']),
+      name: _str(m['name']),
+      icon: _str(m['icon']),
+      color: _str(m['color']),
+    );
+  }
+
+  final String? id;
+
+  final String? name;
+
+  final String? icon;
+
+  final String? color;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'name': name ?? '',
+    'icon': ?icon,
+    'color': ?color,
+  };
+}
+
+/// The wire form of Go's provider.ThreadSectionPage.
+final class WireThreadSectionPage implements WireValue {
+  const WireThreadSectionPage({this.sections, this.nextCursor});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireThreadSectionPage? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireThreadSectionPage(
+      sections: _list(m['sections'], WireThreadSection.fromWire),
+      nextCursor: _str(m['next_cursor']),
+    );
+  }
+
+  final List<WireThreadSection>? sections;
+
+  final String? nextCursor;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'sections': switch (sections) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'next_cursor': ?nextCursor,
+  };
+}
+
+/// The wire form of Go's provider.VCSStatusSummary.
+final class WireVCSStatusSummary implements WireValue {
+  const WireVCSStatusSummary({
+    this.added,
+    this.modified,
+    this.deleted,
+    this.additions,
+    this.deletions,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireVCSStatusSummary? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireVCSStatusSummary(
+      added: _int(m['added']),
+      modified: _int(m['modified']),
+      deleted: _int(m['deleted']),
+      additions: _int(m['additions']),
+      deletions: _int(m['deletions']),
+    );
+  }
+
+  final int? added;
+
+  final int? modified;
+
+  final int? deleted;
+
+  final int? additions;
+
+  final int? deletions;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'added': ?added,
+    'modified': ?modified,
+    'deleted': ?deleted,
+    'additions': ?additions,
+    'deletions': ?deletions,
+  };
+}
+
+/// The wire form of Go's provider.WorkspaceEntry.
+final class WireWorkspaceEntry implements WireValue {
+  const WireWorkspaceEntry({this.name, this.path, this.dir, this.ignored});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceEntry? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceEntry(
+      name: _str(m['name']),
+      path: _str(m['path']),
+      dir: _bool(m['dir']),
+      ignored: _bool(m['ignored']),
+    );
+  }
+
+  final String? name;
+
+  final String? path;
+
+  final bool? dir;
+
+  final bool? ignored;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'path': path ?? '',
+    'dir': ?dir,
+    'ignored': ?ignored,
+  };
+}
+
+/// The wire form of Go's provider.WorkspaceMatch.
+final class WireWorkspaceMatch implements WireValue {
+  const WireWorkspaceMatch({this.path, this.line, this.column, this.text});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireWorkspaceMatch? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireWorkspaceMatch(
+      path: _str(m['path']),
+      line: _int(m['line']),
+      column: _int(m['column']),
+      text: _str(m['text']),
+    );
+  }
+
+  final String? path;
+
+  final int? line;
+
+  final int? column;
+
+  final String? text;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'path': path ?? '',
+    'line': ?line,
+    'column': ?column,
+    'text': ?text,
+  };
+}
+
+/// The wire form of Go's receipt.ChainLink.
+final class WireChainLink implements WireValue {
+  const WireChainLink({this.scope, this.prevSha256});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireChainLink? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireChainLink(
+      scope: _str(m['scope']),
+      prevSha256: _str(m['prev_sha256']),
+    );
+  }
+
+  final String? scope;
+
+  final String? prevSha256;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'scope': scope ?? '',
+    'prev_sha256': prevSha256,
+  };
+}
+
+/// The wire form of Go's receipt.ResourceDescriptor.
+final class WireResourceDescriptor implements WireValue {
+  const WireResourceDescriptor({this.name, this.digest});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireResourceDescriptor? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireResourceDescriptor(
+      name: _str(m['name']),
+      digest: _map(m['digest'], (v) => _str(v)),
+    );
+  }
+
+  final String? name;
+
+  final Map<String, String>? digest;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'name': name ?? '',
+    'digest': switch (digest) {
+      final v? => {
+        for (final k in (v.keys.toList()..sort(_goKeyOrder))) k: v[k]!,
+      },
+      null => null,
+    },
+  };
+}
+
+/// The wire form of Go's receipt.Statement.
+final class WireStatement implements WireValue {
+  const WireStatement({
+    this.type_,
+    this.subject,
+    this.predicateType,
+    this.predicate,
+    this.chain,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireStatement? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireStatement(
+      type_: _str(m['_type']),
+      subject: _list(m['subject'], WireResourceDescriptor.fromWire),
+      predicateType: _str(m['predicateType']),
+      predicate: _raw(m, 'predicate'),
+      chain: WireChainLink.fromWire(m['chain']),
+    );
+  }
+
+  final String? type_;
+
+  final List<WireResourceDescriptor>? subject;
+
+  final String? predicateType;
+
+  final Object? predicate;
+
+  final WireChainLink? chain;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    '_type': type_ ?? '',
+    'subject': switch (subject) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
+    'predicateType': predicateType ?? '',
+    'predicate': predicate,
+    'chain': switch (chain) {
+      final v? => v.toWire(),
+      null => const WireChainLink().toWire(),
+    },
+  };
+}
+
+/// The wire form of Go's session.Meta.
+final class WireMeta implements WireValue {
+  const WireMeta({
+    this.id,
+    this.provider,
+    this.name,
+    this.nameSource,
+    this.model,
+    this.thinkingLevel,
+    this.thinkingMutability,
+    this.turns,
+    this.inputTokens,
+    this.outputTokens,
+    this.cachedTokens,
+    this.sessionCost,
+    this.modeId,
+    this.collaborationModeId,
+    this.permissionProfileId,
+    this.approvalsReviewer,
+    this.serviceTier,
+    this.personality,
+    this.cwd,
+    this.agentSessionId,
+    this.agentSessionAliases,
+    this.ownerDeviceId,
+    this.pendingHandoffTo,
+    this.handoffNonce,
+    this.createdAt,
+    this.updatedAt,
+    this.status,
+    this.live,
+    this.lastSeq,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireMeta? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireMeta(
+      id: _str(m['id']),
+      provider: _str(m['provider']),
+      name: _str(m['name']),
+      nameSource: _str(m['name_source']),
+      model: _str(m['model']),
+      thinkingLevel: _str(m['thinking_level']),
+      thinkingMutability: _str(m['thinking_mutability']),
+      turns: _int(m['turns']),
+      inputTokens: _int(m['input_tokens']),
+      outputTokens: _int(m['output_tokens']),
+      cachedTokens: _int(m['cached_tokens']),
+      sessionCost: WireSessionCost.fromWire(m['session_cost']),
+      modeId: _str(m['mode_id']),
+      collaborationModeId: _str(m['collaboration_mode_id']),
+      permissionProfileId: _str(m['permission_profile_id']),
+      approvalsReviewer: _str(m['approvals_reviewer']),
+      serviceTier: _str(m['service_tier']),
+      personality: _str(m['personality']),
+      cwd: _str(m['cwd']),
+      agentSessionId: _str(m['agent_session_id']),
+      agentSessionAliases: _list(m['agent_session_aliases'], _str),
+      ownerDeviceId: _str(m['owner_device_id']),
+      pendingHandoffTo: _str(m['pending_handoff_to']),
+      handoffNonce: _str(m['handoff_nonce']),
+      createdAt: _str(m['created_at']),
+      updatedAt: _str(m['updated_at']),
+      status: _str(m['status']),
+      live: _bool(m['live']),
+      lastSeq: _int(m['last_seq']),
+    );
+  }
+
+  final String? id;
+
+  final String? provider;
+
+  final String? name;
+
+  final String? nameSource;
+
+  final String? model;
+
+  final String? thinkingLevel;
+
+  final String? thinkingMutability;
+
+  final int? turns;
+
+  final int? inputTokens;
+
+  final int? outputTokens;
+
+  final int? cachedTokens;
+
+  final WireSessionCost? sessionCost;
+
+  final String? modeId;
+
+  final String? collaborationModeId;
+
+  final String? permissionProfileId;
+
+  final String? approvalsReviewer;
+
+  final String? serviceTier;
+
+  final String? personality;
+
+  final String? cwd;
+
+  final String? agentSessionId;
+
+  final List<String>? agentSessionAliases;
+
+  final String? ownerDeviceId;
+
+  final String? pendingHandoffTo;
+
+  final String? handoffNonce;
+
+  final String? createdAt;
+
+  /// [createdAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get createdAtTime => _time(createdAt);
+
+  final String? updatedAt;
+
+  /// [updatedAt] as a [DateTime]; null when absent or not a date-time (AD64).
+  DateTime? get updatedAtTime => _time(updatedAt);
+
+  final String? status;
+
+  final bool? live;
+
+  final int? lastSeq;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'id': id ?? '',
+    'provider': provider ?? '',
+    'name': name ?? '',
+    'name_source': ?nameSource,
+    'model': ?model,
+    'thinking_level': ?thinkingLevel,
+    'thinking_mutability': ?thinkingMutability,
+    'turns': ?turns,
+    'input_tokens': ?inputTokens,
+    'output_tokens': ?outputTokens,
+    'cached_tokens': ?cachedTokens,
+    'session_cost': ?sessionCost?.toWire(),
+    'mode_id': ?modeId,
+    'collaboration_mode_id': ?collaborationModeId,
+    'permission_profile_id': ?permissionProfileId,
+    'approvals_reviewer': ?approvalsReviewer,
+    'service_tier': ?serviceTier,
+    'personality': ?personality,
+    'cwd': ?cwd,
+    'agent_session_id': ?agentSessionId,
+    'agent_session_aliases': ?agentSessionAliases,
+    'owner_device_id': ?ownerDeviceId,
+    'pending_handoff_to': ?pendingHandoffTo,
+    'handoff_nonce': ?handoffNonce,
+    'created_at': createdAt ?? '0001-01-01T00:00:00Z',
+    'updated_at': updatedAt ?? '0001-01-01T00:00:00Z',
+    'status': status ?? '',
+    'live': live ?? false,
+    'last_seq': ?lastSeq,
+  };
+}
+
+/// The wire form of Go's session.ReceiptEntry.
+final class WireReceiptEntry implements WireValue {
+  const WireReceiptEntry({this.jws, this.statement});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireReceiptEntry? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireReceiptEntry(
+      jws: _str(m['jws']),
+      statement: WireStatement.fromWire(m['statement']),
+    );
+  }
+
+  final String? jws;
+
+  final WireStatement? statement;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'jws': jws ?? '',
+    'statement': ?statement?.toWire(),
   };
 }
 
@@ -1592,7 +6969,10 @@ final class WireApprovalSummaryEvent extends WireEvent {
     'status': ?status,
     'text': ?text,
     'approval_group_id': ?approvalGroupId,
-    'approvals': ?approvals?.map((e) => e.toWire()).toList(),
+    'approvals': ?switch (approvals) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -1843,7 +7223,10 @@ final class WireAvailableCommandsEvent extends WireEvent {
     'timestamp': timestamp ?? '0001-01-01T00:00:00Z',
     'seq': ?seq,
     'replay': ?replay,
-    'commands': ?commands?.map((e) => e.toWire()).toList(),
+    'commands': ?switch (commands) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -2338,7 +7721,10 @@ final class WireCollaborationModeEvent extends WireEvent {
     'seq': ?seq,
     'replay': ?replay,
     'agent_session_id': ?agentSessionId,
-    'collaboration_modes': ?collaborationModes?.map((e) => e.toWire()).toList(),
+    'collaboration_modes': ?switch (collaborationModes) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'current_collaboration_mode_id': ?currentCollaborationModeId,
   };
 
@@ -2797,7 +8183,10 @@ final class WireIdentifiedPlanEvent extends WireEvent {
     'timestamp': timestamp ?? '0001-01-01T00:00:00Z',
     'seq': ?seq,
     'replay': ?replay,
-    'entries': ?entries?.map((e) => e.toWire()).toList(),
+    'entries': ?switch (entries) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'plan_id': ?planId,
     'plan_kind': ?planKind,
     'plan_content': ?planContent,
@@ -2973,7 +8362,10 @@ final class WirePermissionRequestEvent extends WireEvent {
     'tool_id': ?toolId,
     'tool_name': ?toolName,
     'permission_id': ?permissionId,
-    'options': ?options?.map((e) => e.toWire()).toList(),
+    'options': ?switch (options) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -3141,7 +8533,10 @@ final class WirePlanEvent extends WireEvent {
     'timestamp': timestamp ?? '0001-01-01T00:00:00Z',
     'seq': ?seq,
     'replay': ?replay,
-    'entries': ?entries?.map((e) => e.toWire()).toList(),
+    'entries': ?switch (entries) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -3236,7 +8631,10 @@ final class WireQuestionRequestEvent extends WireEvent {
     'text': ?text,
     'tool_id': ?toolId,
     'question_id': ?questionId,
-    'questions': ?questions?.map((e) => e.toWire()).toList(),
+    'questions': ?switch (questions) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'allow_decline': ?allowDecline,
     'agent_session_id': ?agentSessionId,
   };
@@ -3401,7 +8799,10 @@ final class WireRemoteCommandsEvent extends WireEvent {
     'seq': ?seq,
     'replay': ?replay,
     'agent_session_id': ?agentSessionId,
-    'remote_commands': ?remoteCommands?.map((e) => e.toWire()).toList(),
+    'remote_commands': ?switch (remoteCommands) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
   };
 
   @override
@@ -3550,7 +8951,10 @@ final class WireSessionConfigEvent extends WireEvent {
     'seq': ?seq,
     'replay': ?replay,
     'agent_session_id': ?agentSessionId,
-    'config_options': ?configOptions?.map((e) => e.toWire()).toList(),
+    'config_options': ?switch (configOptions) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
   };
 
   @override
@@ -3702,7 +9106,10 @@ final class WireSessionModeEvent extends WireEvent {
     'seq': ?seq,
     'replay': ?replay,
     'agent_session_id': ?agentSessionId,
-    'modes': ?modes?.map((e) => e.toWire()).toList(),
+    'modes': ?switch (modes) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'current_mode_id': ?currentModeId,
     'approvals_reviewer': ?approvalsReviewer,
   };
@@ -3924,7 +9331,10 @@ final class WireSubagentsEvent extends WireEvent {
     'timestamp': timestamp ?? '0001-01-01T00:00:00Z',
     'seq': ?seq,
     'replay': ?replay,
-    'subagents': ?subagents?.map((e) => e.toWire()).toList(),
+    'subagents': ?switch (subagents) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -4117,7 +9527,10 @@ final class WireToolCallEvent extends WireEvent {
     'tool_name': ?toolName,
     'tool_kind': ?toolKind,
     'truncated': ?truncated,
-    'diffs': ?diffs?.map((e) => e.toWire()).toList(),
+    'diffs': ?switch (diffs) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -4224,7 +9637,10 @@ final class WireToolCallUpdateEvent extends WireEvent {
     'tool_name': ?toolName,
     'tool_kind': ?toolKind,
     'truncated': ?truncated,
-    'diffs': ?diffs?.map((e) => e.toWire()).toList(),
+    'diffs': ?switch (diffs) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'agent_session_id': ?agentSessionId,
   };
 
@@ -4571,7 +9987,10 @@ final class WireUserMessageEvent extends WireEvent {
     'text': ?text,
     'tool_id': ?toolId,
     'agent_session_id': ?agentSessionId,
-    'attachments': ?attachments?.map((e) => e.toWire()).toList(),
+    'attachments': ?switch (attachments) {
+      final v? => [for (final e in v) e.toWire()],
+      null => null,
+    },
     'native_message_id': ?nativeMessageId,
     'native_part_id': ?nativePartId,
     'replace': ?replace,

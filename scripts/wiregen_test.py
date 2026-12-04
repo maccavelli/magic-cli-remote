@@ -556,22 +556,99 @@ class DartTarget(unittest.TestCase):
         self.assertIn("DateTime? get retryAtTime => _time(retryAt);", text, "[AD64]")
         self.assertIn("DateTime? get timestampTime => _time(timestamp);", text, "[AD64]")
 
-    def test_legacy_shape_refused_until_p7(self):
+    def test_a_legacy_shape_other_than_an_ordered_map_is_refused(self):
         s = self.real()
         s["$defs"]["event.PlanEntry"]["properties"]["content"]["x-mcr-legacy"] = [{"type": "array"}]
         with self.assertRaises(wiregen.GenError) as cm:
             wiregen.dart_wire(s)
-        self.assertIn("$defs/event.PlanEntry/properties/content: the Dart target reads no x-mcr-legacy shape yet",
+        self.assertIn("$defs/event.PlanEntry/properties/content: the Dart target reads only an ordered-list legacy",
                       str(cm.exception))
+
+    def test_the_ordered_map_legacy_form_is_read_by_index(self):
+        text = wiregen.dart_wire(self.real())
+        block = text[text.index("final class WireQuestionRespondPayload "):]
+        block = block[:block.index("\n}\n")]
+        self.assertIn("answers: _mapOrOrdered(m['answers'], ", block, "[AD66] the legacy list read by index")
 
     def test_unsupported_shape_names_its_path(self):
         s = self.real()
-        s["$defs"]["event.PlanEntry"]["properties"]["tags"] = {"type": "object", "additionalProperties": {"type": "string"}}
+        s["$defs"]["event.PlanEntry"]["properties"]["odd"] = {"type": "object"}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("odd")
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.dart_wire(s)
+        self.assertIn("$defs/event.PlanEntry/properties/odd: the Dart target has no shape for this property yet",
+                      str(cm.exception))
+
+    def test_a_map_is_read_and_written_with_sorted_keys(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["properties"]["tags"] = {
+            "type": "object", "additionalProperties": {"type": "string"}, "x-mcr-omit": "empty"}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("tags")
+        text = wiregen.dart_wire(s)
+        block = text[text.index("final class WirePlanEntry "):]
+        block = block[:block.index("\n}\n")]
+        self.assertIn("final Map<String, String>? tags;", block, "[AD77] a map")
+        self.assertIn("tags: _map(m['tags'], (v) => _str(v))", block, "[AD77] read")
+        self.assertIn("(v.keys.toList()..sort(_goKeyOrder))", block, "[AD63] keys written in Go's byte order")
+
+    def test_every_payload_root_has_a_class_and_a_reader(self):
+        s = self.real()
+        text = wiregen.dart_wire(s)
+        reg = text[text.index("const wirePayloadReaders"):]
+        reg = reg[:reg.index("};")]
+        roots = [n for n in s["$defs"] if n.startswith("protocol.") and n.endswith("Payload")]
+        self.assertEqual(len(roots), 84)
+        for r in roots:
+            cls = wiregen.dart_def_class(r)
+            self.assertIn(f"final class {cls} implements WireValue {{", text, f"[AD77] {r}")
+            self.assertIn(f"  '{r}': {cls}.fromWire,", reg, f"[D5] {r} in the registry")
+
+    def test_rarer_shapes(self):
+        s = self.real()
+        props = s["$defs"]["event.PlanEntry"]["properties"]
+        props["blobs"] = {"type": "array", "items": {"x-mcr-raw": True}}
+        props["counts"] = {"type": "object", "additionalProperties": {"type": "integer"}}
+        props["ids"] = {"type": "array", "items": {"type": "integer"}}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"] += ["blobs", "counts", "ids"]
+        text = wiregen.dart_wire(s)
+        block = text[text.index("final class WirePlanEntry "):]
+        block = block[:block.index("\n}\n")]
+        self.assertIn("blobs: _listN(m['blobs'], (v) => v)", block, "[AD64] a list of raw values keeps a null item")
+        self.assertIn("List<T?>? _listN<", text, "[AD64] the helper is emitted because it is used")
+        self.assertIn("null => const <String, Object?>{}", block, "[AD64] a map Go always writes, empty when null")
+        self.assertIn("null => const <Object?>[]", block, "[AD64] a list Go always writes, empty when null")
+
+    def test_an_omitted_raw_field_keeps_a_received_json_null(self):
+        s = self.real()
+        s["$defs"]["event.PlanEntry"]["properties"]["blob"] = {"x-mcr-raw": True, "x-mcr-omit": "empty"}
+        s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("blob")
+        text = wiregen.dart_wire(s)
+        block = text[text.index("final class WirePlanEntry "):]
+        block = block[:block.index("\n}\n")]
+        self.assertIn("blob: _raw(m, 'blob')", block, "[AD64] a sent JSON null kept apart from an absent key")
+        self.assertIn("'blob': ?blob,", block, "[AD64] written when sent, null included")
+
+    def test_a_map_legacy_form_other_than_an_ordered_list_is_refused(self):
+        s = self.real()
+        props = s["$defs"]["event.PlanEntry"]["properties"]
+        props["tags"] = {"type": "object", "additionalProperties": {"type": "string"},
+                         "x-mcr-legacy": [{"type": "string"}]}
         s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("tags")
         with self.assertRaises(wiregen.GenError) as cm:
             wiregen.dart_wire(s)
-        self.assertIn("$defs/event.PlanEntry/properties/tags: the Dart target has no shape for this property yet",
-                      str(cm.exception))
+        self.assertIn("tags: the Dart target reads only an ordered-list legacy form of a map", str(cm.exception))
+
+    def test_nullable_items_raw_null_and_the_zero_event(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("final Map<String, String?>? env;", text, "[AD64] Go's map[string]*string keeps a null value")
+        self.assertIn("env: _mapN(m['env'], (v) => _str(v))", text, "[AD64] read with its nulls")
+        self.assertIn("_raw(m, 'statement')", text, "[AD64] a raw field keeps a received JSON null")
+        self.assertIn("'type': '', 'session_id': '', 'timestamp': '0001-01-01T00:00:00Z'", text, "[AD64] Go's zero event")
+        self.assertNotIn("_listN<", text, "[AD64] an unused helper is not emitted")
+
+    def test_an_event_inside_a_payload_is_a_wire_event(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("final List<WireEvent>? events;", text, "[AD77] history's events are WireEvents")
 
     def test_enum_constant_collision_fails(self):
         s = self.real()

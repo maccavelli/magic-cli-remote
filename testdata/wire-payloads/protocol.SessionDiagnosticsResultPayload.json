@@ -1,0 +1,1 @@
+{"session_id":"session_id","diagnostics":{"branch":"branch","default_branch":"default_branch","vcs":{"added":81,"modified":82,"deleted":83,"additions":84,"deletions":85},"mcp":[{"name":"name","state":"state"}],"skills":[{"name":"name","description":"description"}],"lsp":[{"name":"name","status":"status"}],"formatters":[{"name":"name","enabled":true,"extensions":86}]}}

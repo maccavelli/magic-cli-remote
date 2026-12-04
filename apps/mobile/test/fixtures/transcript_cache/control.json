@@ -1,0 +1,1 @@
+{"sessionId":"s","status":"idle","nextSeq":0,"items":[],"modes":[{"id":"ask","name":"Ask","description":"Asks first"}],"currentModeId":"ask","collaborationModes":[{"id":"m1","name":"One"}],"currentCollaborationModeId":"m1","goal":{"objective":"Ship it","status":"active","token_budget":10}}

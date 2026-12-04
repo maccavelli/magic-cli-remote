@@ -2218,3 +2218,199 @@ edited entry, a repeated anchor, and an unfollowable cite.
 * `make preflight` on this Mac: passed under `timeout`.
 
 **P6 state: built, plants judged.**
+
+**P6 committed, 2026-12-04: master `5649e7a0`.** The coordinator's clean-clone gate passed: check-records, the Go and
+Dart drift checks, test-scripts, preflight with 1,933 Flutter tests, and both guards.
+
+#### P7 re-ground and missing-cases review, 2026-12-04: stopped before code on open cases
+
+Re-grounded at `5649e7a0`. P7, per Amendment C's table and Amendment A's body, covers "the remaining payload classes,
+with D1 and D5 extended; the cache fixture test (AD7)". Its rows are D1 and D5 (payload cases) and C1.
+
+What the tree holds:
+* The schema has 116 `protocol.*` and `provider.*` defs. Their shapes include 8 maps, 1 `x-mcr-legacy`, 2
+  `x-mcr-raw`, 1 base64 and 19 nullable fields; AD63, AD64 and AD66 decide how each is written.
+* The app reads payloads two ways: hand-written classes for some (`SessionMeta`, `DeviceInfo`, `SessionDiagnostics`
+  and others in `models.dart`), and inline map reads in `mcremote_client.dart` for the rest.
+* `testdata/wire-corpus/` holds event frames only; there is no payload corpus.
+* The transcript cache has tests but no stored fixtures. It writes and reads `ChatItem`s by their hand-written
+  `toJson`, which no generated code touches (AD7).
+
+Open, for the owner:
+
+1. **How far P7 goes with payloads.** Options:
+   1. **(Recommended)** Generate Dart types for every payload def, with the decoder and encoder P4 built. Check them
+      against the hand-written classes where those exist, and round-trip them against Go's bytes. Swap no reader in
+      P7: the client's readers move with the feature that uses them (P9's negotiation for `auth`). Cost: types the app
+      does not read yet.
+   2. Generate them and swap every client reader now: the hand classes and the inline map reads at once. Cost: a large
+      client change with no corpus behind most of it.
+   3. Generate only the payloads the phone receives, not the requests it sends. Cost: P9 generates the rest.
+2. **D1's and D5's payload cases have no corpus.** Options:
+   1. **(Recommended)** A Go test writes `testdata/wire-payloads/<def>.json`: each payload root marshalled from a value
+      built in the test, named for its def, checked like S6c (regenerated with `-update-corpus`). D5's Dart half
+      round-trips each file byte for byte. D1 compares the generated parse with the hand-written class wherever one
+      exists. Cost: a value per root; there are 84 `protocol.*Payload` roots.
+   2. Drive the real `internal/ws` handlers to emit each payload, as P3 drove the producers. Cost: one handler setup
+      per payload type, much larger.
+   3. Synthetic payloads in the Dart tests only. Cost: D5's "byte for byte in both languages" is not met.
+3. **C1 is vacuous as written.** There are no cache fixtures, and the cache never passes through generated code. So
+   C1's plant ("a generated enum's `toJson` changes a stored value's case") cannot be made. Options:
+   1. **(Recommended)** Write the cache's fixtures now from today's writer, as goldens: one transcript per `ChatItem`
+      kind. C1 loads and re-saves them byte-identical. The plant changes a stored field in `ChatItem.toJson`. C1 then
+      guards the cache format against every later swap. Cost: a fixture set and one test.
+   2. Strike C1: AD7 already keeps the cache format, and no generated code reaches it. Cost: no guard if a later
+      phase moves the cache onto generated types.
+   3. Keep C1 for the phase that moves the cache, which no phase plans. Cost: a row with no phase.
+
+Not open:
+* The shapes are decided: maps written with sorted keys (AD63), legacy accepted on receipt (AD66), raw as `Object?`,
+  base64 as `String`, nullable as `T?` written as `null`.
+* The generator's refusals of maps and of `x-mcr-legacy` are lifted in P7.
+* The hosts are as in P6, with a timeout on every Flutter run.
+
+#### Deviation entry, 2026-12-04: P7's cases ruled (MADR Amendment X); one question before code
+
+Rulings, quoted exactly:
+1. "Generate Dart types for all, check them; swap no app readers yet (Recommended)".
+2. "A Go test builds one value per payload type and writes them as fixtures (Recommended)".
+3. "Write golden cache fixtures now; the check reloads and re-saves them byte-identical (Recommended)".
+
+**Open, for the owner: how the 84 values are built.** Ruling 2's option text says "84 hand-built values". Counted
+on the schema, the 84 roots hold 318 top-level fields and reach 69 nested defs with 434 more, so about 750 fields typed
+by hand. Options:
+1. **(Recommended)** A schema-guided filler in the Go test builds each value. It sets every field to a deterministic
+   value of its Go type: a string from the field name, 1 for numbers, true, one-element slices and maps, and non-nil
+   pointers. Where the schema lists an enum, it takes the first listed value, so every fixture validates on send.
+   Hand overrides apply only where a value must make sense, such as a fixed time or an id shape the scrub knows. Cost:
+   the values are uniform rather than realistic, but every field is set, which hand-building would not guarantee.
+2. Hand-build all 84, as the option text says. Cost: about 750 typed fields, and a field a value leaves out goes
+   untested.
+3. Hand-build the payloads the phone receives, and fill the requests it sends. Cost: two methods in one test.
+
+**Ruled, 2026-12-04: option 1.** "A schema-guided filler in the Go test, with hand overrides where a value must make
+sense (Recommended)". The roughly 750-field count is the evidence. PL3 (every field set) is added, with a plant.
+P7 builds under the standing brief.
+
+#### P7 build, 2026-12-04: stopped on a C1 finding
+
+**Built so far, all green except the one C1 case below.**
+* `internal/wire/payloads_test.go`: the schema-guided filler, PL1, PL2 and PL3. All 84 fixtures under
+  `testdata/wire-payloads/` are written. Each validates on send, has no leak, and sets every field; no hand override
+  was needed.
+* `corpus.Updating()` exposes `-update-corpus` to `internal/wire`.
+* The Dart target, rebuilt on a recursive `Shape`, generates every reached `protocol.*` and `provider.*` def.
+  * Maps are written with sorted keys, and the ordered-list legacy form is read by index.
+  * `event.Event` inside a payload is a `WireEvent`.
+  * Every class implements `WireValue`.
+  * `wirePayloadReaders` maps each of the 84 roots to its reader.
+  * `wire_gen.dart` is about 10,000 lines and analyzes clean.
+* `wire_payloads_test.dart` (generated once, by a throwaway script, from the hand classes' constructors): D5 round
+  trips all 84 fixtures byte for byte. D1 compares 16 hand-written classes field by field with their generated
+  types; `AuthMethod.configuredKnown` is named as skipped, because the hand parser derives it.
+* The generator tests cover maps, the legacy form, the other legacy shapes it refuses, the registry, and events in
+  payloads. 87 pass.
+* `transcript_cache_fixture_test.dart` (C1): golden fixtures for every `ChatItem` kind and for the control state,
+  written by the cache's own writer.
+
+**The finding.** C1's `control` fixture, a transcript holding modes, collaboration modes and a goal but no items, is
+saved with `"nextSeq":0` and does not re-save byte-identical: it reloads with `nextSeq` 1. The cause is
+`decodeTranscriptCachePayload` (`apps/mobile/lib/data/chat/transcript_cache.dart:79-82`): "if (nextSeq <= 0)" it
+rebuilds the value from the items, which gives 1 for an empty list. It is older behaviour, outside this record's
+rows. It is harmless in use, because `nextSeq` only has to exceed the items' seqs, but it is exactly the drift C1
+exists to catch. Options:
+1. **(Recommended)** Rebuild `nextSeq` only when the stored value is missing or negative, so a stored 0 stays 0. A
+   unit case and C1's `control` fixture pin it, and the CHANGELOG has no entry, because nothing visible changes.
+   Cost: a one-line change to the cache decoder.
+2. Leave the decoder, and change the `control` fixture to hold one item as well. Cost: C1 then skips the one case
+   that does not round-trip.
+3. Leave both, and record the `control` case as a known exception to C1. Cost: C1's claim has an exception.
+
+**Ruled, 2026-12-04: option 1 (row NS1).** "Rebuild the number only when missing or negative, so a stored 0 stays 0
+(Recommended)". The fix is made red first, with unit cases and a plant, and C1's `control` fixture pins it.
+
+#### P7 review, 2026-12-04: fixed within the record; two questions for the owner
+
+**Review (code-reviewer): FIX REQUIRED, 3 Important, 3 Minor and 3 open questions.**
+
+Fixed under AD63, AD64 and AD66 as written, and recorded in AD77 and AD78:
+* I1: a null map or list item Go writes, such as `CodexExecutionWritePayload.env`'s `map[string]*string`, is kept as
+  null, and a raw field sent as JSON null is written back. Before, both were dropped.
+* I2, as the hand override the filler ruling allows: an event inside a payload is a real `notice` frame, and PL3
+  skips events.
+* M1: map keys sort by code point, which is Go's UTF-8 byte order.
+* M2: PL2's replacer now unescapes.
+* M3: an absent event is written as Go's zero event.
+* Q2: the reach follows property refs.
+* Q3: AD77 names every def family it reaches.
+* Each fix has a test: generator cases, and `wire_payloads_edges_test.dart` for a null map value, a raw null,
+  Unicode key order and a prefix key.
+
+Plants so far:
+* Python: 4 of 4 caught.
+* Go: PL1 caught alone. PL2's plant fails [PL2] and [PL1], and PL3's fails [PL3] (137 lines) and [PL1] (36), by
+  design: PL1 checks that each fixture equals the filler's output.
+* The 7 Dart plants are queued.
+
+The coverage run passed 442 tests on Linux under WSL. The lines still unhit are the null and zero arms of always-written
+fields, and a few time getters.
+
+**Open, for the owner.**
+
+1. **I3: uniform fixtures leave paths untested.** Every number is 1, every map has one key, and no fixture holds a
+   null or a zero value. So swapped numeric keys and the null and zero arms of always-written fields go untested.
+   Options:
+   1. **(Recommended)** Two additions to the filler ruling's values. Numbers come from a counter, 1, 2, 3 in
+      field order, so swapped keys show. Each root also gets a zero-value fixture,
+      `testdata/wire-payloads/zero/<def>.json`: Go marshals the root's zero value, and D5 round-trips it. The zero
+      set covers the null and zero arms. Cost: 84 more fixtures, and the filled values are less uniform than the
+      ruling's "1 for numbers".
+   2. Only the zero-value set. Cost: swapped numeric keys stay untested.
+   3. Leave them as they are; the hand-written edge tests cover keys. Cost: the null and zero arms stay untested.
+2. **Q1: a stored `nextSeq` of 0 with items.** NS1 now loads it as 0, where it used to be rebuilt. The reducer would
+   then stamp a new item with seq 0, the same seq an older item holds. Today's writer raises `nextSeq` with every
+   item, so no saved file holds this; it could only come from a hand-edited or damaged file. Options:
+   1. **(Recommended)** Rebuild `nextSeq` when it is missing, negative, or not above the highest item seq. A stored
+      0 with no items stays 0, and a unit case pins the items case. Cost: NS1's rule widens from "missing or
+      negative".
+   2. Leave it, since nothing writes such a file, and pin today's load with a unit case. Cost: a damaged file could
+      give two items one seq.
+   3. Rebuild only for a stored 0 with items. Cost: a narrower special case than option 1.
+
+**Ruled, 2026-12-04.**
+* I3: "Number filled values 1, 2, 3… and add a zero-value fixture per payload (Recommended)".
+* Q1: "Rebuild the number when missing, negative, or not above the highest item's (Recommended)".
+
+AD78 and NS1 are amended, and PL1 covers the zero set. Both are built red first, with plants. Then every P7 plant
+runs on the final tree, and the three host gates run once.
+
+#### P7 built, 2026-12-04: I3 and Q1, every plant on the final tree, and the gates
+
+**I3.**
+* The filler numbers its values from a counter, and each root has a zero-value fixture
+  (`testdata/wire-payloads/zero/`, 84 files) that PL1 checks and D5 round-trips. The zero set found no bug.
+* PL2 allows Go's zero time (`0001-01-01T00:00:00Z`), which the zero set holds and which is not a real time.
+
+**Q1.** NS1 is widened, red first: `nextSeq` is rebuilt when it is missing, negative, or not above the highest item seq.
+The rebuilt value is unchanged: one past the highest item seq, and 1 when there are none.
+
+**A raw field sent as JSON null.** The first Dart plant for it was not caught. Both raw fields the generated code
+holds today are always written, so null and the marker come out the same, and that Dart test was vacuous for today's
+schema. The check now sits where the behaviour lives:
+* a generator case for an omitted raw field (`_raw`, `?`);
+* a runtime case for the marker in `wireEncode` and `wirePlain`.
+
+**Plants** (go-shared `plant.py` at `e4deec5`, Flutter under `timeout`), all run on the final tree:
+* Python: 5 of 5 caught.
+* Dart: 9 of 9 caught: D1 twice (a dropped field, swapped numbers), D5 four times, C1, NS1 twice. Where a plant also
+  fails a second row, that is by design under AD67 and its extensions: D1 with D5, and NS1 with C1's `control`
+  fixture.
+* Go: PL1 twice, caught alone. PL2's plant also fails [PL1], and PL3's also fails [PL1], by design: PL1 checks the
+  filler's output.
+
+**Gates.**
+* `make ci-windows` on the laptop: passed.
+* `make preflight` on the Linux machine: passed under `timeout`, on the final tree.
+* `make preflight` on this Mac: passed under `timeout`, 2,139 Flutter tests with 3 skipped.
+
+**P7 state: built, plants judged.**

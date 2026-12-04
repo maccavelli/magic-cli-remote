@@ -1,0 +1,1 @@
+{"id":"id","type":"type","label":"label","inputs":[{"key":"key","type":"type","message":"message","options":[{"value":"value","label":"label","hint":"hint"}],"placeholder":"placeholder","required":true,"when":{"key":"key","op":"op","value":"value"}}],"available":true,"reason":"reason","configured":true}

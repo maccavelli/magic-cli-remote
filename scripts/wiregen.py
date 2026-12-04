@@ -818,7 +818,7 @@ String wireEncode(Object? v) {
 
 void _write(StringBuffer b, Object? v) {
   switch (v) {
-    case null:
+    case null || WireJsonNull():
       b.write('null');
     case bool():
       b.write(v ? 'true' : 'false');
@@ -900,6 +900,7 @@ void _writeString(StringBuffer b, String s) {
 /// for the hand-written `fromJson` constructors.
 Object? wirePlain(Object? v) => switch (v) {
   WireNumber() => v.value,
+  WireJsonNull() => null,
   List<Object?>() => [for (final e in v) wirePlain(e)],
   Map<String, Object?>() => <String, dynamic>{
     for (final MapEntry(:key, :value) in v.entries) key: wirePlain(value),
@@ -927,6 +928,57 @@ DateTime? _time(String? s) => s == null ? null : DateTime.tryParse(s);
 
 T? _hand<T>(Map<String, Object?>? m, T Function(Map<String, dynamic>) read) =>
     m == null ? null : read(_plainMap(m));
+
+WireEvent? _event(Object? v) => v == null ? null : WireEvent.fromWire(v);
+
+Map<String, T>? _map<T extends Object>(Object? v, T? Function(Object?) read) =>
+    v is Map<String, Object?>
+    ? {
+        for (final MapEntry(:key, :value) in v.entries) key: ?read(value),
+      }
+    : null;
+
+/// A map that an older peer sent as an ordered list of its values: read with
+/// each value's index as its key, as Go's reader does (AD66, AD77).
+Map<String, T>? _mapOrOrdered<T extends Object>(
+  Object? v,
+  T? Function(Object?) read,
+) => v is List<Object?>
+    ? {
+        for (final (i, e) in v.indexed) '$i': ?read(e),
+      }
+    : _map(v, read);
+
+/// A raw field: [wireJsonNull] when it was sent as JSON null, null when it was
+/// not sent at all, so the two are written back as Go writes them (AD64).
+Object? _raw(Map<String, Object?> m, String key) =>
+    m.containsKey(key) ? (m[key] ?? wireJsonNull) : null;
+
+/// JSON null, received in a raw field (AD64).
+final class WireJsonNull {
+  const WireJsonNull();
+}
+
+/// The one [WireJsonNull].
+const wireJsonNull = WireJsonNull();
+
+/// Go's order for map keys: by UTF-8 bytes, which is code-point order (AD63).
+int _goKeyOrder(String a, String b) {
+  final x = a.runes.iterator;
+  final y = b.runes.iterator;
+  while (true) {
+    final hasX = x.moveNext();
+    final hasY = y.moveNext();
+    if (!hasX || !hasY) return hasX ? 1 : (hasY ? -1 : 0);
+    if (x.current != y.current) return x.current - y.current;
+  }
+}
+
+/// A value with a wire form (AD77): every generated class, events included.
+abstract interface class WireValue {
+  /// This value in Go's wire form.
+  Map<String, Object?> toWire();
+}
 '''
 
 
@@ -965,6 +1017,136 @@ def dart_doc(text: str, indent: str = "") -> list:
     return out
 
 
+class Shape:
+    """The Dart shape of one schema value: its kind and, for a list or map, its item's shape (AD64, AD66, AD77)."""
+
+    def __init__(self, schema: dict, node: dict, path: str):
+        self.ref = None
+        self.item = None
+        self.legacy_ordered = False
+        typ = node.get("type")
+        # A list or map item Go can write as null ([T, "null"], or any raw value) is kept as null (AD64).
+        self.nullable = (isinstance(typ, list) and "null" in typ) or bool(node.get("x-mcr-raw"))
+        self.kind = self._kind(schema, node, path)
+
+    def _kind(self, schema: dict, node: dict, path: str) -> str:
+        if "x-mcr-legacy" in node and not isinstance(node.get("additionalProperties"), dict):
+            raise GenError(f"{path}: the Dart target reads only an ordered-list legacy form of a map")
+        if node.get("x-mcr-raw"):
+            return "raw"
+        typ = node.get("type")
+        if isinstance(typ, list):
+            typ = next((t for t in typ if t != "null"), None)
+        if "$ref" in node:
+            ref = node["$ref"].split("/")[-1]
+            if ref == "event.Event":
+                return "event"
+            self.ref = ref
+            return "ref"
+        if typ == "string":
+            return "time" if node.get("format") == "date-time" else "string"
+        if typ in ("boolean", "integer", "number"):
+            return typ
+        if typ == "array":
+            items = node.get("items", {})
+            if items.get("$ref", "").endswith("/event.Event"):
+                return "events"
+            if "$ref" in items:
+                self.ref = items["$ref"].split("/")[-1]
+                return "refs"
+            if items.get("type") == "string":
+                return "strings"
+            self.item = Shape(schema, items, path + "/items")
+            return "list"
+        if typ == "object" and isinstance(node.get("additionalProperties"), dict):
+            self.item = Shape(schema, node["additionalProperties"], path + "/additionalProperties")
+            legacy = node.get("x-mcr-legacy")
+            if legacy is not None:
+                # The one legacy shape on the wire: a map whose old form was an ordered list of its values, read
+                # with the index as the key, as Go's QuestionRespondPayload.UnmarshalJSON reads it (AD66, AD77).
+                alt = legacy[0] if isinstance(legacy, list) and len(legacy) == 1 else None
+                if not (isinstance(alt, dict) and alt.get("type") == "array"
+                        and json.dumps(alt.get("items"), sort_keys=True) == json.dumps(node["additionalProperties"], sort_keys=True)):
+                    raise GenError(f"{path}: the Dart target reads only an ordered-list legacy form of a map")
+                self.legacy_ordered = True
+            return "map"
+        raise GenError(f"{path}: the Dart target has no shape for this property yet")
+
+    @property
+    def base_type(self) -> str:
+        """The Dart type, without the nullable mark."""
+        if self.kind in ("list", "map"):
+            inner = self.item.item_type()
+            return f"List<{inner}>" if self.kind == "list" else f"Map<String, {inner}>"
+        return {
+            "raw": "Object", "string": "String", "time": "String", "boolean": "bool", "integer": "int",
+            "number": "WireNumber", "strings": "List<String>", "event": "WireEvent",
+            "events": "List<WireEvent>", "ref": dart_def_class(self.ref or "x.x"),
+            "refs": f"List<{dart_def_class(self.ref or 'x.x')}>",
+        }[self.kind]
+
+    def read_fn(self) -> str:
+        """A function from a decoded value to this shape, or null."""
+        if self.kind == "raw":
+            return "(v) => v"
+        return f"(v) => {self.reader('v')}"
+
+    def item_type(self) -> str:
+        """This shape as a list or map item: nullable when Go can write the item as null."""
+        return self.base_type + ("?" if self.nullable else "")
+
+    def reader(self, src: str) -> str:
+        if self.kind == "list":
+            fn = "_listN" if self.item.nullable else "_list"
+            return f"{fn}({src}, {self.item.read_fn()})"
+        if self.kind == "map":
+            fn = "_mapOrOrdered" if self.legacy_ordered else "_map"
+            if self.item.nullable:
+                fn += "N"
+            return f"{fn}({src}, {self.item.read_fn()})"
+        return {
+            "raw": src, "string": f"_str({src})", "time": f"_str({src})", "boolean": f"_bool({src})",
+            "integer": f"_int({src})", "number": f"_num({src})", "strings": f"_list({src}, _str)",
+            "event": f"_event({src})", "events": f"_list({src}, _event)",
+            "ref": f"{dart_def_class(self.ref or 'x.x')}.fromWire({src})",
+            "refs": f"_list({src}, {dart_def_class(self.ref or 'x.x')}.fromWire)",
+        }[self.kind]
+
+    def writer(self, v: str) -> str:
+        """The written form of a non-null value v."""
+        if self.kind in ("ref", "event"):
+            return f"{v}.toWire()"
+        if self.kind in ("refs", "events"):
+            return f"[for (final e in {v}) e.toWire()]"
+        if self.kind == "list":
+            return f"[for (final e in {v}) {self.item.item_writer('e')}]"
+        if self.kind == "map":
+            # Go's encoding/json writes a map's keys sorted by their UTF-8 bytes (AD63).
+            return f"{{for (final k in ({v}.keys.toList()..sort(_goKeyOrder))) k: {self.item.item_writer(v + '[k]')}}}"
+        return v
+
+    def item_writer(self, v: str) -> str:
+        """The written form of a list or map item v, which is null only when the item is nullable."""
+        if not self.nullable:
+            return self.writer(v + "!") if v.endswith("]") else self.writer(v)
+        if self.kind in ("raw", "string", "time", "boolean", "integer", "number", "strings"):
+            return v
+        return f"switch ({v}) {{ final x? => {self.writer('x')}, null => null }}"
+
+    def zero(self) -> str:
+        if self.kind in ("list", "refs", "strings", "events"):
+            return "const <Object?>[]"
+        if self.kind == "map":
+            return "const <String, Object?>{}"
+        return {
+            "raw": "null", "string": "''", "time": f"'{GO_ZERO_TIME}'", "boolean": "false", "integer": "0",
+            "number": "const WireNumber('0')",
+            # Go's zero event.Event: the three fields it always writes (AD64).
+            "event": f"const <String, Object?>{{'type': '', 'session_id': '', 'timestamp': '{GO_ZERO_TIME}'}}",
+            "ref": f"const {dart_def_class(self.ref or 'x.x')}().toWire()",
+        }[self.kind]
+
+
 class DartField:
     """One property of a generated Dart class: its key, Dart name, shape and Go omission."""
 
@@ -977,79 +1159,40 @@ class DartField:
         merged = dict(target)
         merged.update({k: v for k, v in node.items() if k != "$ref"})
         self.omit = merged.get("x-mcr-omit")
-        if "x-mcr-legacy" in merged:
-            # AD66 reads a legacy shape on receipt; no event def has one, and P7 builds it with the payloads.
-            raise GenError(f"{path}: the Dart target reads no x-mcr-legacy shape yet (P7)")
         typ = merged.get("type")
         # [T, "null"] (AD44): Go writes null for it, so a null field is written as null, never as T's zero.
         self.nullable = isinstance(typ, list) and "null" in typ
         self.enum_class = None
-        self.ref = None
-        self.item = None
-        self.kind = self._kind(schema, merged, path)
+        self.shape = Shape(schema, merged, path)
+        self.kind = self.shape.kind
+        self.ref = self.shape.ref
         if "enum" in merged:
             values = tuple(merged["enum"])
             self.enum_class = enums.setdefault((key, values), "Wire" + enum_owner + dart_pascal(key))
 
-    def _kind(self, schema: dict, node: dict, path: str) -> str:
-        if node.get("x-mcr-raw"):
-            return "raw"
-        typ = node.get("type")
-        if isinstance(typ, list):
-            typ = next((t for t in typ if t != "null"), None)
-        if "$ref" in node:
-            self.ref = node["$ref"].split("/")[-1]
-            return "ref"
-        if typ == "string":
-            return "time" if node.get("format") == "date-time" else "string"
-        if typ in ("boolean", "integer", "number"):
-            return typ
-        if typ == "array":
-            items = node.get("items", {})
-            if "$ref" in items:
-                self.ref = items["$ref"].split("/")[-1]
-                return "refs"
-            if items.get("type") == "string":
-                return "strings"
-        raise GenError(f"{path}: the Dart target has no shape for this property yet")
-
     @property
     def dart_type(self) -> str:
-        return {
-            "raw": "Object?", "string": "String?", "time": "String?", "boolean": "bool?", "integer": "int?",
-            "number": "WireNumber?", "strings": "List<String>?",
-            "ref": f"{dart_def_class(self.ref or 'x.x')}?", "refs": f"List<{dart_def_class(self.ref or 'x.x')}>?",
-        }[self.kind]
+        return self.shape.base_type + "?"
 
     def reader(self, src: str) -> str:
-        return {
-            "raw": src, "string": f"_str({src})", "time": f"_str({src})", "boolean": f"_bool({src})",
-            "integer": f"_int({src})", "number": f"_num({src})", "strings": f"_list({src}, _str)",
-            "ref": f"{dart_def_class(self.ref or 'x.x')}.fromWire({src})",
-            "refs": f"_list({src}, {dart_def_class(self.ref or 'x.x')}.fromWire)",
-        }[self.kind]
+        if self.kind == "raw":
+            # A raw field holding JSON null was sent, and Go writes it back (AD64): kept as [wireJsonNull].
+            return f"_raw({src[:src.index('[')]}, {dart_str(self.key)})"
+        return self.shape.reader(src)
 
     def writer(self, v: str) -> str:
-        if self.kind == "ref":
-            return f"{v}.toWire()"
-        if self.kind == "refs":
-            return f"[for (final e in {v}) e.toWire()]"
-        return v
+        return self.shape.writer(v)
 
     def nullable_writer(self) -> str:
         """The written value, or null when the field is null, for a null-aware map element."""
-        if self.kind == "ref":
+        if self.kind in ("raw", "string", "time", "boolean", "integer", "number", "strings"):
+            return self.name
+        if self.kind in ("ref", "event"):
             return f"{self.name}?.toWire()"
-        if self.kind == "refs":
-            return f"{self.name}?.map((e) => e.toWire()).toList()"
-        return self.name
+        return f"switch ({self.name}) {{ final v? => {self.writer('v')}, null => null }}"
 
     def zero(self) -> str:
-        return {
-            "raw": "null", "string": "''", "time": f"'{GO_ZERO_TIME}'", "boolean": "false", "integer": "0",
-            "number": "const WireNumber('0')", "strings": "const <String>[]",
-            "ref": f"const {dart_def_class(self.ref or 'x.x')}().toWire()", "refs": "const <Object?>[]",
-        }[self.kind]
+        return self.shape.zero()
 
     def entry(self) -> str:
         """The collection element that writes this field in Go's form (AD64)."""
@@ -1059,7 +1202,7 @@ class DartField:
             return f"'{self.key}': {self.nullable_writer()},"
         if self.kind == "raw":
             return f"'{self.key}': {self.name},"
-        if self.kind in ("ref", "refs"):
+        if self.kind in ("ref", "refs", "event", "events", "list", "map"):
             return f"'{self.key}': switch ({self.name}) {{ final v? => {self.writer('v')}, null => {self.zero()} }},"
         return f"'{self.key}': {self.name} ?? {self.zero()},"
 
@@ -1067,7 +1210,7 @@ class DartField:
 def dart_class(name: str, fields: list, order: list, doc: str, extends: str = "", typ: str = "") -> list:
     by_key = {f.key: f for f in fields}
     lines = [""] + dart_doc(doc)
-    lines.append(f"final class {name}{' extends ' + extends if extends else ''} {{")
+    lines.append(f"final class {name} {'extends ' + extends if extends else 'implements WireValue'} {{")
     params = ", ".join(f"this.{f.name}" for f in fields)
     lines.append(f"  const {name}({{{params}}});" if fields else f"  const {name}();")
     lines.append("")
@@ -1085,9 +1228,7 @@ def dart_class(name: str, fields: list, order: list, doc: str, extends: str = ""
         if f.kind == "time":
             lines += ["", f"  /// [{f.name}] as a [DateTime]; null when absent or not a date-time (AD64).",
                       f"  DateTime? get {f.name}Time => _time({f.name});"]
-    lines += ["", "  /// This value in Go's wire form, keys in Go's order (AD63, AD64)."]
-    if typ:
-        lines.append("  @override")
+    lines += ["", "  /// This value in Go's wire form, keys in Go's order (AD63, AD64).", "  @override"]
     lines.append("  Map<String, Object?> toWire() => <String, Object?>{")
     for key in order:
         if key == "type" and typ:
@@ -1130,6 +1271,14 @@ def session_event_args(typ: str, fields: list, schema: dict) -> list:
     return args
 
 
+# Helpers the generated code may call; each is emitted only when it is called, so the file analyzes clean.
+DART_OPTIONAL_HELPERS = [
+    ("_listN", 'List<T?>? _listN<T extends Object>(Object? v, T? Function(Object?) read) =>\n    v is List<Object?> ? [for (final e in v) read(e)] : null;\n\n'),
+    ("_mapN", 'Map<String, T?>? _mapN<T extends Object>(Object? v, T? Function(Object?) read) =>\n    v is Map<String, Object?>\n    ? {for (final MapEntry(:key, :value) in v.entries) key: read(value)}\n    : null;\n\n'),
+    ("_mapOrOrderedN", "Map<String, T?>? _mapOrOrderedN<T extends Object>(\n  Object? v,\n  T? Function(Object?) read,\n) => v is List<Object?>\n    ? {for (final (i, e) in v.indexed) '$i': read(e)}\n    : _mapN(v, read);\n\n"),
+]
+
+
 def dart_wire(schema: dict) -> str:
     """apps/mobile/lib/data/protocol/wire_gen.dart: the event types, the decoder and the encoders (P4)."""
     defs = schema["$defs"]
@@ -1164,9 +1313,36 @@ def dart_wire(schema: dict) -> str:
             reach(p)
             if "$ref" in p and "/properties/" in p["$ref"]:
                 reach(resolve(schema, p["$ref"]))
+    roots = sorted(n for n in defs if n.startswith("protocol.") and n.endswith("Payload"))
+    payload_defs: list = []
+
+    def reach_any(node):
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/") and "/properties/" in ref:
+                reach_any(resolve(schema, ref))
+            elif isinstance(ref, str) and ref.startswith("#/$defs/"):
+                name = ref[len("#/$defs/"):]
+                if name != "event.Event" and name not in reached and name not in payload_defs:
+                    payload_defs.append(name)
+                    reach_any(defs[name])
+            for v in node.values():
+                reach_any(v)
+        elif isinstance(node, list):
+            for v in node:
+                reach_any(v)
+
+    for r in roots:
+        if r not in payload_defs:
+            payload_defs.append(r)
+        reach_any(defs[r])
+    names = [n.split(".", 1)[1] for n in reached + payload_defs]
+    clash = sorted({n for n in names if names.count(n) > 1})
+    if clash:
+        raise GenError("two defs share a Dart class name: " + ", ".join(clash))
     enums: dict = {}
     body: list = []
-    for name in sorted(reached):
+    for name in sorted(reached) + sorted(payload_defs):
         node = defs[name]
         owner = name.split(".", 1)[1]
         fields = [DartField(schema, k, node["properties"][k], f"$defs/{name}/properties/{k}", enums, owner)
@@ -1214,13 +1390,14 @@ def dart_wire(schema: dict) -> str:
         "",
         "/// One event on the wire. A type this build does not know is [WireUnknown],",
         "/// kept whole, so a new type never breaks an old phone (AD66, row D4).",
-        "sealed class WireEvent {",
+        "sealed class WireEvent implements WireValue {",
         "  const WireEvent();",
         "",
         "  /// The event's `type`.",
         "  String get type;",
         "",
         "  /// This event in Go's wire form.",
+        "  @override",
         "  Map<String, Object?> toWire();",
         "",
         "  /// Today's [SessionEvent] for this event, as `SessionEvent.fromJson` gives it",
@@ -1267,7 +1444,15 @@ def dart_wire(schema: dict) -> str:
                "const wireBatchable = <String>{"]
     tables += [f"  {dart_str(v[len('variant.'):])}," for v in variants if defs[v].get("x-mcr-batch")]
     tables += ["};"]
-    return "\n".join(head + tables + enum_lines + body) + "\n"
+    tables += ["", "/// A reader for each protocol payload root, by its schema def (AD77, rows D1 and D5).",
+               "const wirePayloadReaders = <String, WireValue? Function(Object?)>{"]
+    tables += [f"  {dart_str(r)}: {dart_def_class(r)}.fromWire," for r in roots]
+    tables += ["};"]
+    used = "\n".join(body)
+    if "_mapOrOrderedN(" in used:
+        used += "_mapN("
+    extra = [h.rstrip() for name, h in DART_OPTIONAL_HELPERS if f"{name}(" in used]
+    return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body) + "\n"
 
 
 def flutter_pin_problem(root: Path, which, run) -> "str | None":

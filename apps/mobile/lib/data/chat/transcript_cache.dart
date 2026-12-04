@@ -76,10 +76,16 @@ SessionTranscript? decodeTranscriptCachePayload(
         toolIndex[id] = i;
       }
     }
-    var nextSeq = (map['nextSeq'] as num?)?.toInt() ?? 0;
-    if (nextSeq <= 0) {
-      nextSeq =
-          items.map((i) => i.seq).fold<int>(0, (a, b) => a > b ? a : b) + 1;
+    // Rebuilt when missing, negative, or not above the highest item seq, so a
+    // damaged file cannot give two items one seq; a stored 0 with no items
+    // stays 0 (0251 MADR row NS1).
+    final highest = items
+        .map((i) => i.seq)
+        .fold<int>(-1, (a, b) => a > b ? a : b);
+    var nextSeq = (map['nextSeq'] as num?)?.toInt() ?? -1;
+    if (nextSeq < 0 || nextSeq <= highest) {
+      // As before: one past the highest item seq, and 1 when there are none.
+      nextSeq = (highest < 0 ? 0 : highest) + 1;
     }
     // A cached 'running' is always stale: the turn it described ended (or
     // died) with the process. Restoring it would wedge the composer in

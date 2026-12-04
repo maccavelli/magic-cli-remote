@@ -109,6 +109,11 @@ also serves as the parity oracle until a later record retires it. The generated 
 layer reads `wireBatchable`. `testdata/wire-ops.json` cites the reducer line behind each type's op; after editing
 the reducer, `python3 scripts/recite_wire_ops.py` moves the cites.
 
+The generated file also holds a type for every protocol payload and the `wirePayloadReaders` registry;
+no app reader uses them yet, and each moves with the feature that reads it. `testdata/wire-payloads/`
+holds one Go-written value of each of the 84 payload types (every field set, scrubbed), which the Dart
+types round-trip byte for byte and compare with the hand-written classes.
+
 ## Providers
 
 Registered adapters: **gobble**, **grok**, **opencode**, **codex**, **kilo**, and **fake**

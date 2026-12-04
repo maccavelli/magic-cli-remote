@@ -1615,3 +1615,91 @@ coordinator relayed them on 2026-12-04, quoted exactly with their option text:
 | RT1 | Follow-up, outside this record | A later record retires `SessionEvent.fromJson` | none (scope) | none |
 
 Rows now: 210 live (207 + 3; S4a amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment X, 2026-12-04: P7's three cases, ruled
+
+P7's re-ground (PLAN, "P7 re-ground and missing-cases review") found three open cases. The owner's rulings, as the
+coordinator relayed them on 2026-12-04, quoted exactly with their option text:
+
+1. **"Generate Dart types for all, check them; swap no app readers yet (Recommended)"**. "Readers move with the
+   feature that uses them (e.g. P9's auth); some types unused for now."
+2. **"A Go test builds one value per payload type and writes them as fixtures (Recommended)"**. "84 hand-built
+   values; Dart round-trips them byte for byte and checks against the hand-written classes."
+3. **"Write golden cache fixtures now; the check reloads and re-saves them byte-identical (Recommended)"**. "One
+   fixture set and a test; guards the cache format against any later change."
+
+#### The amended decisions
+
+* **AD77. Payload types (ruling 1).**
+  * `wire_gen.dart` gains a class for every def a payload root reaches, with the decoder and Go-wire-form encoder
+    P4 built. That covers the `protocol.*`, `provider.*`, `session.*` and `receipt.*` defs; an `event.Event` inside a
+    payload is a `WireEvent`.
+  * As Go writes them (AD64; the review): a list or map item Go can write as null stays null, and a raw field sent as
+    JSON null is written back as null, apart from an absent one. A map's keys are sorted by their UTF-8 bytes (AD63),
+    and an absent event is written as Go's zero event.
+  * The generator lifts P4's two refusals. A map is written with its keys sorted (AD63), and an `x-mcr-legacy`
+    alternative is accepted on receipt (AD66).
+  * No app reader moves in P7. A payload type moves when the feature that reads it does.
+* **AD78. Payload fixtures (ruling 2).** A Go test in `internal/wire` builds one value of each of the 84
+  `protocol.*Payload` roots and writes it to `testdata/wire-payloads/<def>.json`.
+  * Without `-update-corpus`, it checks the committed bytes, as S6c does.
+  * The fixtures go through the corpus scrub and the identifier checks (S6s): no home path, host or real id.
+  * D5's Dart half round-trips each file byte for byte. D1 compares the generated parse with the hand-written class
+    wherever one exists, field by field.
+  * **How the values are built, ruled 2026-12-04.** The owner's ruling, quoted exactly: **"A schema-guided filler in
+    the Go test, with hand overrides where a value must make sense (Recommended)"**. Option text: "Every field set
+    deterministically; values are uniform rather than realistic." The evidence was the count: the 84 roots hold 318
+    top-level fields and reach 69 nested defs with 434 more, so about 750 fields by hand.
+    * The filler sets every field from its Go type and the schema: a string from the field name, the first listed
+      value of an enum, 1 for numbers, true, one-element slices and maps, and non-nil pointers.
+    * Hand overrides apply where a value must make sense. The one used: an `event.Event` inside a payload is a real
+      `notice` frame, so the phone reads it as that variant. PL3 skips events, which the wire corpus checks (S6).
+    * Every fixture must validate on send.
+    * PL3 checks that no schema field is left unset.
+* **AD79. Cache fixtures (ruling 3).** `apps/mobile/test/fixtures/transcript_cache/` holds golden files written by
+  today's cache writer, one transcript per `ChatItem` kind. C1 loads each one and re-saves it byte-identical. Its plant
+  changes a stored field in `ChatItem.toJson`.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W30 | The three rulings above | AD77 to AD79 | PL1, PL2, D1 and D5 (payload cases), C1 | theirs |
+| PL1 | P7: every `protocol.*Payload` root | Has a fixture that equals what Go marshals now; a root with none fails | `TestPayloadFixtures` (new) | hand-edit one fixture |
+| PL2 | P7: the payload fixtures | Scrubbed: no home path, host or real id | `TestPayloadFixturesScrubbed` (new) | a fixture holding a home path |
+| D5 | *(payload cases, AD78)* Each payload fixture | Dart's round trip equals the file byte for byte | `wire_payloads_test.dart` (new) | the encoder writes a map's keys unsorted |
+| D1 | *(payload cases, AD78)* Each payload fixture with a hand-written class | Every field equal | `wire_payloads_test.dart` | the generated parser drops one payload field |
+| PL3 | P7: each payload fixture, walked with its def | Every property of every object is present, and none is null, so no field goes untested | `TestPayloadFixturesSetEveryField` (new) | the filler leaves bools at false, which `omitempty` drops |
+| C1 | *(amended, AD79)* The cache's golden fixtures | Load and re-save byte-identical | `transcript_cache_fixture_test.dart` (new) | a stored field renamed in `ChatItem.toJson` |
+
+Rows now: 214 live (210 + 4; D1, D5 and C1 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+**C1's finding, ruled 2026-12-04.** The owner's ruling, quoted exactly: **"Rebuild the number only when missing or
+negative, so a stored 0 stays 0 (Recommended)"**. Option text: "One-line decoder change, a unit test, and the cache
+check passes for every case."
+
+The fault: a cached transcript with control state but no items was saved with `nextSeq` 0 and reloaded with 1,
+because `decodeTranscriptCachePayload` (`apps/mobile/lib/data/chat/transcript_cache.dart:79-82`) rebuilt every
+`nextSeq <= 0` from the items.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| NS1 | A cached transcript whose `nextSeq` is stored as 0, missing, or negative | A stored 0 loads as 0. A missing or negative value is rebuilt from the items, as before | `transcript_cache_fixture_test.dart` unit cases; C1's `control` fixture | rebuild on `<= 0` again |
+
+Rows now: 215 live (214 + 1), by `scripts/count_record_rows.py`. Open: none.
+
+**The P7 review's two questions, ruled 2026-12-04.** The owner's rulings, quoted exactly:
+* I3: **"Number filled values 1, 2, 3… and add a zero-value fixture per payload (Recommended)"**. Option text: "84 more
+  fixtures; catches swapped number fields and the null/zero paths; values no longer all '1'."
+  * AD78 is amended: the filler numbers each number field from a counter, 1, 2, 3 in field order, instead of setting
+    every one to 1.
+  * Each root also has `testdata/wire-payloads/zero/<def>.json`, its zero value as Go marshals it. PL1 checks it and
+    D5 round-trips it. The zero set is not validated on send: a zero value can hold an empty enum.
+* Q1: **"Rebuild the number when missing, negative, or not above the highest item's (Recommended)"**. Option text: "A
+  damaged file can't produce duplicate sequence numbers; the earlier rule widens." NS1 is amended: `nextSeq` is rebuilt
+  when it is missing, negative, or not above the highest item seq. A stored 0 with no items still loads as 0.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| NS1 | *(amended)* A cached transcript whose `nextSeq` is missing, negative, or not above its highest item seq | Rebuilt from the items; a stored 0 with no items stays 0 | `transcript_cache_fixture_test.dart` unit cases; C1's `control` fixture | rebuild only when missing or negative |
+| PL1 | *(amended)* Every `protocol.*Payload` root | Has a filled fixture and a zero-value fixture, each equal to what Go marshals now | `TestPayloadFixtures` | hand-edit one zero fixture |
+
+Rows now: 215 live (NS1 and PL1 amended in place), by `scripts/count_record_rows.py`. Open: none.
