@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/app_providers.dart';
+import '../../state/transcripts_notifier.dart';
 
 /// Sanitized engine diagnostics (MADR 0112 A6, PLAN P7 step 11).
 ///
@@ -111,6 +112,16 @@ class DiagnosticsSheetState extends ConsumerState<DiagnosticsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // The daemon said this session's report changed (0251 MADR AD45, row DC1):
+    // reload once each time the session's diagnosticsChangedSeq rises.
+    ref.listen<int>(
+      sessionTranscriptProvider(
+        widget.sessionId,
+      ).select((t) => t.diagnosticsChangedSeq),
+      (prev, next) {
+        if (prev != null && next > prev) _load().ignore();
+      },
+    );
     final d = _data;
     return SafeArea(
       child: Padding(

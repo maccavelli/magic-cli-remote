@@ -1691,11 +1691,17 @@ unrecognized becomes `unknown`. That mapping is total on purpose: two upstream
 states carry a required `error` string containing URLs and bearer tokens, and a
 pass-through default would be how such a value escaped.
 
-A `diagnostics_changed` event would tell a client its cached report is stale. It
+A `diagnostics_changed` event tells a client its cached report is stale. It
 carries **no payload**, for the same reason: the engine's global events name
-servers and include errors. The HTTP engines' hook that sends it, at most once
-per 500 ms per session, has no implementation, kilo's included, so no provider
-emits it today. Every section refreshes on open or explicitly.
+servers and include errors. The HTTP engines' provider would send it to every
+open session, at most once per 500 ms per provider, when its engine dialect
+flags an event as affecting diagnostics (`EngineEventNeedsDiagnostics`); no
+dialect implements that hook, kilo's included, so no provider emits it today.
+The phone is ready for it: it keeps the highest `seq` of these events for each
+session and draws no transcript row for them, and an open diagnostics sheet for
+that session reloads its report once each time that `seq` rises. A closed sheet
+loads on open, as before
+(0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD45).
 
 #### Authoring a skill
 

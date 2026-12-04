@@ -143,4 +143,5 @@ Map<String, Object?> dumpTranscript(SessionTranscript t) => {
   'nextSeq': t.nextSeq,
   'growableItems': t.growableItems,
   'sealedTail': t.sealedTail,
+  'diagnosticsChangedSeq': t.diagnosticsChangedSeq,
 };

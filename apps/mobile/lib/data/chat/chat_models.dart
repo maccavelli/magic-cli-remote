@@ -630,6 +630,7 @@ class SessionTranscript {
     this.nextSeq = 0,
     this.growableItems = false,
     this.sealedTail = false,
+    this.diagnosticsChangedSeq = 0,
   });
 
   final String sessionId;
@@ -645,6 +646,11 @@ class SessionTranscript {
   /// bubble instead of merging into the restored one. Cleared by the first
   /// append of a new item.
   final bool sealedTail;
+
+  /// The `seq` of the last `diagnostics_changed` frame for this session,
+  /// never lowered (0251 MADR AD45, row DC1). An open diagnostics sheet
+  /// reloads its report when it rises; it draws no transcript row.
+  final int diagnosticsChangedSeq;
 
   final String status;
 
@@ -771,6 +777,7 @@ class SessionTranscript {
     int? nextSeq,
     bool? growableItems,
     bool? sealedTail,
+    int? diagnosticsChangedSeq,
   }) {
     return SessionTranscript(
       sessionId: sessionId,
@@ -801,6 +808,8 @@ class SessionTranscript {
       nextSeq: nextSeq ?? this.nextSeq,
       growableItems: growableItems ?? this.growableItems,
       sealedTail: sealedTail ?? this.sealedTail,
+      diagnosticsChangedSeq:
+          diagnosticsChangedSeq ?? this.diagnosticsChangedSeq,
     );
   }
 }

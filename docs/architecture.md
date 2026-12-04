@@ -102,11 +102,12 @@ Go's wire form (keys in each def's `x-mcr-order`, Go's string escapes), and `toS
 `SessionEvent.fromJson` field for field (`apps/mobile/test/wire_corpus_test.dart`, `wire_gen_parity_test.dart`).
 The app decodes each frame with that decoder (`lib/data/protocol/wire_frames.dart`, `decodeFrame`), so an
 event keeps its numbers' received text. Its four event call sites read events through `sessionEventFromWire`:
-the nine keyed-snapshot types (`plan`, `identified_plan`, `session_config`, `available_commands`,
-`remote_commands`, `subagents`, `approval_summary`, `session_mode`, `collaboration_mode`) through the generated
-parser, which never throws on receipt, and the rest through `SessionEvent.fromJson` until P6. The generated
-`wireOps`, `wireKeys` and `wireBatchable` tables are checked against the reducer (`wire_tables_test.dart`), and
-the batching layer reads `wireBatchable`.
+every type the schema knows through the generated parser, which never throws on receipt. A type the build does
+not know, and a frame the exact-text decoder refuses, go through the hand-written `SessionEvent.fromJson`, which
+also serves as the parity oracle until a later record retires it. The generated `wireOps`, `wireKeys` and
+`wireBatchable` tables are checked against the reducer for every type (`wire_tables_test.dart`), and the batching
+layer reads `wireBatchable`. `testdata/wire-ops.json` cites the reducer line behind each type's op; after editing
+the reducer, `python3 scripts/recite_wire_ops.py` moves the cites.
 
 ## Providers
 

@@ -51,6 +51,13 @@ SessionTranscript _applySessionEvent(
     return current.copyWith(status: s);
   }
 
+  if (ev.type == 'diagnostics_changed') {
+    // The report changed (0251 MADR AD45, row DC1): remember the highest seq,
+    // which an open diagnostics sheet watches. No transcript row.
+    if (ev.seq <= current.diagnosticsChangedSeq) return current;
+    return current.copyWith(diagnosticsChangedSeq: ev.seq);
+  }
+
   if (ev.type == 'available_commands') {
     // Replace catalog (agent may send empty to clear). No chat bubble noise.
     if (_sameCommands(current.commands, ev.commands)) return current;

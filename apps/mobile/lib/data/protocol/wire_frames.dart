@@ -8,21 +8,6 @@ import 'package:flutter/foundation.dart';
 import 'models.dart';
 import 'wire_gen.dart';
 
-/// The event types read through the generated parser (P5's keyed-snapshot
-/// types). P6 swaps the rest; until then they are read by
-/// [SessionEvent.fromJson].
-const swappedEventTypes = <String>{
-  'plan',
-  'identified_plan',
-  'session_config',
-  'available_commands',
-  'remote_commands',
-  'subagents',
-  'approval_summary',
-  'session_mode',
-  'collaboration_mode',
-};
-
 /// One decoded text frame: [map] is the plain form every existing reader
 /// takes, and [wire] the exact-text tree ([wireDecode]) the event call sites
 /// read, or null when that decoder refused the frame.
@@ -64,14 +49,15 @@ DecodedFrame decodeFrame(
 int wireTreeReads = 0;
 
 /// The event in [wire] (its exact-text tree) or [plain] (its plain form).
-/// A swapped type is read by the generated parser, which never throws on
-/// receipt: a field of the wrong type reads as null and the rest is kept
-/// (AD71, row LN1). Every other type, and a frame with no tree, is read by
-/// [SessionEvent.fromJson].
+/// Every type the schema knows ([wireOps]) is read by the generated parser,
+/// which never throws on receipt: a field of the wrong type reads as null and
+/// the rest is kept (AD71, AD75; rows LN1 and SW1). A type the build does not
+/// know, and a frame with no tree, are read by [SessionEvent.fromJson], which a
+/// later record retires (RT1).
 SessionEvent sessionEventFromWire(Object? wire, Map<String, dynamic> plain) {
   if (wire is Map<String, Object?>) {
     wireTreeReads++;
-    if (swappedEventTypes.contains(wire['type'])) {
+    if (wireOps.containsKey(wire['type'])) {
       return WireEvent.fromWire(wire).toSessionEvent();
     }
   }

@@ -2088,3 +2088,133 @@ Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `t
 * `make preflight` on this Mac: passed under `timeout`; Flutter ran 1,896 tests, all passing, with 3 skipped.
 
 **P5 state: built, plants judged.**
+
+**P5 committed, 2026-12-04: master `7890d88a`.** The coordinator's clean-clone gate passed: check-records, the Go and
+Dart drift checks, test-scripts, preflight with 1,896 Flutter tests, and both guards.
+
+#### P6 re-ground and missing-cases review, 2026-12-04: stopped before code on open cases
+
+Re-grounded at `7890d88a`. The facade (`wire_frames.dart`) sends nine types through the generated parser.
+
+P6's scope, from MADR AD65 and Amendment V:
+* the other 29 types move onto the generated parser;
+* D2 for them;
+* DC1, with AD45's reducer merge and sheet reload;
+* S4a's Dart half for the other types.
+
+`DiagnosticsSheet` (`lib/features/chat/diagnostics_sheet.dart`) loads its report in `initState`, and nothing in the
+app reads `diagnostics_changed` today. `SessionEvent.fromJson` is used 37 times across 10 test files, and in `lib`
+by the facade, `WireUnknown` and FB1's fallback. Open, for the owner:
+
+1. **`SessionEvent.fromJson` after P6.** AD70 says it is "D1's and D2's oracle until P6 retires it". Once every type
+   is swapped, though, the facade, `WireUnknown` and the fallback still read plain maps through it. The generated
+   readers take only `WireNumber`, so they cannot read a plain map. Options:
+   1. **(Recommended)** Keep it. It stays D1's and D2's oracle and the reader for the fallback and for unknown types.
+      P6 swaps every known type at the facade, and a later record retires it. Cost: two parsers stay in the code.
+   2. Retire it now. The generated readers also accept `num`, so plain maps work. D1 and D2 move to frozen golden
+      dumps, and the 37 test uses are rewritten. Cost: a large test rewrite, and the live oracle is lost.
+   3. Retire it from `lib` but keep a frozen copy under `test/` as the oracle. Cost: the copy can drift from the app,
+      though nothing in the app uses it.
+2. **S4a's Dart half has no observable rule for five ops.** AD73 defines a check only for `replace` and `upsert`.
+   The other 29 types use five more ops:
+   * `append`: `assistant_message_chunk`, `thought_chunk`;
+   * keyed `upsert`: `tool_call`, `tool_call_update`, the six `codex_*` types, `compaction`;
+   * `status`: the permission and question requests and their resolutions, `session_status`, `turn_complete`;
+   * `set`: `session_capabilities`, `session_goal`, `session_title`, `usage_update`;
+   * `remove`: `transcript_remove`;
+   * `point`: the rest, with `diagnostics_changed` checked under DC1.
+
+   Options:
+   1. **(Recommended)** Define each op's check against the reducer, and test every type by it:
+      * `append`: a second chunk joins the first's row.
+      * `set`: the second value replaces the first, with no row.
+      * `status`: the same item's status changes, with no new row.
+      * `remove`: the named rows go.
+      * `point`: each frame adds one row, or leaves the transcript unchanged for a type the reducer draws nothing
+        for. Each such type is named and cited.
+      * Keyed `upsert`: as in P5.
+
+      Cost: a scenario per type.
+   2. Check only that the generated table equals `testdata/wire-ops.json` for these types. Cost: it repeats the Go
+      half.
+   3. Move them to a later phase. Cost: S4a's Dart half stays partial.
+
+Not open:
+* DC1 is decided (AD45; its reducer, sheet and negative cases are named). The sheet is a `ConsumerStatefulWidget`,
+  so a widget test with a fake report source can watch it reload.
+* The `testdata/wire-ops.json` entry for `diagnostics_changed` is re-cited to the merging reducer line, as AD45's
+  review note asks.
+* D2 over the whole corpus needs no new test, because the fold case already runs every case.
+* CHANGELOG: AD71's leniency now covers every type, and DC1 changes the sheet's behaviour. Both entries are planned.
+* The hosts are as in P5, with a timeout on every Flutter run.
+
+#### Deviation entry, 2026-12-04: P6's cases ruled (MADR Amendment W); P6 amended
+
+Rulings, quoted exactly:
+1. "Keep it as oracle and fallback; a later record retires it (Recommended)".
+2. "Define each rule's check through the reducer; test every type by its rule (Recommended)".
+
+**Follow-up (RT1):** a later record retires `SessionEvent.fromJson`. Until then it is D1 and D2's oracle, the
+unknown-type reader and FB1's fallback.
+
+**P6, amended.** Rows: W29, SW1, S4a (every type, AD76), DC1, D2 (all types, through the existing fold).
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | SW1 | The facade reads every type in `wireOps` through the generated parser |
+| 2 | DC1 | `SessionTranscript.diagnosticsChangedSeq`, the reducer merge, and the sheet reload; `testdata/wire-ops.json` re-cited |
+| 3 | S4a | A scenario per type in `wire_tables_test.dart` |
+| 4 | all | `diagnostics_changed_merge_test.dart`, and the swap cases in `wire_frames_test.dart`, red first |
+| 5 | docs | `docs/guides/protocol-v1.md`'s `diagnostics_changed` paragraph, `apps/mobile/docs/`, the architecture notes, `CHANGELOG.md` |
+
+Exit: the P5 test set, plus `test/diagnostics_changed_merge_test.dart`, under `timeout -k 30 1800`, exit 0. Then
+E-gen-go, E-gen-dart, E-dart, E-py and E-rec; E-plant for each row; `make ci-windows`; and `make preflight` on the
+Mac and on Linux, both under `timeout`. Then one `code-reviewer` pass.
+
+#### P6 built, 2026-12-04: the build, the branch audit, the review, the plants and the gates
+
+**Build.**
+* The new tests were red first: DC1's merge and sheet tests and S4a's `diagnostics_changed` case did not compile
+  without `diagnosticsChangedSeq`, and SW1's case failed on the hand parser.
+* Every type in `wireOps` now goes through the generated parser.
+* DC1 is in the reducer, in `SessionTranscript` and in the sheet. `testdata/wire-ops.json` cites the reducer line
+  for `diagnostics_changed`.
+* `wire_tables_test.dart` has a scenario for every type, and a test that the scenarios cover every key of `wireOps`.
+* The reducer appends in place when a transcript owns its list (`growableItems`). Every count is therefore taken
+  before the next frame; a count read afterwards would have made the "no new row" checks vacuous.
+* The insert into the reducer moved 35 of the oracle's cites. The new `scripts/recite_wire_ops.py`, with its test,
+  moves them. It starts from the committed oracle and follows each cited line through a diff of the cited file
+  against HEAD, so a second run changes nothing. It refuses a cite it cannot follow. Re-deriving from HEAD gave the
+  same 35 moves the oracle holds.
+
+**Branch audit.** Coverage on the Linux machine: every changed line of `wire_frames.dart`, the reducer's DC1 arm and
+the sheet's listener is hit. The tool's Python branches each have a test: an unreadable file, no committed copy, an
+edited entry, a repeated anchor, and an unfollowable cite.
+
+**Review (code-reviewer): FIX REQUIRED, 2 Important and 3 Minor; all fixed.**
+* **Important.**
+  * The protocol guide and the CHANGELOG said a provider emits `diagnostics_changed`. None does: no dialect
+    implements `EngineEventNeedsDiagnostics`. The guide again says no provider emits it today, and that the phone is
+    ready for it. The CHANGELOG bullet for the sheet is removed, because nothing visible changes yet.
+  * `session_title`'s `set` was a cited no-op. Its set is now tested where it is folded, the sessions list
+    (`sessions_screen_test.dart`), and AD76 says so.
+* **Minor.**
+  * A stale line cite in a test comment is gone.
+  * The tool's rule for a repeated anchor could have picked the wrong line. It now follows the line by diff.
+  * The CHANGELOG's leniency entry now says "of a type it knows".
+* **Open questions, settled as follow-ups, not built.**
+  * A history rebuild or a cache restore starts `diagnosticsChangedSeq` again from the retained events. DC1's "never
+    lowered" holds within the reducer, and a later rise reloads an open sheet once, which does no harm.
+  * A reload that lands during the sheet's skill refresh clears `_busy` early. This is older code, and DC1 adds one
+    more way to reach it.
+
+**Plants** (go-shared `plant.py` at `e4deec5`, every Flutter command under `timeout -k 30 1800`):
+* Python: 2 of 2 caught, both S4o.
+* Dart: 5 of 5 caught alone: SW1, S4a twice (`tool_call` and `session_title`), and DC1 twice (reducer and sheet).
+
+**Gates.**
+* `make ci-windows` on the laptop: passed.
+* `make preflight` on the Linux machine: passed under `timeout`; Flutter ran 1,936 tests, all passing.
+* `make preflight` on this Mac: passed under `timeout`.
+
+**P6 state: built, plants judged.**

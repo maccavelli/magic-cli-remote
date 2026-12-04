@@ -237,16 +237,459 @@ void main() {
     expect(t.collaborationModes, hasLength(2), reason: '[S4b] the new list');
   });
 
+  test('[S4a,DC1] diagnostics_changed takes its seq and draws no row', () {
+    expect(
+      wireOps['diagnostics_changed'],
+      'point',
+      reason: '[S4a] op stays point (AD45)',
+    );
+    final t = fold([
+      ev('plan', {
+        'entries': [entry('a')],
+      }),
+    ]);
+    final before = t.items.length;
+    final next = applySessionEvent(t, ev('diagnostics_changed', {'seq': 9}));
+    expect(next.diagnosticsChangedSeq, 9, reason: '[DC1] the seq taken');
+    expect(next.items, hasLength(before), reason: '[DC1] no transcript row');
+  });
+
   test(
-    '[S4a] diagnostics_changed leaves the transcript unchanged (DC1, P5)',
+    '[S4a] every type in wireOps has a scenario here or in sessions_screen_test',
     () {
-      final t = fold([
-        ev('plan', {
-          'entries': [entry('a')],
-        }),
-      ]);
-      final next = applySessionEvent(t, ev('diagnostics_changed', {'seq': 9}));
-      expect(identical(next, t), isTrue, reason: '[S4a] no transcript change');
+      const covered = {
+        'plan',
+        'identified_plan',
+        'session_config',
+        'available_commands',
+        'remote_commands',
+        'subagents',
+        'approval_summary',
+        'session_mode',
+        'collaboration_mode',
+        'diagnostics_changed',
+        'assistant_message_chunk',
+        'thought_chunk',
+        'tool_call',
+        'tool_call_update',
+        'codex_model_reroute',
+        'codex_model_verification',
+        'codex_progress',
+        'codex_terminal_interaction',
+        'codex_unsupported_item',
+        'codex_warning',
+        'compaction',
+        'session_status',
+        'turn_complete',
+        'permission_request',
+        'permission_resolved',
+        'question_request',
+        'question_resolved',
+        'session_capabilities',
+        'session_goal',
+        'usage_update',
+        'session_title',
+        'transcript_remove',
+        'user_message',
+        'notice',
+        'engine_result',
+        'agent_notice',
+        'error',
+        'artifact',
+      };
+      expect(
+        covered,
+        wireOps.keys.toSet(),
+        reason: '[S4a] a new type needs a scenario',
+      );
     },
   );
+
+  // AD76 (0251 Amendment W): every other type, one scenario each, by its op.
+  group('[S4a] every other type folds as its generated op says', () {
+    void op(String type, String want) =>
+        expect(wireOps[type], want, reason: '[S4a] $type is $want');
+
+    List<ChatItem> rows(SessionTranscript t, ChatItemKind kind) => [
+      for (final i in t.items)
+        if (i.kind == kind) i,
+    ];
+
+    for (final (type, kind) in [
+      ('assistant_message_chunk', ChatItemKind.assistant),
+      ('thought_chunk', ChatItemKind.thought),
+    ]) {
+      test('[S4a] $type appends: a second chunk joins the row', () {
+        op(type, 'append');
+        final t = fold([
+          ev(type, {
+            'text': 'a',
+            'native_message_id': 'm',
+            'native_part_id': 'p',
+          }),
+          ev(type, {
+            'text': 'b',
+            'native_message_id': 'm',
+            'native_part_id': 'p',
+          }),
+        ]);
+        expect(rows(t, kind), hasLength(1), reason: '[S4a] $type: one row');
+        expect(rows(t, kind).single.text, 'ab', reason: '[S4a] $type: joined');
+      });
+    }
+
+    for (final type in ['tool_call', 'tool_call_update']) {
+      test('[S4a] $type upserts by tool_id', () {
+        op(type, 'upsert');
+        expect(wireKeys[type], 'tool_id', reason: '[S4a] $type key');
+        final t = fold([
+          ev(type, {
+            'status': 'running',
+            'text': 'x',
+            'tool_id': 't1',
+            'tool_name': 'bash',
+          }),
+          ev(type, {'status': 'completed', 'tool_id': 't1'}),
+          ev(type, {
+            'status': 'running',
+            'text': 'y',
+            'tool_id': 't2',
+            'tool_name': 'bash',
+          }),
+        ]);
+        final t1 = rows(t, ChatItemKind.tool).where((i) => i.toolId == 't1');
+        expect(t1, hasLength(1), reason: '[S4a] $type: one row for t1');
+        expect(
+          t1.single.toolStatus,
+          'completed',
+          reason: '[S4a] $type: updated',
+        );
+        expect(
+          t1.single.text,
+          'x',
+          reason: '[S4a] $type: an absent field kept',
+        );
+        expect(
+          rows(t, ChatItemKind.tool),
+          hasLength(2),
+          reason: '[S4a] t2 kept apart',
+        );
+      });
+    }
+
+    for (final type in [
+      'codex_model_reroute',
+      'codex_model_verification',
+      'codex_progress',
+      'codex_terminal_interaction',
+      'codex_unsupported_item',
+      'codex_warning',
+    ]) {
+      test('[S4a] $type upserts by codex.key', () {
+        op(type, 'upsert');
+        expect(wireKeys[type], 'codex.key', reason: '[S4a] $type key');
+        Map<String, Object?> codex(String key, String text) => {
+          'codex': {'key': key, 'kind': 'k', 'title': 'T', 'text': text},
+        };
+        final t = fold([
+          ev(type, codex('k1', 'a')),
+          ev(type, codex('k1', 'b')),
+          ev(type, codex('k2', 'c')),
+        ]);
+        final k1 = t.items.where((i) => i.dedupeKey == 'k1');
+        expect(k1, hasLength(1), reason: '[S4a] $type: one row for k1');
+        expect(k1.single.text, 'T: b', reason: '[S4a] $type: updated');
+        expect(
+          t.items.where((i) => i.dedupeKey == 'k2'),
+          hasLength(1),
+          reason: '[S4a] k2 apart',
+        );
+      });
+    }
+
+    test('[S4a] compaction upserts by compaction_id', () {
+      op('compaction', 'upsert');
+      expect(wireKeys['compaction'], 'compaction_id', reason: '[S4a] key');
+      final t = fold([
+        ev('compaction', {
+          'compaction_id': 'c1',
+          'compaction_status': 'running',
+        }),
+        ev('compaction', {
+          'compaction_id': 'c1',
+          'compaction_status': 'completed',
+          'compaction_summary': 's',
+        }),
+        ev('compaction', {
+          'compaction_id': 'c2',
+          'compaction_status': 'running',
+        }),
+      ]);
+      final c1 = rows(
+        t,
+        ChatItemKind.compaction,
+      ).where((i) => i.toolId == 'c1');
+      expect(c1, hasLength(1), reason: '[S4a] compaction: one row for c1');
+      expect(
+        c1.single.toolStatus,
+        'completed',
+        reason: '[S4a] compaction: updated',
+      );
+      expect(
+        rows(t, ChatItemKind.compaction),
+        hasLength(2),
+        reason: '[S4a] c2 apart',
+      );
+    });
+
+    test('[S4a] session_status changes the status in place', () {
+      op('session_status', 'status');
+      final a = fold([
+        ev('session_status', {'status': 'running'}),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(a, ev('session_status', {'status': 'idle'}));
+      expect(b.status, 'idle', reason: '[S4a] session_status: changed');
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    test('[S4a] turn_complete changes the status in place', () {
+      op('turn_complete', 'status');
+      final a = fold([
+        ev('session_status', {'status': 'running'}),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('turn_complete', {'stop_reason': 'end_turn'}),
+      );
+      expect(b.status, 'idle', reason: '[S4a] turn_complete: changed');
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    test('[S4a] permission_request re-sent changes its entry in place', () {
+      op('permission_request', 'status');
+      final a = fold([
+        ev('permission_request', {
+          'status': 'pending',
+          'text': 'ls',
+          'tool_name': 'bash',
+          'permission_id': 'p1',
+        }),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('permission_request', {
+          'status': 'pending',
+          'text': 'ls -la',
+          'tool_name': 'bash',
+          'permission_id': 'p1',
+        }),
+      );
+      expect(
+        b.pendingPermissions['p1']!.text,
+        'ls -la',
+        reason: '[S4a] changed',
+      );
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    test('[S4a] permission_resolved changes the request in place', () {
+      op('permission_resolved', 'status');
+      final a = fold([
+        ev('permission_request', {
+          'status': 'pending',
+          'tool_name': 'bash',
+          'permission_id': 'p1',
+        }),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('permission_resolved', {
+          'status': 'approved',
+          'permission_id': 'p1',
+        }),
+      );
+      expect(b.pendingPermissions, isEmpty, reason: '[S4a] resolved');
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    test('[S4a] question_request re-sent changes its entry in place', () {
+      op('question_request', 'status');
+      final a = fold([
+        ev('question_request', {
+          'status': 'pending',
+          'text': 'Pick',
+          'question_id': 'q1',
+        }),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('question_request', {
+          'status': 'pending',
+          'text': 'Pick one',
+          'question_id': 'q1',
+        }),
+      );
+      expect(
+        b.pendingQuestions['q1']!.text,
+        'Pick one',
+        reason: '[S4a] changed',
+      );
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    test('[S4a] question_resolved changes the question in place', () {
+      op('question_resolved', 'status');
+      final a = fold([
+        ev('question_request', {
+          'status': 'pending',
+          'text': 'Pick',
+          'question_id': 'q1',
+        }),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('question_resolved', {'status': 'answered', 'question_id': 'q1'}),
+      );
+      expect(b.pendingQuestions, isEmpty, reason: '[S4a] resolved');
+      expect(b.items, hasLength(before), reason: '[S4a] no new row');
+    });
+
+    Map<String, Object?> caps(bool image) => {
+      'capabilities': {
+        'image': image,
+        'audio': false,
+        'load_session': true,
+        'embedded_context': false,
+        'list_sessions': false,
+        'close_session': false,
+        'mcp_http': false,
+        'mcp_sse': false,
+        'mcp_acp': false,
+      },
+    };
+
+    test('[S4a] session_capabilities sets: the second replaces the first', () {
+      op('session_capabilities', 'set');
+      final t = fold([
+        ev('session_capabilities', caps(true)),
+        ev('session_capabilities', caps(false)),
+      ]);
+      expect(t.capabilities!.image, isFalse, reason: '[S4a] replaced');
+      expect(t.items, isEmpty, reason: '[S4a] no row');
+    });
+
+    test('[S4a] session_goal sets: the second replaces the first', () {
+      op('session_goal', 'set');
+      final t = fold([
+        ev('session_goal', {
+          'goal': {'objective': 'a', 'status': 'active'},
+        }),
+        ev('session_goal', {
+          'goal': {'objective': 'b', 'status': 'active'},
+        }),
+      ]);
+      expect(t.goal!.objective, 'b', reason: '[S4a] replaced');
+      expect(t.items, isEmpty, reason: '[S4a] no row');
+    });
+
+    test('[S4a] usage_update sets: the second replaces the first', () {
+      op('usage_update', 'set');
+      final t = fold([
+        ev('usage_update', {
+          'usage': {'used': 1, 'size': 10, 'input': 5},
+        }),
+        ev('usage_update', {
+          'usage': {'used': 2, 'size': 10},
+        }),
+      ]);
+      expect(t.usage!.used, 2, reason: '[S4a] replaced');
+      expect(t.items, isEmpty, reason: '[S4a] no row');
+    });
+
+    test(
+      '[S4a] session_title sets, outside the transcript: a cited no-op here',
+      () {
+        op('session_title', 'set');
+        // Its set is folded by the sessions list (sessions_screen.dart, `_onSessionEvent`) and tested in
+        // sessions_screen_test.dart; the transcript reducer's default arm ignores it.
+        final t = fold([
+          ev('plan', {
+            'entries': [entry('a')],
+          }),
+        ]);
+        final next = applySessionEvent(
+          t,
+          ev('session_title', {'title': 'New'}),
+        );
+        expect(
+          identical(next, t),
+          isTrue,
+          reason: '[S4a] session_title: no-op',
+        );
+      },
+    );
+
+    test('[S4a] transcript_remove deletes the named rows', () {
+      op('transcript_remove', 'remove');
+      final a = fold([
+        ev('user_message', {
+          'text': 'hi',
+          'native_message_id': 'm1',
+          'native_part_id': 'p1',
+        }),
+      ]);
+      final before = a.items.length;
+      final b = applySessionEvent(
+        a,
+        ev('transcript_remove', {
+          'native_message_id': 'm1',
+          'native_part_id': 'p1',
+        }),
+      );
+      expect(
+        b.items.any((i) => i.text == 'hi'),
+        isFalse,
+        reason: '[S4a] the named row deleted',
+      );
+      expect(b.items, hasLength(before - 1), reason: '[S4a] only that row');
+    });
+
+    for (final (type, fields) in <(String, Map<String, Object?>)>[
+      ('user_message', {'text': 'hi'}),
+      ('notice', {'text': 'note'}),
+      ('engine_result', {'text': '{}', 'result_method': 'm'}),
+      ('agent_notice', {'notice_severity': 'info', 'notice_title': 'Heads up'}),
+      ('error', {'error': 'boom'}),
+      (
+        'artifact',
+        {
+          'artifact': {'filename': 'a.png', 'mime': 'image/png'},
+        },
+      ),
+    ]) {
+      test('[S4a] $type is a point: each frame adds one row', () {
+        op(type, 'point');
+        final one = fold([ev(type, fields)]);
+        // The reducer may append in place (growableItems): count first.
+        final before = one.items.length;
+        final two = applySessionEvent(one, ev(type, fields));
+        expect(
+          before,
+          greaterThan(0),
+          reason: '[S4a] $type: the first frame draws',
+        );
+        expect(
+          two.items,
+          hasLength(before + 1),
+          reason: '[S4a] $type: the second frame adds one row',
+        );
+      });
+    }
+  });
 }

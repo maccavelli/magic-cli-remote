@@ -11,11 +11,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
-- The phone keeps a plan, a command list, a mode, a config, a subagent list or an approval summary from the daemon
-  when one of its fields has an unexpected type: that field is left empty and the rest is shown. Before, the whole
-  event was dropped. See
+- The phone keeps any event of a type it knows when one of the event's fields has an unexpected type: that field is
+  left empty and the rest is shown. Before, the whole event was dropped. See
   [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
-  (Amendment V).
+  (Amendments V and W).
 - OpenCode 2.4.4 is now the version the OpenCode provider was checked against, by a new capture of its wire; 2.1.0
   stays the minimum. On 2.4.4 the daemon logs the engine's version instead of a drift warning. See
   [0255-MADR-re-pin-opencode-to-2.4.4.md](docs/decisions/0255-MADR-re-pin-opencode-to-2.4.4.md).

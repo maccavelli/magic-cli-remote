@@ -144,12 +144,28 @@ void main() {
       expectLenient(sessionEventFromWire(wireDecode(line), plain), 'LN1');
     });
 
-    test('[LN1] a type not yet swapped is read by SessionEvent.fromJson', () {
-      final line = jsonEncode(ask);
+    test('[SW1] every known type is read by the generated parser', () {
+      final line = jsonEncode({...ask, 'tool_name': 5});
+      final plain = jsonDecode(line) as Map<String, dynamic>;
+      expect(
+        () => SessionEvent.fromJson(plain),
+        throwsA(isA<TypeError>()),
+        reason: '[SW1] the hand parser throws on it',
+      );
+      final e = sessionEventFromWire(wireDecode(line), plain);
+      expect(e.permissionId, 'perm-1', reason: '[SW1] read, and kept');
+      expect(e.toolName, isNull, reason: '[SW1] the wrong-typed field null');
+      expect(e.seq, 4, reason: '[SW1]');
+    });
+
+    test('[SW1] a type outside wireOps is read by SessionEvent.fromJson', () {
+      const line =
+          '{"type":"future_event","session_id":"s","seq":2,"text":"t"}';
       final plain = jsonDecode(line) as Map<String, dynamic>;
       final e = sessionEventFromWire(wireDecode(line), plain);
-      expect(e.permissionId, 'perm-1', reason: '[LN1] P6 swaps the rest');
-      expect(e.seq, 4, reason: '[LN1]');
+      expect(e.type, 'future_event', reason: '[SW1] kept as today');
+      expect(e.text, 't', reason: '[SW1]');
+      expect(e.seq, 2, reason: '[SW1]');
     });
 
     test(

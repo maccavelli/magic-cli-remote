@@ -123,8 +123,51 @@ Widget _wrap(MockMcremoteClient client, {ThemeData? theme}) {
   );
 }
 
+/// A client whose live events the test sends (0251 AD76: session_title's set).
+class _EventsClient extends MockMcremoteClient {
+  _EventsClient({super.sessions});
+
+  final controller = StreamController<SessionEvent>.broadcast();
+
+  @override
+  Stream<SessionEvent> get events => controller.stream;
+}
+
 void main() {
   _projectPickerTests();
+  testWidgets('[S4a] session_title sets: the second title replaces the first', (
+    tester,
+  ) async {
+    final client = _EventsClient(
+      sessions: [
+        SessionMeta(id: 's1', provider: 'grok', name: 'first', live: true),
+      ],
+    );
+    addTearDown(client.controller.close);
+    await tester.pumpWidget(_wrap(client));
+    await tester.pumpAndSettle();
+    for (final title in ['second', 'third']) {
+      client.controller.add(
+        SessionEvent(type: 'session_title', sessionId: 's1', title: title),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(
+      find.text('third'),
+      findsOneWidget,
+      reason: '[S4a] the last title set',
+    );
+    expect(
+      find.text('second'),
+      findsNothing,
+      reason: '[S4a] replaced, not kept',
+    );
+    expect(
+      find.text('first'),
+      findsNothing,
+      reason: '[S4a] replaced, not kept',
+    );
+  });
   testWidgets(
     'SessionsScreen does not show bottom right FloatingActionButton',
     (tester) async {

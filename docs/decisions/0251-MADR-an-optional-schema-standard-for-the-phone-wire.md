@@ -1570,3 +1570,48 @@ Amendment U superseded W23. Amendment U's count is corrected here.
 | RC1 | The live-row count | `scripts/count_record_rows.py` counts as described; "Rows now" states its number | `count_record_rows_test.py` | count an amended id twice |
 
 Rows now: 207 live (199 + 8 new; D2, S4a and G5a amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment W, 2026-12-04: P6's two cases, ruled
+
+P6's re-ground (PLAN, "P6 re-ground and missing-cases review") found two open cases. The owner's rulings, as the
+coordinator relayed them on 2026-12-04, quoted exactly with their option text:
+
+1. **"Keep it as oracle and fallback; a later record retires it (Recommended)"**. "Every known type swaps now; two
+   parsers remain for a while."
+2. **"Define each rule's check through the reducer; test every type by its rule (Recommended)"**. "One scenario per
+   type: append joins the row, set replaces, status changes in place, remove deletes, point adds one row (or a cited
+   no-op)."
+
+#### The amended decisions
+
+* **AD75. Every known type through the generated parser; `SessionEvent.fromJson` kept (ruling 1).**
+  `sessionEventFromWire` reads every type in `wireOps` through `WireEvent.fromWire(...).toSessionEvent()`.
+  `SessionEvent.fromJson` stays, as:
+  * D1's and D2's oracle;
+  * the reader for a type the build does not know (`WireUnknown`);
+  * FB1's fallback for a frame the exact-text decoder refuses.
+
+  AD70's "until P6 retires it" is superseded. Retiring it is a follow-up for a later record. AD71's leniency now
+  covers every known type.
+* **AD76. S4a's Dart half for every type (ruling 2).** Each of the 38 types has one scenario through
+  `applySessionEvent`, and the fold it shows must be the one its generated op names:
+  * `append`: a second chunk with the same native ids joins the first's row; there is one row.
+  * `set`: the second value replaces the first, with no transcript row. `session_title` is folded by the sessions
+    list, not the reducer, so its check runs there (`sessions_screen_test.dart`); through `applySessionEvent` it
+    leaves the transcript unchanged. *(2026-12-04, review.)*
+  * `status`: the same item's status changes in place, with no new row.
+  * `remove`: the named rows are deleted.
+  * `point`: each frame adds one row, or, for a type the reducer draws nothing for, leaves the transcript unchanged.
+    The test names each such type with the reducer line that ignores it.
+  * `replace` and `upsert`, keyed or not: as AD73.
+
+  `diagnostics_changed` keeps op `point`, and its scenario is DC1's (AD45).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W29 | The two rulings above | AD75, AD76 | SW1, S4a as amended, DC1 | theirs |
+| SW1 | P6: a frame of any type in `wireOps` reaching `sessionEventFromWire` with its tree | Read by the generated parser; a type outside `wireOps` and a frame with no tree are read by `SessionEvent.fromJson` | `wire_frames_test.dart` swap cases | a known type read by `SessionEvent.fromJson` again |
+| S4a | *(amended, AD76)* Every event type | The reducer folds it as its generated op says, by AD76's check for that op; `diagnostics_changed` by DC1 | `wire_tables_test.dart` | set `tool_call`'s generated op to `append` |
+| RT1 | Follow-up, outside this record | A later record retires `SessionEvent.fromJson` | none (scope) | none |
+
+Rows now: 210 live (207 + 3; S4a amended in place), by `scripts/count_record_rows.py`. Open: none.
