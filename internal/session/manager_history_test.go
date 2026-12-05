@@ -9,6 +9,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // scriptedSession emits a fixed batch of events then idles, so the ring buffer
@@ -80,6 +81,7 @@ func (p *metadataProvider) Start(_ context.Context, opts provider.StartOptions) 
 }
 
 func TestRenameIsOwnerAuthorizedAndProviderAtomic(t *testing.T) {
+	wiretest.Track(t)
 	p := &metadataProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)
@@ -112,6 +114,7 @@ func TestRenameIsOwnerAuthorizedAndProviderAtomic(t *testing.T) {
 }
 
 func TestDiagnosticsIsOwnerAuthorizedAndDoesNotWriteHistory(t *testing.T) {
+	wiretest.Track(t)
 	p := &metadataProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)
@@ -157,6 +160,7 @@ func (p *scriptedProvider) Start(_ context.Context, opts provider.StartOptions) 
 // rounding error against 32 MiB. The assertions below therefore check that
 // nothing was dropped, where they used to check where the drop landed.
 func TestHistoryRingBufferCapsAndOrders(t *testing.T) {
+	wiretest.Track(t)
 	const emitted = 900
 
 	reg := provider.NewRegistry()
@@ -262,6 +266,7 @@ func TestHistoryRingBufferCapsAndOrders(t *testing.T) {
 }
 
 func TestPendingAsksAreOwnerScopedAndRetired(t *testing.T) {
+	wiretest.Track(t)
 	p := &scriptedProvider{count: 0}
 	reg := provider.NewRegistry()
 	reg.Register(p)
@@ -317,6 +322,7 @@ func (p *cwdProvider) Start(_ context.Context, opts provider.StartOptions) (prov
 // home fallback), not the raw request value, so the phone can display where
 // the agent actually runs even when the field was left empty.
 func TestCreateUsesResolvedCWDForMeta(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	reg.Register(&cwdProvider{cwd: "/resolved/home"})
 	mgr := NewManager(reg, nil, nil, nil)
@@ -333,6 +339,7 @@ func TestCreateUsesResolvedCWDForMeta(t *testing.T) {
 // Model is persisted on the session record so resume after restart keeps it
 // (Phase 3.3).
 func TestModelPersistedOnRecord(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -381,6 +388,7 @@ func TestModelPersistedOnRecord(t *testing.T) {
 // the history ring but are never broadcast live — a resuming client already
 // displays that content.
 func TestPumpKeepsReplayEventsOutOfBroadcast(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	p := &scriptedProvider{count: 0}
 	reg.Register(p)

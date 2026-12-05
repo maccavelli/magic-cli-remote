@@ -1,0 +1,14 @@
+{
+  "def": "protocol.SessionIDPayload",
+  "direction": "send",
+  "frame": {
+    "session_id": "s",
+    "extra": true
+  },
+  "violations": [
+    {
+      "path": "/extra",
+      "rule": "unknown property"
+    }
+  ]
+}

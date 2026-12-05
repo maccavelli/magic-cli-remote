@@ -1776,6 +1776,7 @@ The owner's rulings, as the coordinator relayed them, quoted exactly:
 8. "Fail when `flutter --version` differs from CI's pinned version (Recommended)". "Same rule as the Go half."
 
 **Rows moved by ruling 4 (MADR AD65).**
+
 * Into P4: D3's generated half, and D5's Dart half for every type (P5's keyed types, P6's rest).
 * P5 keeps:
   * S4a and S4b (Dart);
@@ -1847,6 +1848,7 @@ already bounded: 900 s each, and 900 s for setup.
 #### P4 built, 2026-12-02: passes 1 and 2, plants, the branch audit, the review and the gates
 
 **Pass 1 (steps 2 to 8).**
+
 * `x-mcr-order`: the extraction emits it and S1 compares it; it was red on 144 defs and the schema was filled from
   Go's order. The generator validates it.
 * DV1's pin check.
@@ -1862,6 +1864,7 @@ already bounded: 900 s each, and 900 s for setup.
   encoder writes a lone surrogate as `�` (AD64).
 
 **Branch audit.** Python: tests were added for every untaken branch of the new generator code.
+
 * Raw and nullable fields, and unsupported shapes refused by path.
 * Enum-constant collisions.
 * A non-list `x-mcr-order`.
@@ -1869,6 +1872,7 @@ already bounded: 900 s each, and 900 s for setup.
 
 Dart: coverage of `wire_gen.dart` over the two test files left the following unhit, now covered by synthetic
 frames and a runtime test:
+
 * the decoder's `null` literal, end-of-input and bad-character paths, and upper-case hex;
 * `WireNumber`'s equality, hash and `toString`;
 * the encoder's refusal of a non-wire value;
@@ -1880,6 +1884,7 @@ After that every line was hit. Pass 2 added the `DateTime` getters, which the pa
 frame.
 
 **Review (code-reviewer): FIX REQUIRED, 5 Important and 2 Minor, fixed in pass 2.**
+
 1. A `[T, "null"]` field Go always writes was written as T's zero. It is now written as `null`, as Go writes a nil
    pointer or slice. AD64 is amended in place.
 2. AD64's `DateTime` getter was missing. It is generated as `<name>Time`.
@@ -1890,16 +1895,19 @@ frame.
    `from __future__ import annotations`; `make test-scripts` passes on 3.9 and on 3.14.
 
 Minors:
-* AD69 now says "the first line that starts `Flutter `".
+
+* AD69 now says "the first line that starts `Flutter` and a space".
 * AD66: the generator refuses `x-mcr-legacy` until P7 builds its reading.
 
 Recorded follow-ups, not built:
+
 * A Go `uint64` above 2^63-1 (`seq`) reads as null in Dart.
 * On a wrongly typed field, `SessionEvent.fromJson` throws where the generated parser gives null. P5's swap must
   decide which it keeps.
 * `make wiregen` with no flags needs the pinned Flutter on every host, by AD69.
 
 **Plants** (go-shared `plant.py` at `e4deec5`):
+
 * Go: 4 of 4 caught alone (OR1, G6d, G6w, W9).
 * Python: 7 of 7 caught alone (OR1 twice, DV1, WP1, and three W27 plants for the pass 2 fixes).
 * Dart: 9 of 10 caught under their forbid lists (D1, D3, D4, X5c twice, NT1, D6, N13a). The tenth,
@@ -1908,6 +1916,7 @@ Recorded follow-ups, not built:
 * By AD67, D1's plant is also caught by X5c.
 
 **Open, for the owner: three plants overlap beyond AD67's D1 case.**
+
 * `x5c-json-encode` (X5c's own plant) also fails NT1: `[NT1] every number keeps its text [E]`.
 * `nt1-number-field-as-double` also fails D1 and X5c.
 * Each overlap is the same encoder or decoder checked by two rows.
@@ -1915,6 +1924,7 @@ Recorded follow-ups, not built:
 **The hang.** See the note above. Every Flutter run P4 queued after it ran under `timeout -k 30 1800`.
 
 **Gates.**
+
 * `make ci-windows` on the laptop: passed twice, after pass 1 and after pass 2, with A5c (the Dart half) comparing
   1 file.
 * `make preflight` on the Linux machine: passed after pass 2, with the Dart check.
@@ -1924,6 +1934,7 @@ Recorded follow-ups, not built:
 
 **Ruled, 2026-12-03.** The owner's ruling, quoted exactly: "Yes, record both as caught by their row plus the named
 others (Recommended)". AD67 is extended (MADR Amendment T). The failure sets:
+
 * `x5c-json-encode`:
   * `[X5c,D5] acpagent-agent-notice: each frame round-trips byte for byte [E]` (its own row);
   * `[NT1] every number keeps its text [E]`: the run that forbade NT1 stopped on this line.
@@ -1937,6 +1948,7 @@ others (Recommended)". AD67 is extended (MADR Amendment T). The failure sets:
 the coordinator's check.
 
 **P4 state: built, plants judged.**
+
 * Go: 4 of 4 caught.
 * Python: 7 of 7 caught.
 * Dart: 10 of 10 caught under AD67 as extended.
@@ -1951,6 +1963,7 @@ restores `artifact` and supersedes AD59 and S6x, then starts with its re-ground 
 Re-grounded at `95a286fa`, which has 0254 (Amendment U) and 0255 on top of P4.
 
 What still holds:
+
 * `_isBatchableEvent` (`apps/mobile/lib/state/transcripts_notifier.dart:56-71`) lists the nine types the schema
   marks `x-mcr-batch`.
 * `TestOpKeywordsMatchTheReducers` and `testdata/wire-ops.json` are unchanged.
@@ -1999,6 +2012,7 @@ The app parses events at `mcremote_client.dart:2984`, `:3519-3521`, `:3578-3580`
    3. Leave it.
 
 Not open:
+
 * D3's `identified_plans_test.dart` half passes today; after the swap it runs through the generated path.
 * Plants on op or batch keywords edit `wire_gen.dart`'s generated tables directly, because a schema-only plant never
   reaches the Dart test.
@@ -2008,6 +2022,7 @@ Not open:
 #### Deviation entry, 2026-12-03: P5's cases ruled (MADR Amendment V); P5 amended
 
 The owner's rulings, quoted exactly:
+
 1. "Move the four app call sites onto the exact-text decoder now". "Pulls P13's client work forward."
 2. "Stay lenient (never throws on receipt), pinned by a test (Recommended)".
 3. "Fold each corpus case through both parsers; require equal transcript state (Recommended)".
@@ -2037,6 +2052,7 @@ half), RC1.
 Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `test/wire_gen_parity_test.dart`,
 `test/wire_corpus_test.dart`, `test/wire_tables_test.dart`, `test/wire_frames_test.dart`,
 `test/identified_plans_test.dart` and `test/ws_compression_test.dart`, exit 0. Then:
+
 * E-gen-go, E-gen-dart, E-dart, E-py and E-rec;
 * E-plant for each row, with by-design overlaps cited per AD67 and its 2026-12-03 extension;
 * `make ci-windows` on the laptop;
@@ -2046,18 +2062,21 @@ Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `t
 #### P5 built, 2026-12-04: the build, the branch audit, the review, the plants and the gates
 
 **Build.** Steps 1 to 6 as tabled.
+
 * The new tests were red first: they would not compile against the missing tables, facade and helpers.
 * The S4a scenarios infer each type's fold from the reducer and compare it with `wireOps` and `wireKeys`.
 * The call-site tests drive a local TLS daemon. They prove the call site through `wireTreeReads`, and AD71 through
   the lenient frame.
 
 **Branch audit.** Coverage of the changed code, run on the Linux machine:
+
 * `wire_frames.dart`: every line hit.
 * The client's four sites and `Envelope`: every new branch hit, after two tests were added (a live event sent as
   the bare payload; an envelope with no tree or no object payload).
 * The lines still unhit there are older code: the `else if (e is Map)` arms and error paths.
 
 **Review (code-reviewer): FIX REQUIRED, 1 Critical, 2 Important and 3 Minor; all fixed.**
+
 * **Critical.** The row counter missed a strike in a Condition cell (S5). It now treats any struck cell, and the
   "Superseded rows above are struck in place" list, as dead, with a test case for each. The counts are 199 before
   Amendment V and 207 after; both statements are corrected.
@@ -2076,6 +2095,7 @@ Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `t
     above 1,000 with a `FormatException`, so the frame takes the fallback, with a test and a plant (AD70 amended).
 
 **Plants** (go-shared `plant.py` at `e4deec5`, every Flutter command under `timeout -k 30 1800`): 14 of 14 caught.
+
 * Python: RC1 twice and G5a.
 * Dart: CS1 to CS4, FB1 twice, LN1, D2, S4a, S4b and G5a.
 * LN1's plant (the facade reads a swapped type with `SessionEvent.fromJson`) is caught by LN1 and also fails CS1 to
@@ -2083,6 +2103,7 @@ Exit: from `apps/mobile`, `run-heavy -- timeout -k 30 1800 flutter test` over `t
   extension rule for one code path checked by two rows.
 
 **Gates.**
+
 * `make ci-windows` on the laptop: passed.
 * `make preflight` on the Linux machine: passed under `timeout`; Flutter ran 1,899 tests, all passing.
 * `make preflight` on this Mac: passed under `timeout`; Flutter ran 1,896 tests, all passing, with 3 skipped.
@@ -2097,6 +2118,7 @@ Dart drift checks, test-scripts, preflight with 1,896 Flutter tests, and both gu
 Re-grounded at `7890d88a`. The facade (`wire_frames.dart`) sends nine types through the generated parser.
 
 P6's scope, from MADR AD65 and Amendment V:
+
 * the other 29 types move onto the generated parser;
 * D2 for them;
 * DC1, with AD45's reducer merge and sheet reload;
@@ -2140,6 +2162,7 @@ by the facade, `WireUnknown` and FB1's fallback. Open, for the owner:
    3. Move them to a later phase. Cost: S4a's Dart half stays partial.
 
 Not open:
+
 * DC1 is decided (AD45; its reducer, sheet and negative cases are named). The sheet is a `ConsumerStatefulWidget`,
   so a widget test with a fake report source can watch it reload.
 * The `testdata/wire-ops.json` entry for `diagnostics_changed` is re-cited to the merging reducer line, as AD45's
@@ -2151,6 +2174,7 @@ Not open:
 #### Deviation entry, 2026-12-04: P6's cases ruled (MADR Amendment W); P6 amended
 
 Rulings, quoted exactly:
+
 1. "Keep it as oracle and fallback; a later record retires it (Recommended)".
 2. "Define each rule's check through the reducer; test every type by its rule (Recommended)".
 
@@ -2174,6 +2198,7 @@ Mac and on Linux, both under `timeout`. Then one `code-reviewer` pass.
 #### P6 built, 2026-12-04: the build, the branch audit, the review, the plants and the gates
 
 **Build.**
+
 * The new tests were red first: DC1's merge and sheet tests and S4a's `diagnostics_changed` case did not compile
   without `diagnosticsChangedSeq`, and SW1's case failed on the hand parser.
 * Every type in `wireOps` now goes through the generated parser.
@@ -2192,6 +2217,7 @@ the sheet's listener is hit. The tool's Python branches each have a test: an unr
 edited entry, a repeated anchor, and an unfollowable cite.
 
 **Review (code-reviewer): FIX REQUIRED, 2 Important and 3 Minor; all fixed.**
+
 * **Important.**
   * The protocol guide and the CHANGELOG said a provider emits `diagnostics_changed`. None does: no dialect
     implements `EngineEventNeedsDiagnostics`. The guide again says no provider emits it today, and that the phone is
@@ -2209,10 +2235,12 @@ edited entry, a repeated anchor, and an unfollowable cite.
     more way to reach it.
 
 **Plants** (go-shared `plant.py` at `e4deec5`, every Flutter command under `timeout -k 30 1800`):
+
 * Python: 2 of 2 caught, both S4o.
 * Dart: 5 of 5 caught alone: SW1, S4a twice (`tool_call` and `session_title`), and DC1 twice (reducer and sheet).
 
 **Gates.**
+
 * `make ci-windows` on the laptop: passed.
 * `make preflight` on the Linux machine: passed under `timeout`; Flutter ran 1,936 tests, all passing.
 * `make preflight` on this Mac: passed under `timeout`.
@@ -2228,6 +2256,7 @@ Re-grounded at `5649e7a0`. P7, per Amendment C's table and Amendment A's body, c
 with D1 and D5 extended; the cache fixture test (AD7)". Its rows are D1 and D5 (payload cases) and C1.
 
 What the tree holds:
+
 * The schema has 116 `protocol.*` and `provider.*` defs. Their shapes include 8 maps, 1 `x-mcr-legacy`, 2
   `x-mcr-raw`, 1 base64 and 19 nullable fields; AD63, AD64 and AD66 decide how each is written.
 * The app reads payloads two ways: hand-written classes for some (`SessionMeta`, `DeviceInfo`, `SessionDiagnostics`
@@ -2264,6 +2293,7 @@ Open, for the owner:
    3. Keep C1 for the phase that moves the cache, which no phase plans. Cost: a row with no phase.
 
 Not open:
+
 * The shapes are decided: maps written with sorted keys (AD63), legacy accepted on receipt (AD66), raw as `Object?`,
   base64 as `String`, nullable as `T?` written as `null`.
 * The generator's refusals of maps and of `x-mcr-legacy` are lifted in P7.
@@ -2272,6 +2302,7 @@ Not open:
 #### Deviation entry, 2026-12-04: P7's cases ruled (MADR Amendment X); one question before code
 
 Rulings, quoted exactly:
+
 1. "Generate Dart types for all, check them; swap no app readers yet (Recommended)".
 2. "A Go test builds one value per payload type and writes them as fixtures (Recommended)".
 3. "Write golden cache fixtures now; the check reloads and re-saves them byte-identical (Recommended)".
@@ -2279,6 +2310,7 @@ Rulings, quoted exactly:
 **Open, for the owner: how the 84 values are built.** Ruling 2's option text says "84 hand-built values". Counted
 on the schema, the 84 roots hold 318 top-level fields and reach 69 nested defs with 434 more, so about 750 fields typed
 by hand. Options:
+
 1. **(Recommended)** A schema-guided filler in the Go test builds each value. It sets every field to a deterministic
    value of its Go type: a string from the field name, 1 for numbers, true, one-element slices and maps, and non-nil
    pointers. Where the schema lists an enum, it takes the first listed value, so every fixture validates on send.
@@ -2295,6 +2327,7 @@ P7 builds under the standing brief.
 #### P7 build, 2026-12-04: stopped on a C1 finding
 
 **Built so far, all green except the one C1 case below.**
+
 * `internal/wire/payloads_test.go`: the schema-guided filler, PL1, PL2 and PL3. All 84 fixtures under
   `testdata/wire-payloads/` are written. Each validates on send, has no leak, and sets every field; no hand override
   was needed.
@@ -2319,6 +2352,7 @@ saved with `"nextSeq":0` and does not re-save byte-identical: it reloads with `n
 rebuilds the value from the items, which gives 1 for an empty list. It is older behaviour, outside this record's
 rows. It is harmless in use, because `nextSeq` only has to exceed the items' seqs, but it is exactly the drift C1
 exists to catch. Options:
+
 1. **(Recommended)** Rebuild `nextSeq` only when the stored value is missing or negative, so a stored 0 stays 0. A
    unit case and C1's `control` fixture pin it, and the CHANGELOG has no entry, because nothing visible changes.
    Cost: a one-line change to the cache decoder.
@@ -2334,6 +2368,7 @@ exists to catch. Options:
 **Review (code-reviewer): FIX REQUIRED, 3 Important, 3 Minor and 3 open questions.**
 
 Fixed under AD63, AD64 and AD66 as written, and recorded in AD77 and AD78:
+
 * I1: a null map or list item Go writes, such as `CodexExecutionWritePayload.env`'s `map[string]*string`, is kept as
   null, and a raw field sent as JSON null is written back. Before, both were dropped.
 * I2, as the hand override the filler ruling allows: an event inside a payload is a real `notice` frame, and PL3
@@ -2347,6 +2382,7 @@ Fixed under AD63, AD64 and AD66 as written, and recorded in AD77 and AD78:
   Unicode key order and a prefix key.
 
 Plants so far:
+
 * Python: 4 of 4 caught.
 * Go: PL1 caught alone. PL2's plant fails [PL2] and [PL1], and PL3's fails [PL3] (137 lines) and [PL1] (36), by
   design: PL1 checks that each fixture equals the filler's output.
@@ -2378,6 +2414,7 @@ fields, and a few time getters.
    3. Rebuild only for a stored 0 with items. Cost: a narrower special case than option 1.
 
 **Ruled, 2026-12-04.**
+
 * I3: "Number filled values 1, 2, 3… and add a zero-value fixture per payload (Recommended)".
 * Q1: "Rebuild the number when missing, negative, or not above the highest item's (Recommended)".
 
@@ -2387,6 +2424,7 @@ runs on the final tree, and the three host gates run once.
 #### P7 built, 2026-12-04: I3 and Q1, every plant on the final tree, and the gates
 
 **I3.**
+
 * The filler numbers its values from a counter, and each root has a zero-value fixture
   (`testdata/wire-payloads/zero/`, 84 files) that PL1 checks and D5 round-trips. The zero set found no bug.
 * PL2 allows Go's zero time (`0001-01-01T00:00:00Z`), which the zero set holds and which is not a real time.
@@ -2397,10 +2435,12 @@ The rebuilt value is unchanged: one past the highest item seq, and 1 when there 
 **A raw field sent as JSON null.** The first Dart plant for it was not caught. Both raw fields the generated code
 holds today are always written, so null and the marker come out the same, and that Dart test was vacuous for today's
 schema. The check now sits where the behaviour lives:
+
 * a generator case for an omitted raw field (`_raw`, `?`);
 * a runtime case for the marker in `wireEncode` and `wirePlain`.
 
 **Plants** (go-shared `plant.py` at `e4deec5`, Flutter under `timeout`), all run on the final tree:
+
 * Python: 5 of 5 caught.
 * Dart: 9 of 9 caught: D1 twice (a dropped field, swapped numbers), D5 four times, C1, NS1 twice. Where a plant also
   fails a second row, that is by design under AD67 and its extensions: D1 with D5, and NS1 with C1's `control`
@@ -2409,8 +2449,500 @@ schema. The check now sits where the behaviour lives:
   filler's output.
 
 **Gates.**
+
 * `make ci-windows` on the laptop: passed.
 * `make preflight` on the Linux machine: passed under `timeout`, on the final tree.
 * `make preflight` on this Mac: passed under `timeout`, 2,139 Flutter tests with 3 skipped.
 
 **P7 state: built, plants judged.**
+
+**P7 committed, 2026-12-04: master `fd04aabd`.** The coordinator's clean-clone gate passed: 191 files tracked,
+check-records, the Go and Dart drift checks, test-scripts, preflight with 2,139 Flutter tests, and both guards.
+
+#### P8 re-ground and missing-cases review, 2026-12-04: stopped before code on open cases
+
+Re-grounded at `fd04aabd`. P8 covers AV1, V2a, V3, V4 and V5 (AD6, AD52):
+
+* inbound requests are checked;
+* outbound events are checked;
+* release builds do not validate;
+* the phone counts what it receives;
+* `history.json` keeps an invalid event and warns.
+
+What the tree holds:
+
+* The Go validators exist (`internal/wire/validate_gen.go`, P3).
+* The debug build is `make debug`, tag `debugpprof`, as in `internal/debugserve`.
+* `Store.LoadHistory` is at `internal/session/store.go:314`, and outbound events pass through `Manager.emitEvent` and
+  its siblings (`internal/session/commands.go:1582-1681`).
+* The phone's diagnostics sink is `ErrorRecorder`, shown by the Recent errors screen.
+* No code uses `testing.Testing()`.
+* About 26 tests send invalid requests on purpose (`bad_payload` cases in `internal/ws` and `internal/relay`).
+
+Open, for the owner:
+
+1. **How "a test build fails" (AD6) works.** Inbound requests and outbound events both fail a test build, but many
+   tests send invalid requests on purpose, and some build odd events on purpose. Options:
+   1. **(Recommended)** In a test binary (`testing.Testing()`), each violation is recorded in `internal/wire`. A shared
+      helper fails the test that caused it, unless that test called `wire.ExpectViolations(t)` first. The deliberate
+      `bad_payload` tests make that call. Cost: a call in each such test, and a helper the server's test setup
+      installs.
+   2. A test build panics on a violation, and the deliberate tests run with validation switched off. Cost: those
+      tests stop checking that the frame is invalid.
+   3. Fail only through a dedicated test that sends the corpus and the fixtures through the real edges, with no
+      enforcement in other tests. Cost: AD6's "a test build fails" holds for those frames only.
+2. **Which validator checks an inbound request.** The schema has a def for every payload but no map from an envelope
+   `type` to its payload def, and the server decodes payloads in many handlers. Options:
+   1. **(Recommended)** A schema keyword, `x-mcr-request`, names the envelope types each payload def carries. The
+      generator emits the map. The server's dispatch validates `env.Payload` against it before the handler runs, and
+      a test checks that every type the dispatch handles is in the map. Cost: one keyword on about 40 defs.
+   2. A hand-written map in `internal/wire`, checked against the dispatch. Cost: the map lives outside the schema.
+   3. Validate inside each handler, against the struct it decodes into. Cost: one change per handler, easy to miss.
+3. **The Dart validators were never built.** AD52 said they "arrive with P4's Dart target"; P4 did not build them,
+   and V4 needs them. Options:
+   1. **(Recommended)** Generate them in P8, alongside the Go ones. A parity test runs both over the wire corpus,
+      the payload fixtures and a set of invalid frames, and requires the same violation paths. Cost: a second
+      validator emitter.
+   2. V4 counts only what the generated parser already notices: unknown types, and fields of the wrong type that read
+      as null. Cost: not the schema's validation.
+   3. Leave V4 for a later phase. Cost: the phone half of AD6 waits.
+4. **Where the phone counts violations.** "Counted in diagnostics" (AD6, V4) names no surface. Options:
+   1. **(Recommended)** An in-memory count per type and path, shown as one line on the Recent errors screen in debug
+      and profile builds. The first violation of each type and path is also recorded through `ErrorRecorder`.
+      Cost: a small counter and one UI line.
+   2. Record every violation through `ErrorRecorder`. Cost: a busy log.
+   3. A debug log line only. Cost: not visible on the device.
+
+Not open:
+
+* The debug build is the `debugpprof` tag (V3: a release build lacks it).
+* V5's warning once per file naming the first `seq` is decided.
+* The CHANGELOG gets its first entry for validation (W14).
+* `docs/guides/protocol-v1.md` gains "open on receipt, closed on send".
+* Every Flutter run goes under a timeout; non-race Linux runs go through `run-on-host --need linux` with no `--race`.
+
+#### Deviation entry, 2026-12-04: P8's cases ruled (MADR Amendment Y); P8 amended
+
+The rulings are quoted in Amendment Y. P8's rows: W31, TB1, RV1, DV2, PC1, AV1, V2a, V3, V4 and V5.
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | RV1 | `x-mcr-request` on each request payload def (the generator validates it); the Go and Dart maps generated; `TestRequestTypesMapped` against the server's dispatch table, red first |
+| 2 | TB1, AV1 | `internal/wire`: the violation sink, `ExpectViolations`, and a `wiretest` helper for `Track`. Dispatch validates by the map: test builds record, release and debug count per type and path and warn at most once a minute; tag the `bad_payload` tests with `ExpectViolations` |
+| 3 | V2a, V3 | Outbound: `Manager.emitEvent` and its siblings validate. A test build records; a `debugpprof` build logs at error, counts and sends; a release build skips it. `TestOutboundValidationOffInRelease` checks the build tags |
+| 4 | V5 | `Store.LoadHistory` keeps an invalid event and warns once per file with the first `seq` |
+| 5 | DV2 | The Dart checker emitter, with `testdata/wire-invalid/` (one frame per rule); the parity test in Go (writes each side's paths) and in Dart |
+| 6 | V4, PC1 | The phone validates received events and payloads in debug and profile builds; the counter; the Recent errors line; the first violation of each type and path through `ErrorRecorder` |
+| 7 | docs | `docs/guides/protocol-v1.md` ("open on receipt, closed on send"); `CHANGELOG.md` (validation's first entry, W14); `AGENTS.md` (`ExpectViolations`, `x-mcr-request`) |
+
+Exit:
+
+* `go test -count=1 -run 'TestInboundRequestValidation|TestEmitValidatesAgainstSchema|TestOutboundValidationOffInRelease|TestLoadHistoryKeepsInvalidEventAndWarns|TestViolationFailsItsTest|TestRequestTypesMapped|TestInvalidFramesViolate' ./internal/...`,
+  exit 0.
+* From `apps/mobile`, under `timeout`, `flutter test test/wire_validation_test.dart test/wire_validation_parity_test.dart`,
+  exit 0.
+* E-gen-go, E-gen-dart, E-pre, E-vet, E-test, E-race, E-dart, E-py and E-rec.
+* E-plant for each row.
+* `make ci-windows` on the laptop, and `make preflight` on this Mac and on the Linux machine, under `timeout`.
+* One `code-reviewer` pass.
+
+Non-race Linux runs go through `run-on-host --need linux` with no `--race`.
+
+**Hand-off.** The agent that built P3 to P7 recorded these rulings and this plan, and stopped before code: its context
+was near its limit, and P8 is large. A fresh agent builds P8 from this entry and Amendment Y.
+
+#### P8 first check, 2026-12-04: stopped before code on three open cases
+
+Re-grounded at `fd04aabd`. The coordinator's brief asked, before step 2, whether AD80 can charge a violation raised on
+a server goroutine to the right test. No code was written.
+
+**The first check: what was found.**
+
+* No test in the module calls `t.Parallel()`. `git grep -n 'Parallel' -- '*.go'` finds two lines, neither a call:
+  a string in `internal/cli/service/task_compare_test.go:154` and a comment in
+  `internal/provider/httpagent/provider_test.go:72`. So at any instant one test runs per package binary.
+* The edges are built in `internal/ws` and `internal/session`; the only other caller is the live-tagged
+  `internal/provider/grok/live_silent_test.go:42`. A source scan finds 128 of `internal/ws`'s 195 tests and 169 of
+  `internal/session`'s 243 building a `ws.Server` or `session.Manager`, inline or through one of 37 helpers. There is
+  no shared setup: `internal/ws` alone has 23 separate `ws.New` calls, and neither package has a `TestMain`.
+* Server goroutines outlive their test.
+  * `ws.Server` has no `Close` that waits for its goroutines, and `session.Manager` has no shutdown.
+  * The tests stop with `httptest.Server.Close`, which forgets a hijacked connection
+    (`net/http/httptest/server.go:634-641`). So neither the WebSocket read loop, nor `dispatchAsync`'s goroutines
+    (`internal/ws/server.go:961`), nor the provider pump (`internal/session/manager.go:1760`) is waited for.
+  * A violation such a goroutine raises after its test ends is charged, under "the running test", to whichever test
+    runs next.
+
+So "the running test" is unique, but it is not always the test that caused the violation. And AD80's "the package's
+test setup" does not exist as one place.
+
+**Open, for the owner.**
+
+1. **How AD80 finds the test that caused a violation.** Options:
+   1. **(Recommended)** The edge keeps its test.
+      * In a test binary, `ws.New` and `session.NewManager*` keep the test tracked when they are built, and charge
+        every violation they raise to it, on any goroutine and at any time. A straggler is charged to its own test,
+        and this stays exact if tests ever run in parallel.
+      * `wiretest.Track(t)` goes into the 37 helpers and the inline constructions, about 300 tests, one line each.
+      * Building an edge with no tracked test, in a test binary, panics naming the missing call.
+      * A violation raised after its test has ended fails the package's run, naming that test.
+      * Cost: about 300 one-line edits, and a hook in two constructors.
+   2. AD80 as written: the test running when the violation is raised. Track is in the same places, and a `TestMain`
+      in each package fails the run on a violation raised while no test is tracked. Cost: a straggler can fail the
+      next test, a wrong and flaky failure.
+   3. Track only the deliberate tests (`ExpectViolations`). Any other violation fails the package's run through a
+      `TestMain`, naming the edge, type and path, but not the test. Cost: ruling 1's "fails the test that caused it"
+      becomes "fails the package".
+2. **Request types that carry no payload.** RV1 maps every handled type to one payload def. Seven types decode no
+   payload: `ping`, `session.list`, `session.pending_asks`, `receipts.list` and `devices.list` ignore it, and
+   `codex.runtime.read` and `codex.doctor.run` refuse anything but none, `null` or `{}` (`decodeCodexGlobal`,
+   `internal/ws/codex_handlers.go`). The phone sends `payload: {}` for four of them (`mcremote_client.dart:3123`,
+   `:3373`, `:3412`, `:3616`) and none for the codex two. Options:
+   1. **(Recommended)** One hand-written def, `request.Empty`: an object with no properties, closed. It carries
+      `x-mcr-request` for the seven. Dispatch validates a present payload against it, and skips an absent or `null`
+      one. RV1 then holds as written. Cost: a def outside extraction, like the event union's.
+   2. The map gives these seven no def, and dispatch skips them. The test requires each handled type either to be
+      mapped or to be on that list. Cost: a second list beside the keyword.
+   3. Leave them out of the map, and have the test name them as exceptions. Cost: RV1's "every request type" gets
+      seven exceptions, held in a test.
+3. **The phone has no map from a received envelope type to its payload def.** AD83 validates "each received event and
+   payload". Events are checked against the event union. But `wirePayloadReaders` (`wire_gen.dart:568`) is keyed by
+   def name, and nothing maps `auth_ok`, `session.list_result` and the other received types to a def. Options:
+   1. **(Recommended)** `x-mcr-response`, a sibling of `x-mcr-request`, on each def the daemon sends as a payload.
+      The generator emits that map too. A Go test fails when an envelope type `internal/ws` sends with a payload def
+      is unmapped, or when the map names a type it never sends. Cost: a second keyword on about 45 defs, and a
+      second scan test, with a row and a plant.
+   2. The phone validates events only; response payloads wait. Cost: AD83's "and payload" is narrowed.
+   3. A hand-written Dart map from response type to def. Cost: a hand-kept list, with no Go check.
+
+**Readings taken, not open** (the owner may overrule):
+
+* AV1's count is in memory, read by its test; no new surface shows it (AD6 names none).
+* Dispatch checks the inbound envelope (`protocol.Envelope`, Receive) as well as its payload. AD56 left the envelope
+  "unchecked until P8".
+* V5 checks `history.json` events in the Receive direction: the daemon is reading the file, and D3 keeps an unknown
+  open value.
+
+**Found in passing:** `markdownlint-cli2 --no-globs "docs/decisions/0251-*.md"` (v0.23.2) exits 1 on the committed
+records: 46 MD032 and MD038 findings at `fd04aabd` (42 in the PLAN, 4 in the MADR), and 4 more in the uncommitted P8
+entries above this one. The repository's config skips `*MADR*` and `*PLAN*` files by glob, so no gate has run it. E-rec's lint step
+fails at HEAD. This entry adds no finding.
+
+**P8 state: not started.** No source, test, schema or generated file is changed.
+
+#### Deviation entry, 2026-12-04: the first check's cases ruled (MADR Amendment Z); P8 amended
+
+The rulings are quoted in Amendment Z (AD84 to AD88). P8's rows are now W31, W32, TB1 to TB3, RV1, RS1, EN1, LG1,
+DV2, PC1, AV1, V2a, V3, V4 and V5. The step table above changes as follows:
+
+| Step | Rows | Work, added to the step above |
+| --- | --- | --- |
+| 1 | RV1, RS1 | `request.Empty` (hand-written, like the event union) carrying the seven payloadless types; `x-mcr-response` on each def `internal/ws` sends; both maps generated for Go and Dart; `TestResponseTypesMapped` type-checks `internal/ws` |
+| 2 | TB1 to TB3, AV1, EN1 | `ws.New` and `session.NewManager*` keep the test tracked when built (AD84); `Track` in the edge-building helpers and inline tests; dispatch checks the envelope and skips an absent or `null` payload |
+| 7 | LG1 | `make markdownlint-records` in `make preflight`; the 50 findings fixed (done with this entry) |
+
+The 50 findings are fixed by blank lines around lists and one code span reworded in each record (`` `Flutter` and a
+space ``). `markdownlint-cli2@0.24.0`, the version `make markdownlint-docs` pins, now exits 0 on both records.
+
+The exit adds `TestEdgeWithoutTrackPanics`, `TestLateViolationFailsTheRun` and `TestResponseTypesMapped` to the Go
+`-run` list, and `make markdownlint-records`. `make preflight` runs `go test -race`, so its Linux run takes `--race`.
+
+**AD85 corrected, ruled 2026-12-04.** Step 1 found an eighth payloadless type, `providers.list`. The owner's ruling,
+quoted exactly: **"Yes, all eight use the shared empty type (Recommended)"**. Option text: "Same intent as your ruling;
+recorded as a fact correction." AD85 and RV1 say eight.
+
+#### P8 build, 2026-12-04: steps 1 to 7, pass 1
+
+Steps 1, 2 to 4 and 5 to 6 were built by three agents in turn, with no file shared between those running at once.
+
+**Step 1 (RV1, RS1).**
+
+* The schema gains `request.Empty`, `x-mcr-request` on 43 defs and `x-mcr-response` on 34. That maps 56 request types
+  (8 of them to `request.Empty`) and 38 response types.
+* `wiregen.py` checks both keywords. It refuses a malformed list, a type named twice, a keyword below the top level,
+  and a type two defs name. It emits `requestDefs` and `responseDefs` in Go (`wire.RequestDef`, `ResponseDef`,
+  `RequestTypes`, `ResponseTypes`) and `wireRequestDefs` and `wireResponseDefs` in Dart.
+* `internal/ws/envelope_map_test.go` holds both tests. `TestRequestTypesMapped` reads the dispatch switch and
+  `codexPhoneOperations`. `TestResponseTypesMapped` type-checks the package from `go list -export` data, in about
+  4 s.
+* Red: 56 lines like `[RV1] the dispatch handles "agent_sessions.list", but no def's x-mcr-request names it`, and 44
+  `[RS1]` lines. Python: 10 failures and 1 error in `EnvelopeMaps`.
+
+**Steps 2 to 4 (TB1 to TB3, AV1, EN1, V2a, V3, V5).**
+
+* New files:
+  * `internal/wire/violations.go`: the tracker, `ExpectViolations`, and counts per edge, type and path;
+  * `debug_on.go` and `debug_off.go` (the `debugpprof` split);
+  * `internal/wire/wiretest`;
+  * `internal/session/outbound_validation.go` and `history_validation.go`.
+* `ws.New` and `NewManagerWithLimits` keep the tracked test. Dispatch reports after the auth gate. All three
+  `onEvent` sites check outbound events, and `LoadHistory` keeps an invalid event and warns once per file.
+* The tracking rule (AD84's detail): subtests nest. `Track` of the tracked test is a no-op. `Track` of a test that is
+  not a subtest of the tracked one fails it, so tests running at once cannot be tracked silently. A struct-literal
+  `Server` has no tracker, so its first violation panics.
+* `wiretest.Track(t)` is in 119 functions: `internal/ws` (20 files), `internal/session` (45), the grok live test and 4
+  `internal/daemon` tests. The construction panic (TB2) shows none is missing: the whole `./internal/...` suite
+  passes.
+* The 5 deliberate bad-frame tests call `expectBadFrames(t)`. It opts them in, and fails a test that raised no
+  violation.
+* Two tests changed:
+  * `TestAV026FilePlanInHistoryStillLoads` now expects exactly V5's one warning (`first_seq=1 events=3`);
+  * `TestDurableHistorySurvivesManagerRestart` built a `turn_complete` with `text`, an invalid test frame, now fixed.
+    No producer bug was found.
+* Red, on the build: `[V2a] emitEventLocked: no outbound violation naming the type and field was charged: []` (and
+  the pump's and `emitStoredEvent`'s); `[V5] 0 schema warnings, want one per file`; `[AV1] an invalid payload is
+  dispatched unchanged: charged []`; `[EN1] … charged []`; `[TB2] session.NewManager: the panic does not name
+  wiretest.Track: ""`.
+* Red for TB1, TB3 and V3, which were written after their code. Each was shown red on a scratch clone at
+  `fd04aabd`, holding only the test, a stub of the `wire` API with no behaviour, and the real `wiretest.go`:
+  * TB1, exit 1: `violations_test.go:78: [TB1] the test that built the edge was not failed naming the violation: []`.
+  * TB3, exit 1: `violations_test.go:183: [TB3] the run passed with a violation raised after its test ended:`.
+  * V3, exit 1, with the tagged files set to validate in release:
+    `outbound_tags_test.go:68: [V3] debug_off.go sets debugBuild = true, want false`. Without them it failed on the
+    missing file instead.
+
+**Steps 5 and 6 (DV2, V4, PC1).**
+
+* `wiregen.py` writes a Dart checker per def (`wireValidate`, `wireValidateEvent`, `WireViolation`,
+  `WireDirection`). It has the same paths and rule strings as Go: UTF-8 byte bounds, Go's date-time and base64
+  leniency, and `strconv.Quote`'s escapes.
+* `testdata/wire-invalid/`: 42 frames. Each names its def, its direction and its exact violations. The Go test
+  (`TestInvalidFramesViolate`) and the Dart test (`wire_validation_parity_test.dart`) are each held to those
+  expectations, and to zero violations on send over the corpus and both payload sets. Every rule Go words appears in
+  some frame.
+* The phone: `wire_validation.dart` validates in debug and profile builds only. `mcremote_client.dart` checks each
+  decoded frame. `wireValidationProvider` records the first of each type and path through `ErrorRecorder`, and the
+  Recent errors screen shows one line. A recorded entry names the type, path and rule, never a value.
+* Red: 12 `AttributeError: … no attribute 'dart_validators'`; `[DV2] open ../../testdata/wire-invalid: no such file
+  or directory`; the Dart test failed to load `wire_validation.dart`.
+
+**Step 7.** `docs/guides/protocol-v1.md` gains "open on receipt, closed on send". `CHANGELOG.md` gets its first
+validation entries (W14). `AGENTS.md` gets a P8 paragraph. LG1's gate is in place.
+
+**Plants** (go-shared `plant.py` at `e4deec5`, every Flutter run under `timeout -k 30 1800`):
+
+* Step 1: 3 of 3 caught alone: RV1, RS1, and a generator refusal. RS1's line is `[RS1] server.go:1396 sends
+  "pair_error" with protocol.ErrorPayload, but no def's x-mcr-response names it`.
+* Steps 2 to 4: 9 run; TB1, TB2, TB3, AV1, V2a twice and V3 caught alone. Two also fail a second row, by design under
+  AD67 and its extensions (ruled 2026-12-04: **"Yes, by design, with their failure lines (Recommended)"**, "Same rule
+  as earlier phases."):
+  * EN1's plant (skip the envelope check) also fails `TestProxyBoundaryRejectsRawCodexJSONRPCInjection`:
+    `[TB1] a test that sends invalid frames on purpose raised no schema violation`. That test's only violation is the
+    envelope.
+  * V5's plant (drop the invalid event) also fails `TestAV026FilePlanInHistoryStillLoads`:
+    `historylog_test.go:167: loaded 0 of 3 events`. 0249's AR5b and V5 both keep history events.
+* Steps 5 and 6: 6 of 6 caught alone: DV2 three times (a Dart checker skips required, Go's base64 alphabet, the
+  generator), PC1, and V4 twice (rethrow; release validates).
+* LG1: on a scratch copy with one blank line removed before a list, `make markdownlint-records` exits 2 with
+  `MD032/blanks-around-lists` at line 2619.
+
+**Branch audit.**
+
+* Step 1: 11 breaks, all caught.
+* Steps 2 to 4: 29 breaks, all caught. Three tests were added on the way: `TestCheckRequestEdges`,
+  `TestCheckRequestUnmappedType` and `TestReleaseBranchesCountAndLog`. Unreachable error arms were removed.
+* Steps 5 and 6: 67 breaks; 65 caught on the first run. Two generator branches were missed, the string-literal strip
+  in `_dart_used` and a property ref to a whole def. Each got a unit case, and both are now caught.
+
+**Checks on the build.**
+
+* `make pre-add-check` on the changed Go files, `go build ./...`, `go vet ./...`, `make vet-tags`: exit 0.
+* `run-heavy -- go test -count=1 ./internal/...`: exit 0.
+* `make wiregen-check-go`, `make wiregen-check-dart`, `make test-scripts`: exit 0.
+* From `apps/mobile`: `dart format`, `flutter analyze` and the full `flutter test` (2,158 passed, 3 skipped): exit 0.
+
+**Not done in this entry:** the review and the host gates, recorded below.
+
+#### P8 review, 2026-12-04: stopped on two findings that change decided mechanisms
+
+The identifier guards pass on a scratch clone with the 42 `testdata/wire-invalid/` files tracked (exit 0 each).
+
+**Review (code-reviewer): FIX REQUIRED, 1 Critical, 1 Important, 2 Minor, 3 open questions.**
+
+* **Critical: the inbound count has no bound.** It is keyed by edge, type and path (`internal/wire/violations.go:257`),
+  and an unknown property's path holds the client's key. Dispatch reports before authentication for `auth` and
+  `pair.claim` (`internal/ws/server.go:765-772`). So one 1 MiB unauthenticated frame with about 100,000 distinct keys
+  adds about 100,000 permanent map entries and as many warn lines, in release, on every frame. After auth, a made-up
+  `type` adds keys too. AD6 and AD88 set no limit.
+* **Important: a late violation does not fail the run on the edges it comes from.** AD84's panic (`violations.go:294`)
+  is recovered on the WebSocket read loop by `net/http` (`server.go:1960`, "http: panic serving") and in
+  `dispatchAsync` (`internal/ws/server.go:1032`). Only the provider pump lets it through. `TestLateViolationFailsTheRun`
+  raises it on a bare goroutine, so it does not show this.
+* **Minor.** `wire_validation.dart:124`: a throwing recorder stops the rest of a frame's count. The Recent errors line
+  is read once per build.
+* **Open questions.**
+  * V5 warns on every `LoadHistory` of a file, so an old transcript warns on each load.
+  * `TestReleaseBranchesCountAndLog` swaps `inTestBinary` and `clock` without a lock. `-race` has not yet run over
+    `./internal/wire`.
+  * The reviewer could not see the plant runs; they are in this PLAN.
+
+**Open, for the owner.**
+
+1. **The inbound count's bound.** Options:
+   1. **(Recommended)** Count by shape. An unknown property counts under its parent path, and the key name is left out.
+      A type with no request def counts under one `(unmapped)` type. After 256 distinct keys per edge, the rest go to
+      `(overflow)`. At most one warn line per frame. A test sends many distinct keys and types, and asserts the count
+      stays bounded. Cost: the count no longer names the stray key; the log line names the first.
+   2. Check only after authentication (skip `auth` and `pair.claim`), with option 1's cap. Cost: the two frames a
+      stranger can send go unchecked.
+   3. A cap alone, with paths as they are. Cost: a peer can fill the cap and hide real violations.
+2. **How a late violation fails the run (AD84; the ruled outcome is unchanged).** Options:
+   1. **(Recommended)** The late violation is printed with its test's name, then `os.Exit(1)`, which no `recover`
+      swallows. TB3 is extended through a `ws.Server` read loop and a `dispatchAsync` handler. Cost: the run stops at
+      once.
+   2. A late violation is kept in a list, and a `TestMain` in each edge package (`ws`, `session`, `daemon`, the grok
+      live test) fails the run after `m.Run`, naming each one. Cost: four `TestMain`s; the failure comes at the end.
+   3. Keep the panic, and skip the two `recover`s in a test binary. Cost: production recover paths depend on the build.
+3. **V5's "one warning per file".** Options:
+   1. **(Recommended)** Once per file per daemon run: a later load of the same file in the same process does not warn
+      again. Cost: a small set of warned files.
+   2. Once per load, as built. Cost: an old transcript warns on every load.
+   3. Never again for a file once warned, kept on disk. Cost: a new file format field.
+
+**P8 state: built, review open.** The minors wait with the fixes. The host gates have not run: the fixes change code.
+
+#### Deviation entry, 2026-12-04: the review's questions ruled (MADR Amendment AA); P8 amended
+
+The rulings are quoted in Amendment AA (AD89 to AD92), with their option text:
+
+1. **"Count by shape (unknown keys under their parent, unmapped types under one bucket), cap 256 per edge, one log line
+   per frame (Recommended)"**. "Bounded memory and logs; a test proves the bound."
+2. **"Print the test name and violation, then exit the test binary with failure (Recommended)"**. "Can't be swallowed;
+   the test extends through both paths."
+3. **"Once per file per daemon run (Recommended)"**. "Visible, not repeated."
+
+P8's rows gain W33, AV2, PC2 and PC3; AV1, TB3 and V5 are amended. The fixes, in order, each red first and each with
+its plant:
+
+| Fix | Rows | Work |
+| --- | --- | --- |
+| F1 | AV1, AV2 | `internal/wire/violations.go`: the count key by shape, the `(unmapped)` bucket, the 256-key cap with `(overflow)`, one log line per frame with the type and path cut; `TestCountIsBounded`; `TestInboundRequestValidation` counts by shape and gains an unmapped case |
+| F2 | TB3 | `charge` prints and calls `os.Exit(1)` for a test that has ended; `TestLateViolationFailsTheRun` wants exit status 1; `TestLateViolationFailsTheRunThroughServer` runs the read loop and a `dispatchAsync` handler in child processes |
+| F3 | V5 | `session.Store` remembers the sessions that warned; the V5 test loads twice from one store, then from a new one |
+| F4 | PC2 | `WireValidation._count` catches a recorder's throw per violation |
+| F5 | PC3 | `WireValidation` is a `ChangeNotifier`; Recent errors listens for its line |
+
+Exit, added to P8's: `TestCountIsBounded` and `TestLateViolationFailsTheRunThroughServer` join the Go `-run` list.
+Then the plants above, P8's plants that touch the changed code, a branch audit of the new branches, and one delta
+`code-reviewer` pass on the fixes alone. Last, `make preflight` on this Mac and on the Linux machine, and
+`make ci-windows` on the laptop.
+
+#### P8 fixes, 2026-12-04: F1 to F5, pass 2
+
+The review's findings are fixed by Amendment AA's rulings (AD89 to AD92). Each fix went red first, on this tree,
+before its code.
+
+**Red.**
+
+* F1 (AV1, AV2): `count_bound_test.go:98: [AV2] one inbound frame of session.list with 1000 violations logged 1000
+  lines, want at most 1`, and `[AV2] cut split a rune: "aé"`. `inbound_validation_test.go:141: [AV1] an invalid payload
+  is dispatched unchanged: the count under session.list "/payload" rose by 0, want 1`, the same for the `(unmapped)`
+  bucket, and `violations_release_test.go:62: [AV1] counted 0, want 2`.
+* F2 (TB3): `violations_test.go:184: [TB3] the child exited with status 2, want 1` (the panic, on a bare goroutine).
+  `late_violation_test.go:72: [TB3] the run passed with a violation raised after its test ended`, for the read loop and
+  for `dispatchAsync`. The read loop's child printed `http: panic serving …` (`net/http/server.go:1963`), then `PASS`.
+  The `dispatchAsync` child printed `ERROR ws async handler panic`, then `PASS`.
+* F3 (V5): `history_validation_test.go:79: [V5] the second load in one daemon run warned 1 times, want 0`.
+* F4 (PC2): `[PC2] a recorder that throws costs only its own record [E]`, with one key counted of two.
+* F5 (PC3): `[PC3] the line follows the count while the screen is open [E]`, with `Found 0 widgets with text "1 wire
+  violation; most often plan /entries (1)"`.
+
+**The code.**
+
+* `internal/wire/violations.go`: `countType`, `countPath` and `cut`; `Report` counts by shape. An edge holds at most
+  256 keys, then counts under `(overflow)`, and a frame logs at most one line. `charge` prints and calls `os.Exit(1)`
+  for a test that has ended. `validate.go`'s unknown-property rule is now a named constant.
+* `internal/session`: `Store.historyWarned`, read and written under `s.mu`.
+* The phone: `WireValidation` is a `ChangeNotifier`, `_recordFirst` catches a recorder's throw, and Recent errors wraps
+  its line in a `ListenableBuilder`. The provider disposes the notifier.
+* Tests added or changed:
+  * `TestCountIsBounded`, `TestCountPathWithoutParent` and `TestCutKeepsRunes` are new.
+  * `TestLateViolationFailsTheRunThroughServer` is new, with a test hook, `ReportFromAsyncHandlerForTest`.
+  * `WantLateViolationExit` in `wiretest` holds all three TB3 cases to exit status 1.
+  * `[V4] a check that throws never reaches the frame` keeps `observe`'s own catch covered, now that a recorder's
+    throw no longer reaches it.
+* Docs: `AGENTS.md`, the CHANGELOG entry and `docs/guides/protocol-v1.md` say what AD89 to AD91 changed.
+
+**Made during the plants, so that each plant fails its own row alone.**
+
+* EN1's case now sends `"token":null`, an envelope field of the wrong type, not an unknown key. The `(unmapped)` bucket
+  moved to `TestCountsPerEdgeTypeAndPath`: an unmapped type has only envelope violations. AV1's Test cell names both.
+* `TestCountIsBounded`'s cap loop charges a local tracker, as a test binary does, so V2a's logging plant does not
+  reach it.
+* The read-loop child of TB3 sends a payload violation, so TB3 does not lean on EN1's envelope check.
+
+**Plants** (go-shared `plant.py` at `e4deec5` from a clean clone; Flutter under `timeout -k 30 1800`). Of the ten fix
+plants, all ten were caught alone on the final tree:
+
+* AV1: an unknown key counted under its own path; an unmapped type counted under its own name.
+* AV2: the cap dropped; every violation of a frame logged; the path logged uncut.
+* TB3: a panic instead of the exit (`late_violation_test.go:78`). V5: a warning on every load.
+* PC2: the throw ends the frame. PC3: the count read unwatched; never notify.
+
+P8's plants on the changed code were rerun:
+
+* Caught alone: TB1, TB2, TB3 (drop the late violation), AV1 (refuse with `bad_payload`), V2a (panic in a debug
+  build), V3, PC1, and V4 twice.
+* V5's drop plant fails `TestAV026FilePlanInHistoryStillLoads` as before (`historylog_test.go:167: loaded 0 of 3
+  events`). That overlap was ruled by design under AD67 in P8's build.
+* EN1's plant: it fails only `TestProxyBoundaryRejectsRawCodexJSONRPCInjection` (`[TB1] a test that sends invalid frames
+  on purpose raised no schema violation`), the overlap ruled by design under AD67 in P8's build. A first rerun
+  also failed TB3's read-loop child, whose frame was an envelope key; that child now sends a payload violation,
+  and the overlap is gone.
+
+**Branch audit.** 19 breaks of the new branches. Every break failed a test.b01 and b03 (every inbound type unmapped, every path
+trimmed) fail AV1's tests and AV2's. b13 (log with nothing due) panics in `TestCountIsBounded` as well as in AV1's.
+b09 (the `keys` map not made) panics with `counts.mu` held, and the run times out. Each is a failure, so each break
+is caught.
+
+**Review.** `code-reviewer`, a delta pass on the fixes alone: APPROVE, with no findings. A second delta pass on the
+three test changes above also returned APPROVE. It noted that AV1's Test cell named one test, and that cell now names
+both. The reviewer noted, without making it a finding, that under AD90 a leaked goroutine from an earlier test that
+raises a violation now ends the whole test binary.
+
+**Checks.** `make pre-add-check` on the changed Go files, `go vet`, `dart format`, and `flutter analyze` (no issues)
+all exited 0. So did `run-heavy -- go test -count=1 ./internal/wire/... ./internal/ws ./internal/session
+./internal/daemon`, `make wiregen-check-go`, `make wiregen-check-dart` and `make markdownlint-records`. The identifier
+guards `TestTrackedFilesUseOnlyPlaceholderHomes` and `TestCommittedFixturesCarryNoIdentifiers` passed on a scratch
+clone with every file staged (exit 0 each).
+
+**Gates on the final tree.**
+
+* This Mac: `run-heavy -- timeout -k 60 5400 make preflight`, exit 0 (`preflight passed`).
+* Linux (the Linux machine): `run-on-host --need linux --race -- make preflight`, remote status 0, exit 0. No data race;
+  `-race` ran over `./internal/wire`, the earlier review's open question.
+* Windows (the laptop): `run-on-host --need windows -- make ci-windows`, `ALL SELECTED CHECKS PASSED`, exit 0.
+
+Each run started after the last code change. An earlier Linux and Windows pair, run before TB3's frame change,
+also passed.
+
+**Not done:** TB2's report from an edge no tracked test built (a struct-literal `Server`) still panics. That panic
+could be swallowed by the same recovers. AD90 covers late violations only, so this is left as a follow-up.
+
+**P8 state: built, reviewed and gated.** The coordinator stages and commits; nothing is staged.
+
+#### Deviation entry, 2026-12-04: the untracked report ruled (MADR Amendment AB); F6
+
+The owner ruled on the follow-up above, quoted exactly: **"Route it through the same print-and-exit path as late
+violations (Recommended)"**. Option text: "Small change; can't be swallowed; one test expects exit 1." AD93 amends
+TB2. The work is F6: `charge`'s `tr == nil` branch prints and calls `os.Exit(1)`. `TestEdgeWithoutTrackPanics` keeps
+the construction panics, and `TestUntrackedReportExits` runs the report in a child process. Exit: F6's red and
+its plant, a rerun of the TB plants and TB2's test, then one `make preflight` on this Mac and one `--race` preflight on
+the Linux machine, with no new review, as the coordinator directed.
+
+#### F6 built, 2026-12-04: pass 1
+
+* Red, before the code: `violations_test.go:176: [TB2] the run passed with a violation no live tracked test could be
+  charged with`. The child's own `recover` swallowed the panic, as an edge's would.
+* The code: `charge` calls `failRun` (print, then `os.Exit(1)`) in both of its cases. The TB3 helper became
+  `wiretest.WantViolationExit`, which takes the row it tags.
+* Plants (go-shared `plant.py` at `e4deec5`): 5 run, 5 caught alone. TB2's new plant, panic instead of exiting, is
+  caught by `TestUntrackedReportExits`. The four reruns are TB1, TB2 (build the edge silently), and TB3 twice.
+* Checks: `make pre-add-check` on the four changed Go files and `go vet` exited 0, as did `go test -count=1
+  ./internal/wire/...` and `TestLateViolationFailsTheRunThroughServer`.
+* Gates, each started after the change:
+  * this Mac, `run-heavy -- timeout -k 60 5400 make preflight`, exit 0 (`preflight passed`);
+  * the Linux machine, `run-on-host --need linux --race -- make preflight`, remote status 0, exit 0.
+* The coordinator directed that there be no new review, and none was run. Windows was not rerun.
+
+The follow-up in the P8 fixes entry is closed by AD93. **P8 state: built and gated.** Nothing is staged.

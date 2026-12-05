@@ -148,6 +148,7 @@ var defCheckers = map[string]func(*checker, string, any){
 	"receipt.ChainLink":                         (*checker).d_receipt_ChainLink,
 	"receipt.ResourceDescriptor":                (*checker).d_receipt_ResourceDescriptor,
 	"receipt.Statement":                         (*checker).d_receipt_Statement,
+	"request.Empty":                             (*checker).d_request_Empty,
 	"session.Meta":                              (*checker).d_session_Meta,
 	"session.ReceiptEntry":                      (*checker).d_session_ReceiptEntry,
 	"variant.agent_notice":                      (*checker).d_variant_agent_notice,
@@ -188,6 +189,108 @@ var defCheckers = map[string]func(*checker, string, any){
 	"variant.turn_complete":                     (*checker).d_variant_turn_complete,
 	"variant.usage_update":                      (*checker).d_variant_usage_update,
 	"variant.user_message":                      (*checker).d_variant_user_message,
+}
+
+// requestDefs maps each envelope type to the def its payload is checked against (x-mcr-request).
+var requestDefs = map[string]string{
+	"agent_sessions.list":            "protocol.AgentSessionsListPayload",
+	"agents.list":                    "protocol.AgentsListPayload",
+	"auth":                           "protocol.AuthPayload",
+	"codex.doctor.run":               "request.Empty",
+	"codex.execution.read":           "protocol.CodexExecutionReadPayload",
+	"codex.execution.write":          "protocol.CodexExecutionWritePayload",
+	"codex.permissions.write":        "protocol.CodexPermissionsWritePayload",
+	"codex.runtime.read":             "request.Empty",
+	"codex.threads.read":             "protocol.CodexThreadsReadPayload",
+	"codex.threads.write":            "protocol.CodexThreadsWritePayload",
+	"commands.list":                  "protocol.CommandsListPayload",
+	"devices.list":                   "request.Empty",
+	"models.list":                    "protocol.ModelsListPayload",
+	"oauth.cancel":                   "protocol.OAuthCancelPayload",
+	"pair.claim":                     "protocol.PairClaimPayload",
+	"permission.receipt":             "protocol.PermissionReceiptPayload",
+	"permission.respond":             "protocol.PermissionRespondPayload",
+	"ping":                           "request.Empty",
+	"projects.list":                  "protocol.ProjectsListPayload",
+	"provider.auth_catalog":          "protocol.AuthCatalogRequestPayload",
+	"provider.clear_credential":      "protocol.ClearCredentialPayload",
+	"provider.set_active_upstream":   "protocol.SetActiveUpstreamPayload",
+	"provider.set_credential":        "protocol.SetCredentialPayload",
+	"provider.start_auth":            "protocol.StartAuthPayload",
+	"providers.list":                 "request.Empty",
+	"providers.set_prewarm":          "protocol.ProvidersSetPrewarmPayload",
+	"question.respond":               "protocol.QuestionRespondPayload",
+	"receipts.list":                  "request.Empty",
+	"session.cancel":                 "protocol.SessionIDPayload",
+	"session.claim":                  "protocol.SessionIDPayload",
+	"session.close":                  "protocol.SessionIDPayload",
+	"session.create":                 "protocol.SessionCreatePayload",
+	"session.delete":                 "protocol.SessionIDPayload",
+	"session.diagnostics":            "protocol.SessionIDPayload",
+	"session.diff":                   "protocol.SessionDiffPayload",
+	"session.fork":                   "protocol.SessionForkPayload",
+	"session.history":                "protocol.SessionHistoryPayload",
+	"session.list":                   "request.Empty",
+	"session.pending_asks":           "request.Empty",
+	"session.prompt":                 "protocol.SessionPromptPayload",
+	"session.refresh_skills":         "protocol.SessionRefreshSkillsPayload",
+	"session.release":                "protocol.SessionReleasePayload",
+	"session.rename":                 "protocol.SessionRenamePayload",
+	"session.revert":                 "protocol.SessionRevertPayload",
+	"session.set_collaboration_mode": "protocol.SessionSetCollaborationPayload",
+	"session.set_config_option":      "protocol.SessionSetConfigPayload",
+	"session.set_mode":               "protocol.SessionSetModePayload",
+	"session.share":                  "protocol.SessionSharePayload",
+	"session.share_state":            "protocol.SessionSharePayload",
+	"session.shell":                  "protocol.SessionShellPayload",
+	"session.tool_output":            "protocol.SessionToolOutputPayload",
+	"session.unrevert":               "protocol.SessionUnrevertPayload",
+	"session.unshare":                "protocol.SessionSharePayload",
+	"workspace.list":                 "protocol.WorkspaceListPayload",
+	"workspace.read":                 "protocol.WorkspaceReadPayload",
+	"workspace.search":               "protocol.WorkspaceSearchPayload",
+}
+
+// responseDefs maps each envelope type to the def its payload is checked against (x-mcr-response).
+var responseDefs = map[string]string{
+	"agent_sessions.list_result":   "protocol.AgentSessionsResultPayload",
+	"auth_error":                   "protocol.ErrorPayload",
+	"auth_ok":                      "protocol.AuthOKPayload",
+	"codex.execution.read_result":  "protocol.CodexExecutionReadResultPayload",
+	"codex.execution.write_result": "protocol.CodexExecutionWriteResultPayload",
+	"codex.terminal.output":        "protocol.CodexTerminalOutputPayload",
+	"codex.threads.read_result":    "protocol.CodexThreadsReadResultPayload",
+	"codex.threads.write_result":   "protocol.CodexThreadsWriteResultPayload",
+	"devices.list_result":          "protocol.DevicesListResultPayload",
+	"error":                        "protocol.ErrorPayload",
+	"event":                        "protocol.EventPayload",
+	"models.list_result":           "protocol.ModelsResultPayload",
+	"oauth.device_flow":            "protocol.DeviceFlowPayload",
+	"oauth.device_flow_result":     "protocol.DeviceFlowResultPayload",
+	"oauth.device_flow_update":     "protocol.DeviceFlowUpdatePayload",
+	"ok":                           "protocol.ProvidersPrewarmPayload",
+	"pair_error":                   "protocol.ErrorPayload",
+	"pair_ok":                      "protocol.PairOKPayload",
+	"permission.receipt_request":   "protocol.PermissionReceiptRequestPayload",
+	"projects.list_result":         "protocol.ProjectsResultPayload",
+	"provider.auth_catalog_result": "protocol.AuthCatalogPayload",
+	"provider.auth_status":         "protocol.ProviderInfoPayload",
+	"providers.list_result":        "protocol.ProvidersResultPayload",
+	"providers.prewarm":            "protocol.ProvidersPrewarmPayload",
+	"receipts.list_result":         "protocol.ReceiptsListResultPayload",
+	"session.created":              "session.Meta",
+	"session.diagnostics_result":   "protocol.SessionDiagnosticsResultPayload",
+	"session.diff_result":          "protocol.SessionDiffResultPayload",
+	"session.history_result":       "protocol.SessionHistoryResultPayload",
+	"session.list_result":          "protocol.SessionListResultPayload",
+	"session.pending_asks_result":  "protocol.SessionPendingAsksResultPayload",
+	"session.rename_result":        "protocol.SessionRenameResultPayload",
+	"session.share_result":         "protocol.SessionShareStateResultPayload",
+	"session.share_state_result":   "protocol.SessionShareStateResultPayload",
+	"session.tool_output_result":   "protocol.SessionToolOutputResultPayload",
+	"workspace.list_result":        "protocol.WorkspaceListResultPayload",
+	"workspace.read_result":        "protocol.WorkspaceReadResultPayload",
+	"workspace.search_result":      "protocol.WorkspaceSearchResultPayload",
 }
 
 // d_event checks event.
@@ -4439,6 +4542,17 @@ func (c *checker) d_receipt_Statement(p string, v any) {
 			c.unknown(p, k)
 		}
 		_ = q
+	}
+}
+
+// d_request_Empty checks request.Empty.
+func (c *checker) d_request_Empty(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	for _, k := range sortedKeys(m) {
+		c.unknown(p, k)
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // recordingProvider captures the StartOptions of every session it starts, so
@@ -269,6 +270,7 @@ func newCmdManager(t *testing.T) (*session.Manager, *recordingProvider, *eventSi
 // newCmdManagerWithModes builds a manager whose agent advertises modes, so the
 // mode-backed built-ins (/plan, /mode) are reachable.
 func newCmdManagerWithModes(t *testing.T, modes []event.SessionMode) (*session.Manager, *recordingProvider, *eventSink, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	p := &recordingProvider{modes: modes}
 	reg := provider.NewRegistry()

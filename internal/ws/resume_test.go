@@ -15,6 +15,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -26,6 +27,7 @@ type resumeHarness struct {
 }
 
 func newResumeHarness(t *testing.T, window time.Duration) resumeHarness {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))

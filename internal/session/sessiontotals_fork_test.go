@@ -8,12 +8,14 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // TestForkStartsWithZeroSessionTotals is PLAN 0138 Phase 12: a fork is a new
 // session under a new id, so it does not inherit its parent's spend
 // (MADR 0138, amendment 2026-10-14).
 func TestForkStartsWithZeroSessionTotals(t *testing.T) {
+	wiretest.Track(t)
 	p := &forkProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)

@@ -15,6 +15,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -26,6 +27,7 @@ func newNegotiationServer(t *testing.T) (string, string) {
 }
 
 func newNegotiationServerWith(t *testing.T, displayName string) (string, string) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
@@ -302,6 +304,7 @@ func TestAuthOKOmitsEmptyDisplayName(t *testing.T) {
 }
 
 func TestPairOKCarriesDisplayName(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

@@ -1,0 +1,13 @@
+{
+  "def": "provider.TerminalOutput",
+  "direction": "send",
+  "frame": {
+    "cap_reached": "yes"
+  },
+  "violations": [
+    {
+      "path": "/cap_reached",
+      "rule": "want a boolean"
+    }
+  ]
+}

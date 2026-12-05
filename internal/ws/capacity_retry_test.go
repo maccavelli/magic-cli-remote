@@ -12,12 +12,14 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/maccavelli/magic-cli-remote/internal/auth"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
 // 0068 P6 — a genuine-capacity refusal (every slot authenticated) tells the
 // client when a slot could plausibly free instead of leaving it to guess.
 func TestCapacityRefusalCarriesRetryAfter(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

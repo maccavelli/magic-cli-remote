@@ -13,6 +13,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // latencyScript says what a fake turn emits and when, as offsets from the
@@ -152,6 +153,7 @@ func newLatencyManager(t *testing.T, script latencyScript) (*session.Manager, *s
 func newLatencyManagerModel(
 	t *testing.T, script latencyScript, model string,
 ) (*session.Manager, *syncBuf, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(&latencyProvider{script: script, reportsModel: model})

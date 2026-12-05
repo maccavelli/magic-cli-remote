@@ -8,12 +8,14 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // TestForkStartsWithoutTheParentsSessionCost is PLAN 0189 C2: a fork is a
 // different agent session with its own running total, so the parent's figure
 // is not carried over (MADR 0189 D2).
 func TestForkStartsWithoutTheParentsSessionCost(t *testing.T) {
+	wiretest.Track(t)
 	p := &forkProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)

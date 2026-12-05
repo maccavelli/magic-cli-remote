@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type fastProvider struct {
@@ -120,6 +121,7 @@ func (s *fastSession) SetModel(_ context.Context, model string) error {
 }
 
 func newFastManager(t *testing.T, p *fastProvider) (*session.Manager, *eventSink, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(p)

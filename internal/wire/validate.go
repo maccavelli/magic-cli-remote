@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -77,6 +78,29 @@ func Validate(def string, v any, d Direction) ([]Violation, error) {
 	fn(c, "", v)
 	return c.out, nil
 }
+
+// RequestDef returns the $defs entry a request envelope type's payload is
+// checked against: x-mcr-request, generated into requestDefs (MADR AD81 and
+// AD85, row RV1). The payloadless request types map to request.Empty.
+func RequestDef(typ string) (string, bool) {
+	d, ok := requestDefs[typ]
+	return d, ok
+}
+
+// ResponseDef returns the $defs entry the daemon sends as the payload of an
+// envelope type: x-mcr-response, generated into responseDefs (MADR AD86, row
+// RS1).
+func ResponseDef(typ string) (string, bool) {
+	d, ok := responseDefs[typ]
+	return d, ok
+}
+
+// RequestTypes returns every request envelope type the schema maps, sorted.
+func RequestTypes() []string { return slices.Sorted(maps.Keys(requestDefs)) }
+
+// ResponseTypes returns every envelope type the schema maps to a payload the
+// daemon sends, sorted.
+func ResponseTypes() []string { return slices.Sorted(maps.Keys(responseDefs)) }
 
 func (c *checker) fail(path, rule string) {
 	c.out = append(c.out, Violation{Path: path, Rule: rule})
@@ -191,7 +215,7 @@ func (c *checker) required(p string, m map[string]any, keys ...string) {
 }
 
 func (c *checker) unknown(p, k string) {
-	c.fail(c.at(p, k), "unknown property")
+	c.fail(c.at(p, k), ruleUnknownProperty)
 }
 
 // unknownType reports an event type the union does not hold: a failure on

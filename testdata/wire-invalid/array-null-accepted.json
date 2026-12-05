@@ -1,0 +1,8 @@
+{
+  "def": "protocol.SessionPendingAsksResultPayload",
+  "direction": "send",
+  "frame": {
+    "events": null
+  },
+  "violations": []
+}

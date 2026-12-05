@@ -17,6 +17,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -43,6 +44,7 @@ func setupWSSession(t *testing.T, deviceName string) *wsSession {
 // bare fake does not. The provider must still report the id "fake": the
 // session-create call below and every existing caller use that id.
 func setupWSSessionWithProvider(t *testing.T, deviceName string, fp provider.Provider) *wsSession {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))

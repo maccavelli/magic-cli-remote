@@ -1,6 +1,12 @@
 package ws
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"github.com/maccavelli/magic-cli-remote/internal/protocol"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
+)
 
 // AuthErrCode exposes the provider-auth error mapping to the external test
 // package (MADR 0083 D5).
@@ -23,4 +29,19 @@ func SetCancelBoundForTest(d time.Duration) func() {
 	prev := cancelBound
 	cancelBound = d
 	return func() { cancelBound = prev }
+}
+
+// ReportFromAsyncHandlerForTest runs one dispatchAsync op whose handler
+// reports vs as outbound violations of typ, charged to the test that built s,
+// on dispatchAsync's goroutine and under its recover
+// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD90, row
+// TB3). reported is closed once Report returns.
+func (s *Server) ReportFromAsyncHandlerForTest(typ string, vs []wire.Violation, reported chan<- struct{}) error {
+	env := protocol.Envelope{V: protocol.V1, Type: protocol.TypeSessionList}
+	return s.dispatchAsync(context.Background(), &client{}, env,
+		func(context.Context, *client, protocol.Envelope, string) error {
+			wire.Report(s.violationsTo, s.log, wire.Outbound, typ, vs)
+			close(reported)
+			return nil
+		})
 }

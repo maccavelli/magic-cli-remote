@@ -8,9 +8,11 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 func TestMaxLiveSessions(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())
 	mgr := session.NewManagerWithLimits(reg, nil, nil, nil, 2)
@@ -32,6 +34,7 @@ func TestMaxLiveSessions(t *testing.T) {
 }
 
 func TestMaxLiveSessionsReplaceDoesNotCountTwice(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())
 	mgr := session.NewManagerWithLimits(reg, nil, nil, nil, 1)

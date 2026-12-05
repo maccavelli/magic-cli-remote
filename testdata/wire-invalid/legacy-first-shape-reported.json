@@ -1,0 +1,17 @@
+{
+  "def": "protocol.QuestionRespondPayload",
+  "direction": "send",
+  "frame": {
+    "answers": {
+      "a/b~c": [
+        7
+      ]
+    }
+  },
+  "violations": [
+    {
+      "path": "/answers/a~1b~0c/0",
+      "rule": "want a string"
+    }
+  ]
+}

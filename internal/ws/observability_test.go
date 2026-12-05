@@ -1,6 +1,8 @@
 package ws
 
 import (
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
+
 	"bytes"
 	"context"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 // MADR 0069 P3 (U7) — every error frame the phone sees leaves a daemon log
 // line at the default level, carrying the same code and message.
 func TestWriteErrorLogsAtInfo(t *testing.T) {
+	wiretest.Track(t)
 	var buf bytes.Buffer
 	s := New(Options{
 		Version:    "test",

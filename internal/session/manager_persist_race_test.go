@@ -9,6 +9,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // feedSession is a provider session whose event stream the test drives directly,
@@ -95,6 +96,7 @@ func chunkEvent(id, text string) event.Event {
 // channel that receives every broadcast event so tests can synchronize on the
 // pump having processed a fed event (dirtyPersist/dirtyHistory are set by then).
 func persistFixture(t *testing.T) (*Store, *Manager, *feedProvider, chan event.Event) {
+	wiretest.Track(t)
 	t.Helper()
 	store, err := OpenStore(t.TempDir())
 	if err != nil {

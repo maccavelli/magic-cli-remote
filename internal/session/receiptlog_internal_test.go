@@ -10,6 +10,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/receipt"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 func receiptLogManager() (*Manager, *bytes.Buffer) {
@@ -21,6 +22,7 @@ func receiptLogManager() (*Manager, *bytes.Buffer) {
 // A receipt that was appended and only failed to close is logged as that, at
 // the level of the existing line; any other failure keeps the old text.
 func TestReceiptAppendFailureLogsAppendedButCloseFailedOnlyForThatError(t *testing.T) {
+	wiretest.Track(t)
 	closeAfterSync := fmt.Errorf("close /d/dev.jsonl: %w: %w", errors.New("close failed"), receipt.ErrCloseAfterSync)
 	writeFailed := errors.New("write /d/dev.jsonl: disk full")
 

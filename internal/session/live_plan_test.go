@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/grok"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // Run with: go test -tags live_grok ./internal/session/ -run TestLivePlan -count=1
@@ -20,6 +21,7 @@ import (
 // session/set_mode and echoing the result back as current_mode_update
 // (MADR 0022).
 func TestLivePlanCommandEndToEnd(t *testing.T) {
+	wiretest.Track(t)
 	p := grok.New(grok.Config{AlwaysApprove: true})
 	if !p.Ready() {
 		t.Skip("grok not in PATH")

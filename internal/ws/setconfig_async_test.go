@@ -16,6 +16,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -96,6 +97,7 @@ func (s *slowConfigSession) Close(context.Context) error {
 // while it is still blocked. If the handler is inline, the prompt is not even
 // read until the block clears.
 func TestSlowSetConfigDoesNotStallTheConnection(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

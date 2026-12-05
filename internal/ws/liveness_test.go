@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/maccavelli/magic-cli-remote/internal/auth"
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -20,6 +21,7 @@ import (
 // mapping test plus hardware Part F.
 
 func newLivenessServer(t *testing.T, deadline time.Duration) (string, string) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))

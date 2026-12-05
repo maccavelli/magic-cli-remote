@@ -214,6 +214,7 @@ func TestWorkspaceErrorCodesAreRegistered(t *testing.T) {
 // an empty session id would otherwise look like a valid request for the root.
 func TestWSWorkspaceRejectsMalformedPayloads(t *testing.T) {
 	ws := setupWSSession(t, "test")
+	expectBadFrames(t)
 	defer ws.close(t)
 
 	for _, typ := range []string{
@@ -251,6 +252,7 @@ func TestWSRefreshSkillsRoundTrip(t *testing.T) {
 // never reaches a handler with zero values.
 func TestWSRefreshSkillsRejectsBadRequests(t *testing.T) {
 	ws := setupWSSession(t, "test")
+	expectBadFrames(t)
 	defer ws.close(t)
 
 	missing, _ := protocol.NewEnvelope(protocol.TypeSessionRefreshSkills, "rs-missing",
@@ -330,6 +332,7 @@ func TestWSUnshareRoundTrip(t *testing.T) {
 // TestWSShareRejectsBadRequests proves every share op validates its payload.
 func TestWSShareRejectsBadRequests(t *testing.T) {
 	ws := setupWSSession(t, "test")
+	expectBadFrames(t)
 	defer ws.close(t)
 
 	for _, typ := range []string{
@@ -429,6 +432,7 @@ func TestWSShellRejectsInvalidCommands(t *testing.T) {
 // TestWSShellRejectsBadRequests proves payload validation.
 func TestWSShellRejectsBadRequests(t *testing.T) {
 	ws := setupWSSession(t, "test")
+	expectBadFrames(t)
 	defer ws.close(t)
 
 	missing, _ := protocol.NewEnvelope(protocol.TypeSessionShell, "sh-missing",

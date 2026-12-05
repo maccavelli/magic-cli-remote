@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/output"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // TestToolOutputsEvictOldestFirst is PLAN 0208 P2 step 5: the store keeps whole
@@ -57,6 +58,7 @@ func TestToolOutputsEvictOldestFirst(t *testing.T) {
 // diffs cut too, and ToolOutput returns the whole of both to the owner only.
 // A short tool event is left alone and has nothing to fetch.
 func TestManagerCutsToolEventsAndKeepsTheWhole(t *testing.T) {
+	wiretest.Track(t)
 	p := &scriptedProvider{count: 0}
 	reg := provider.NewRegistry()
 	reg.Register(p)

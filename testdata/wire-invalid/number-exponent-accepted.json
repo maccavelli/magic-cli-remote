@@ -1,0 +1,8 @@
+{
+  "def": "event.SessionCost",
+  "direction": "send",
+  "frame": {
+    "amount": 1e-7
+  },
+  "violations": []
+}

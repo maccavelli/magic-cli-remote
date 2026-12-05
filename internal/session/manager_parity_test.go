@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // waitEvent blocks until an event of type t is seen or the deadline passes.
@@ -41,6 +42,7 @@ func waitEventMatching(t *testing.T, mu *sync.Mutex, events *[]event.Event, typ 
 }
 
 func newFakeManager(t *testing.T) (*session.Manager, *sync.Mutex, *[]event.Event) {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())

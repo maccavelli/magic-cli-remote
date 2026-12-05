@@ -11,10 +11,12 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // pump → close manager → new manager → history non-empty (0009 Phase D).
 func TestDurableHistorySurvivesManagerRestart(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -56,7 +58,9 @@ func TestDurableHistorySurvivesManagerRestart(t *testing.T) {
 			typ = event.TypeUserMessage
 		}
 		if i == 2 {
-			typ = event.TypeTurnComplete
+			// turn_complete has no text in the schema (0251 V2a); the
+			// frame stays valid.
+			typ, text = event.TypeTurnComplete, ""
 		}
 		sp.last.events <- event.Event{
 			Type:      typ,
@@ -124,6 +128,7 @@ func TestDurableHistorySurvivesManagerRestart(t *testing.T) {
 // the next manager's list as a non-live resume row — not vanish the way a
 // session did after a daemon restart (MADR 0095).
 func TestCloseAllKeepsSessionsListable(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -205,6 +210,7 @@ func TestCloseAllKeepsSessionsListable(t *testing.T) {
 // durable persistence, not just appended to the live ring — otherwise a crash
 // drops it from the on-disk transcript.
 func TestDaemonOriginEventSchedulesHistoryPersist(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -246,6 +252,7 @@ func TestDaemonOriginEventSchedulesHistoryPersist(t *testing.T) {
 }
 
 func TestDurableHistoryPurgedOnDelete(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {

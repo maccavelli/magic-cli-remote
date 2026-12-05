@@ -14,6 +14,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/command"
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // silentProvider is an agent whose commands are scripted (MADR 0208 D10):
@@ -183,6 +184,7 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 // newSilentManager starts one "sil" session on a manager with a store in dir,
 // on host "host-a".
 func newSilentManager(t *testing.T, dir string) (*Manager, *silentProvider, *silentSink, string) {
+	wiretest.Track(t)
 	t.Helper()
 	old := hostname
 	hostname = func() (string, error) { return "host-a", nil }

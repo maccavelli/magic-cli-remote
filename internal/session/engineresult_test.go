@@ -12,6 +12,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // runtimeProvider is a recordingProvider whose sessions answer /status and
@@ -54,6 +55,7 @@ func (s *runtimeSession) RuntimeUsage(context.Context) (provider.Result, error) 
 }
 
 func newRuntimeManager(t *testing.T, p *runtimeProvider) (*session.Manager, *eventSink, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(p)

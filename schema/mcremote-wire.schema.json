@@ -1331,6 +1331,9 @@
       "type": "object",
       "x-mcr-order": [
         "provider"
+      ],
+      "x-mcr-request": [
+        "agent_sessions.list"
       ]
     },
     "protocol.AgentSessionsResultPayload": {
@@ -1353,6 +1356,9 @@
       "x-mcr-order": [
         "provider",
         "sessions"
+      ],
+      "x-mcr-response": [
+        "agent_sessions.list_result"
       ]
     },
     "protocol.AgentsListPayload": {
@@ -1365,6 +1371,9 @@
       "type": "object",
       "x-mcr-order": [
         "provider"
+      ],
+      "x-mcr-request": [
+        "agents.list"
       ]
     },
     "protocol.AuthCatalogPayload": {
@@ -1405,6 +1414,9 @@
         "truncated",
         "total",
         "source"
+      ],
+      "x-mcr-response": [
+        "provider.auth_catalog_result"
       ]
     },
     "protocol.AuthCatalogRequestPayload": {
@@ -1432,6 +1444,9 @@
         "query",
         "offset",
         "limit"
+      ],
+      "x-mcr-request": [
+        "provider.auth_catalog"
       ]
     },
     "protocol.AuthInputConditionPayload": {
@@ -1612,6 +1627,9 @@
         "resume_token",
         "resumed",
         "resume_failed"
+      ],
+      "x-mcr-response": [
+        "auth_ok"
       ]
     },
     "protocol.AuthPayload": {
@@ -1647,6 +1665,9 @@
         "protocols",
         "resume",
         "resume_window_ms"
+      ],
+      "x-mcr-request": [
+        "auth"
       ]
     },
     "protocol.AuthResumePayload": {
@@ -1759,6 +1780,9 @@
         "provider_id",
         "upstream_id",
         "method_id"
+      ],
+      "x-mcr-request": [
+        "provider.clear_credential"
       ]
     },
     "protocol.CodexExecutionReadPayload": {
@@ -1790,6 +1814,9 @@
         "terminal_id",
         "environment_id",
         "after_sequence"
+      ],
+      "x-mcr-request": [
+        "codex.execution.read"
       ]
     },
     "protocol.CodexExecutionReadResultPayload": {
@@ -1837,6 +1864,9 @@
         "environments",
         "environment_status",
         "environment_info"
+      ],
+      "x-mcr-response": [
+        "codex.execution.read_result"
       ]
     },
     "protocol.CodexExecutionWritePayload": {
@@ -1955,6 +1985,9 @@
         "runtime_workspace_roots",
         "disable_environment",
         "confirm"
+      ],
+      "x-mcr-request": [
+        "codex.execution.write"
       ]
     },
     "protocol.CodexExecutionWriteResultPayload": {
@@ -1987,6 +2020,9 @@
         "execution",
         "process",
         "stopped"
+      ],
+      "x-mcr-response": [
+        "codex.execution.write_result"
       ]
     },
     "protocol.CodexPermissionsWritePayload": {
@@ -2003,6 +2039,9 @@
       "x-mcr-order": [
         "profile_id",
         "reviewer"
+      ],
+      "x-mcr-request": [
+        "codex.permissions.write"
       ]
     },
     "protocol.CodexSurfaceCaps": {
@@ -2062,6 +2101,9 @@
       "x-mcr-order": [
         "session_id",
         "output"
+      ],
+      "x-mcr-response": [
+        "codex.terminal.output"
       ]
     },
     "protocol.CodexThreadsReadPayload": {
@@ -2099,6 +2141,9 @@
         "archived",
         "term",
         "thread_id"
+      ],
+      "x-mcr-request": [
+        "codex.threads.read"
       ]
     },
     "protocol.CodexThreadsReadResultPayload": {
@@ -2127,6 +2172,9 @@
         "sections",
         "projects",
         "delete_preview"
+      ],
+      "x-mcr-response": [
+        "codex.threads.read_result"
       ]
     },
     "protocol.CodexThreadsWritePayload": {
@@ -2213,6 +2261,9 @@
         "thread_ids",
         "metadata",
         "confirm"
+      ],
+      "x-mcr-request": [
+        "codex.threads.write"
       ]
     },
     "protocol.CodexThreadsWriteResultPayload": {
@@ -2245,6 +2296,9 @@
         "section",
         "project",
         "delete"
+      ],
+      "x-mcr-response": [
+        "codex.threads.write_result"
       ]
     },
     "protocol.CommandsListPayload": {
@@ -2262,6 +2316,9 @@
       "x-mcr-order": [
         "provider",
         "session_id"
+      ],
+      "x-mcr-request": [
+        "commands.list"
       ]
     },
     "protocol.DeviceFlowPayload": {
@@ -2301,6 +2358,9 @@
         "user_code",
         "expires_in",
         "interval"
+      ],
+      "x-mcr-response": [
+        "oauth.device_flow"
       ]
     },
     "protocol.DeviceFlowResultPayload": {
@@ -2347,6 +2407,9 @@
         "retryable",
         "backup_state",
         "recovery_available"
+      ],
+      "x-mcr-response": [
+        "oauth.device_flow_result"
       ]
     },
     "protocol.DeviceFlowUpdatePayload": {
@@ -2363,6 +2426,9 @@
       "x-mcr-order": [
         "flow_id",
         "state"
+      ],
+      "x-mcr-response": [
+        "oauth.device_flow_update"
       ]
     },
     "protocol.DeviceInfo": {
@@ -2401,6 +2467,9 @@
       "type": "object",
       "x-mcr-order": [
         "devices"
+      ],
+      "x-mcr-response": [
+        "devices.list_result"
       ]
     },
     "protocol.Envelope": {
@@ -2649,6 +2718,11 @@
       "x-mcr-order": [
         "message",
         "code"
+      ],
+      "x-mcr-response": [
+        "auth_error",
+        "error",
+        "pair_error"
       ]
     },
     "protocol.EventPayload": {
@@ -2660,6 +2734,9 @@
       },
       "type": "object",
       "x-mcr-order": [
+        "event"
+      ],
+      "x-mcr-response": [
         "event"
       ]
     },
@@ -2688,6 +2765,9 @@
         "scope",
         "model_provider",
         "session_id"
+      ],
+      "x-mcr-request": [
+        "models.list"
       ]
     },
     "protocol.ModelsResultPayload": {
@@ -2752,6 +2832,9 @@
         "max_select",
         "model_provider",
         "truncated"
+      ],
+      "x-mcr-response": [
+        "models.list_result"
       ]
     },
     "protocol.OAuthCancelPayload": {
@@ -2764,6 +2847,9 @@
       "type": "object",
       "x-mcr-order": [
         "flow_id"
+      ],
+      "x-mcr-request": [
+        "oauth.cancel"
       ]
     },
     "protocol.PairClaimPayload": {
@@ -2794,6 +2880,9 @@
         "name",
         "protocols",
         "codex_surface_version"
+      ],
+      "x-mcr-request": [
+        "pair.claim"
       ]
     },
     "protocol.PairOKPayload": {
@@ -2829,6 +2918,9 @@
         "display_name",
         "protocol",
         "caps"
+      ],
+      "x-mcr-response": [
+        "pair_ok"
       ]
     },
     "protocol.PermissionReceiptPayload": {
@@ -2849,6 +2941,9 @@
         "session_id",
         "permission_id",
         "jws"
+      ],
+      "x-mcr-request": [
+        "permission.receipt"
       ]
     },
     "protocol.PermissionReceiptRequestPayload": {
@@ -2869,6 +2964,9 @@
         "session_id",
         "permission_id",
         "statement"
+      ],
+      "x-mcr-response": [
+        "permission.receipt_request"
       ]
     },
     "protocol.PermissionRespondPayload": {
@@ -2895,6 +2993,9 @@
         "permission_id",
         "option_id",
         "cancelled"
+      ],
+      "x-mcr-request": [
+        "permission.respond"
       ]
     },
     "protocol.ProjectsListPayload": {
@@ -2907,6 +3008,9 @@
       "type": "object",
       "x-mcr-order": [
         "provider"
+      ],
+      "x-mcr-request": [
+        "projects.list"
       ]
     },
     "protocol.ProjectsResultPayload": {
@@ -2929,6 +3033,9 @@
       "x-mcr-order": [
         "provider",
         "projects"
+      ],
+      "x-mcr-response": [
+        "projects.list_result"
       ]
     },
     "protocol.PromptAttachment": {
@@ -3019,6 +3126,9 @@
         "ready",
         "auth",
         "prewarm"
+      ],
+      "x-mcr-response": [
+        "provider.auth_status"
       ]
     },
     "protocol.ProvidersPrewarmPayload": {
@@ -3039,6 +3149,10 @@
         "provider_id",
         "prewarm",
         "engine"
+      ],
+      "x-mcr-response": [
+        "ok",
+        "providers.prewarm"
       ]
     },
     "protocol.ProvidersResultPayload": {
@@ -3057,6 +3171,9 @@
       "type": "object",
       "x-mcr-order": [
         "providers"
+      ],
+      "x-mcr-response": [
+        "providers.list_result"
       ]
     },
     "protocol.ProvidersSetPrewarmPayload": {
@@ -3073,6 +3190,9 @@
       "x-mcr-order": [
         "provider_id",
         "prewarm"
+      ],
+      "x-mcr-request": [
+        "providers.set_prewarm"
       ]
     },
     "protocol.QuestionRespondPayload": {
@@ -3121,6 +3241,9 @@
         "answers",
         "cancelled",
         "declined"
+      ],
+      "x-mcr-request": [
+        "question.respond"
       ]
     },
     "protocol.ReceiptsListResultPayload": {
@@ -3139,6 +3262,9 @@
       "type": "object",
       "x-mcr-order": [
         "entries"
+      ],
+      "x-mcr-response": [
+        "receipts.list_result"
       ]
     },
     "protocol.ResumeCaps": {
@@ -3242,6 +3368,9 @@
         "agent",
         "agent_session_id",
         "session_id"
+      ],
+      "x-mcr-request": [
+        "session.create"
       ]
     },
     "protocol.SessionDiagnosticsResultPayload": {
@@ -3258,6 +3387,9 @@
       "x-mcr-order": [
         "session_id",
         "diagnostics"
+      ],
+      "x-mcr-response": [
+        "session.diagnostics_result"
       ]
     },
     "protocol.SessionDiffPayload": {
@@ -3275,6 +3407,9 @@
       "x-mcr-order": [
         "session_id",
         "message_id"
+      ],
+      "x-mcr-request": [
+        "session.diff"
       ]
     },
     "protocol.SessionDiffResultPayload": {
@@ -3306,6 +3441,9 @@
         "base_sha",
         "scope",
         "truncated"
+      ],
+      "x-mcr-response": [
+        "session.diff_result"
       ]
     },
     "protocol.SessionForkPayload": {
@@ -3328,6 +3466,9 @@
         "session_id",
         "message_id",
         "last_turn_id"
+      ],
+      "x-mcr-request": [
+        "session.fork"
       ]
     },
     "protocol.SessionHistoryPayload": {
@@ -3360,6 +3501,9 @@
         "before_seq",
         "newest",
         "limit"
+      ],
+      "x-mcr-request": [
+        "session.history"
       ]
     },
     "protocol.SessionHistoryResultPayload": {
@@ -3407,6 +3551,9 @@
         "first_seq",
         "latest_seq",
         "prev_before_seq"
+      ],
+      "x-mcr-response": [
+        "session.history_result"
       ]
     },
     "protocol.SessionIDPayload": {
@@ -3419,6 +3566,13 @@
       "type": "object",
       "x-mcr-order": [
         "session_id"
+      ],
+      "x-mcr-request": [
+        "session.cancel",
+        "session.claim",
+        "session.close",
+        "session.delete",
+        "session.diagnostics"
       ]
     },
     "protocol.SessionListResultPayload": {
@@ -3464,6 +3618,9 @@
         "skipped",
         "epoch",
         "seqs"
+      ],
+      "x-mcr-response": [
+        "session.list_result"
       ]
     },
     "protocol.SessionPendingAsksResultPayload": {
@@ -3482,6 +3639,9 @@
       "type": "object",
       "x-mcr-order": [
         "events"
+      ],
+      "x-mcr-response": [
+        "session.pending_asks_result"
       ]
     },
     "protocol.SessionPromptPayload": {
@@ -3506,6 +3666,9 @@
         "session_id",
         "text",
         "attachments"
+      ],
+      "x-mcr-request": [
+        "session.prompt"
       ]
     },
     "protocol.SessionRefreshSkillsPayload": {
@@ -3518,6 +3681,9 @@
       "type": "object",
       "x-mcr-order": [
         "session_id"
+      ],
+      "x-mcr-request": [
+        "session.refresh_skills"
       ]
     },
     "protocol.SessionReleasePayload": {
@@ -3535,6 +3701,9 @@
       "x-mcr-order": [
         "session_id",
         "to_device_id"
+      ],
+      "x-mcr-request": [
+        "session.release"
       ]
     },
     "protocol.SessionRenamePayload": {
@@ -3551,6 +3720,9 @@
       "x-mcr-order": [
         "session_id",
         "name"
+      ],
+      "x-mcr-request": [
+        "session.rename"
       ]
     },
     "protocol.SessionRenameResultPayload": {
@@ -3563,6 +3735,9 @@
       "type": "object",
       "x-mcr-order": [
         "session"
+      ],
+      "x-mcr-response": [
+        "session.rename_result"
       ]
     },
     "protocol.SessionRevertPayload": {
@@ -3584,6 +3759,9 @@
         "session_id",
         "message_id",
         "part_id"
+      ],
+      "x-mcr-request": [
+        "session.revert"
       ]
     },
     "protocol.SessionSetCollaborationPayload": {
@@ -3600,6 +3778,9 @@
       "x-mcr-order": [
         "session_id",
         "mode_id"
+      ],
+      "x-mcr-request": [
+        "session.set_collaboration_mode"
       ]
     },
     "protocol.SessionSetConfigPayload": {
@@ -3624,6 +3805,9 @@
         "option_id",
         "kind",
         "value"
+      ],
+      "x-mcr-request": [
+        "session.set_config_option"
       ]
     },
     "protocol.SessionSetModePayload": {
@@ -3640,6 +3824,9 @@
       "x-mcr-order": [
         "session_id",
         "mode_id"
+      ],
+      "x-mcr-request": [
+        "session.set_mode"
       ]
     },
     "protocol.SessionSharePayload": {
@@ -3652,6 +3839,11 @@
       "type": "object",
       "x-mcr-order": [
         "session_id"
+      ],
+      "x-mcr-request": [
+        "session.share",
+        "session.share_state",
+        "session.unshare"
       ]
     },
     "protocol.SessionShareStateResultPayload": {
@@ -3678,6 +3870,10 @@
         "shared",
         "url",
         "disabled"
+      ],
+      "x-mcr-response": [
+        "session.share_result",
+        "session.share_state_result"
       ]
     },
     "protocol.SessionShellPayload": {
@@ -3694,6 +3890,9 @@
       "x-mcr-order": [
         "session_id",
         "command"
+      ],
+      "x-mcr-request": [
+        "session.shell"
       ]
     },
     "protocol.SessionToolOutputPayload": {
@@ -3710,6 +3909,9 @@
       "x-mcr-order": [
         "session_id",
         "tool_call_id"
+      ],
+      "x-mcr-request": [
+        "session.tool_output"
       ]
     },
     "protocol.SessionToolOutputResultPayload": {
@@ -3739,6 +3941,9 @@
         "tool_call_id",
         "text",
         "diffs"
+      ],
+      "x-mcr-response": [
+        "session.tool_output_result"
       ]
     },
     "protocol.SessionUnrevertPayload": {
@@ -3751,6 +3956,9 @@
       "type": "object",
       "x-mcr-order": [
         "session_id"
+      ],
+      "x-mcr-request": [
+        "session.unrevert"
       ]
     },
     "protocol.SetActiveUpstreamPayload": {
@@ -3767,6 +3975,9 @@
       "x-mcr-order": [
         "provider_id",
         "upstream_id"
+      ],
+      "x-mcr-request": [
+        "provider.set_active_upstream"
       ]
     },
     "protocol.SetCredentialPayload": {
@@ -3800,6 +4011,9 @@
         "method_id",
         "secret",
         "inputs"
+      ],
+      "x-mcr-request": [
+        "provider.set_credential"
       ]
     },
     "protocol.StartAuthPayload": {
@@ -3828,6 +4042,9 @@
         "upstream_id",
         "method_id",
         "inputs"
+      ],
+      "x-mcr-request": [
+        "provider.start_auth"
       ]
     },
     "protocol.UpstreamAuthPayload": {
@@ -3874,6 +4091,9 @@
       "x-mcr-order": [
         "session_id",
         "path"
+      ],
+      "x-mcr-request": [
+        "workspace.list"
       ]
     },
     "protocol.WorkspaceListResultPayload": {
@@ -3900,6 +4120,9 @@
         "session_id",
         "path",
         "entries"
+      ],
+      "x-mcr-response": [
+        "workspace.list_result"
       ]
     },
     "protocol.WorkspaceReadPayload": {
@@ -3916,6 +4139,9 @@
       "x-mcr-order": [
         "session_id",
         "path"
+      ],
+      "x-mcr-request": [
+        "workspace.read"
       ]
     },
     "protocol.WorkspaceReadResultPayload": {
@@ -3940,6 +4166,9 @@
         "path",
         "text",
         "bytes"
+      ],
+      "x-mcr-response": [
+        "workspace.read_result"
       ]
     },
     "protocol.WorkspaceSearchPayload": {
@@ -3960,6 +4189,9 @@
         "session_id",
         "kind",
         "query"
+      ],
+      "x-mcr-request": [
+        "workspace.search"
       ]
     },
     "protocol.WorkspaceSearchResultPayload": {
@@ -3995,6 +4227,9 @@
         "matches",
         "cap",
         "truncated"
+      ],
+      "x-mcr-response": [
+        "workspace.search_result"
       ]
     },
     "provider.AgentSessionMeta": {
@@ -4937,6 +5172,23 @@
         "chain"
       ]
     },
+    "request.Empty": {
+      "additionalProperties": false,
+      "description": "The payload of a request that carries none (0251-MADR AD85). An absent or null payload is not checked; any other payload must be this empty object.",
+      "properties": {},
+      "type": "object",
+      "x-mcr-order": [],
+      "x-mcr-request": [
+        "codex.doctor.run",
+        "codex.runtime.read",
+        "devices.list",
+        "ping",
+        "providers.list",
+        "receipts.list",
+        "session.list",
+        "session.pending_asks"
+      ]
+    },
     "session.Meta": {
       "additionalProperties": false,
       "properties": {
@@ -5086,6 +5338,9 @@
         "status",
         "live",
         "last_seq"
+      ],
+      "x-mcr-response": [
+        "session.created"
       ]
     },
     "session.ReceiptEntry": {

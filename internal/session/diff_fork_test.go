@@ -12,6 +12,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type forkProvider struct {
@@ -86,6 +87,7 @@ func (s *forkSession) Fork(_ context.Context, opts provider.ForkOptions) (provid
 }
 
 func TestManagerForkInheritsSettingsAndNotices(t *testing.T) {
+	wiretest.Track(t)
 	p := &forkProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)
@@ -142,6 +144,7 @@ func TestManagerForkInheritsSettingsAndNotices(t *testing.T) {
 }
 
 func TestManagerForkRejectsOtherDevice(t *testing.T) {
+	wiretest.Track(t)
 	p := &forkProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)

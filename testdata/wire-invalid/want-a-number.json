@@ -1,0 +1,13 @@
+{
+  "def": "event.SessionCost",
+  "direction": "send",
+  "frame": {
+    "amount": "3"
+  },
+  "violations": [
+    {
+      "path": "/amount",
+      "rule": "want a number"
+    }
+  ]
+}

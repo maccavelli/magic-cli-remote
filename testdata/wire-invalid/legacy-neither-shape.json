@@ -1,0 +1,13 @@
+{
+  "def": "protocol.QuestionRespondPayload",
+  "direction": "send",
+  "frame": {
+    "answers": 5
+  },
+  "violations": [
+    {
+      "path": "/answers",
+      "rule": "want an object"
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider/grok"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/kilo"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/opencode"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // TestRunNotifiesSystemd: under Type=notify, systemctl start returns at
@@ -27,6 +28,7 @@ import (
 // connections; and it sends STOPPING=1 when shutdown begins (MADR 0054 D5,
 // amendment S8, S2).
 func TestRunNotifiesSystemd(t *testing.T) {
+	wiretest.Track(t)
 	isolatedRoots(t)
 	sockDir, err := os.MkdirTemp("", "ntf")
 	if err != nil {
@@ -125,6 +127,7 @@ func TestRunNotifiesSystemd(t *testing.T) {
 // unit's socket; and it still sends READY=1 and STOPPING=1 to the socket it
 // kept.
 func TestRunTakesItsNotifySocket(t *testing.T) {
+	wiretest.Track(t)
 	isolatedRoots(t)
 	sockDir, err := os.MkdirTemp("", "ntf")
 	if err != nil {

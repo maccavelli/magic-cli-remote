@@ -9,6 +9,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type lifecycleProvider struct {
@@ -67,6 +68,7 @@ func (s *lifecycleSession) DeleteNativeThread(context.Context) (provider.ThreadD
 }
 
 func TestArchiveAndDeleteRequireFixedConfirmationAndReportDescendants(t *testing.T) {
+	wiretest.Track(t)
 	p := &lifecycleProvider{}
 	registry := provider.NewRegistry()
 	registry.Register(p)

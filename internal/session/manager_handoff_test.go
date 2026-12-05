@@ -9,9 +9,11 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 func handoffManager(t *testing.T) *session.Manager {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())
@@ -193,6 +195,7 @@ func TestConcurrentOpenClaimSingleWinner(t *testing.T) {
 // TestReleaseClaimPersist: PendingHandoffTo survives a fresh Manager over the
 // same store dir (proving the new field round-trips through disk).
 func TestReleaseClaimPersist(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := session.OpenStore(dir)
 	if err != nil {

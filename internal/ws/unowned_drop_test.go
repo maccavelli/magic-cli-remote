@@ -12,6 +12,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // dropRecords returns the log records for events dropped as unowned.
@@ -36,6 +37,7 @@ func dropRecords(t *testing.T, buf *bytes.Buffer) []map[string]any {
 // when the session is unknown, at debug when it was purged on purpose, where
 // dropping its late events is correct.
 func TestEventsForUnownedSessionsAreLoggedOncePerSession(t *testing.T) {
+	wiretest.Track(t)
 	store, err := session.OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

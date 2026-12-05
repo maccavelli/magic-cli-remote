@@ -1,0 +1,17 @@
+{
+  "def": "variant.plan",
+  "direction": "send",
+  "frame": {
+    "type": "plan"
+  },
+  "violations": [
+    {
+      "path": "/session_id",
+      "rule": "missing required property"
+    },
+    {
+      "path": "/timestamp",
+      "rule": "missing required property"
+    }
+  ]
+}

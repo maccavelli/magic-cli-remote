@@ -87,7 +87,7 @@ class _RecentErrorsScreenState extends ConsumerState<RecentErrorsScreen> {
             ),
         ],
       ),
-      body: switch (entries) {
+      body: _withWireLine(switch (entries) {
         null => const Center(child: CircularProgressIndicator()),
         [] => const ListTile(
           key: Key('recent-errors-empty'),
@@ -102,6 +102,34 @@ class _RecentErrorsScreenState extends ConsumerState<RecentErrorsScreen> {
           padding: listBottomPadding(context),
           children: [for (final e in entries) _EntryTile(entry: e)],
         ),
+      }),
+    );
+  }
+
+  /// The schema check's one line above [body], when it counted anything
+  /// (0251 MADR AD83, row PC1). A release build counts nothing, so the line
+  /// shows only in debug and profile builds. It follows the count while the
+  /// screen is open (AD92, row PC3).
+  Widget _withWireLine(Widget body) {
+    final validation = ref.watch(wireValidationProvider);
+    return ListenableBuilder(
+      listenable: validation,
+      child: body,
+      // One Column whether or not the line shows, so the list below keeps its
+      // state when the line first appears.
+      builder: (context, body) {
+        final line = validation.summary;
+        return Column(
+          children: [
+            if (line != null)
+              ListTile(
+                key: const Key('wire-violations-line'),
+                leading: const Icon(Icons.rule),
+                title: Text(line),
+              ),
+            Expanded(child: body!),
+          ],
+        );
       },
     );
   }

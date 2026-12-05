@@ -28,6 +28,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider/credstore"
 	"github.com/maccavelli/magic-cli-remote/internal/providerauth"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // Names this package repeats (MADR 0131, P4).
@@ -38,6 +39,10 @@ const (
 
 // Server hosts WebSocket clients and HTTP health endpoints.
 type Server struct {
+	// violationsTo is the test that built the server, in a test binary
+	// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD84);
+	// nil elsewhere. Inbound schema violations are charged to it.
+	violationsTo *wire.Tracker
 	// now is the clock the auth-rejection log throttles by; tests replace it
 	// (MADR 0201 D1).
 	now     func() time.Time
@@ -268,6 +273,7 @@ func New(opts Options) *Server {
 	}
 	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	return &Server{
+		violationsTo:             wire.CurrentTracker(),
 		store:                    opts.Store,
 		pairCodes:                opts.PairCodes,
 		sessions:                 opts.Sessions,
@@ -760,6 +766,10 @@ func (s *Server) handleMessage(ctx context.Context, c *client, data []byte) erro
 		env.Type != protocol.TypeAuth && env.Type != protocol.TypePairClaim {
 		return s.writeError(ctx, c, env.ID, "unauthorized", "authenticate first")
 	}
+	// Observe, never refuse (AD6, AD81, AD88): the envelope and its payload
+	// are checked in the Receive direction, and the frame is dispatched as
+	// before whatever the check finds.
+	wire.Report(s.violationsTo, s.log, wire.Inbound, env.Type, wire.CheckRequest(data, env.Type))
 	if handled, err := s.handleCodexPhoneOperation(ctx, c, env); handled {
 		return err
 	}

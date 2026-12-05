@@ -13,6 +13,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // maxSeq is the highest seq rec has delivered.
@@ -57,6 +58,7 @@ func waitType(t *testing.T, rec *seqRecorder, typ event.Type, n int) {
 // newStoredFakeManager is a manager over a fresh store with the fake provider,
 // recording every delivery.
 func newStoredFakeManager(t *testing.T) (*Manager, *Store, *seqRecorder, string) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
@@ -144,6 +146,7 @@ func TestSeqStaysAheadAfterAFailedCloseSave(t *testing.T) {
 // F-S5). A flush snapshots under a read lock and writes later, so a stale
 // snapshot could overwrite the transcript Close had just written.
 func TestStaleFlushCannotOverwriteTheCloseTranscript(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -189,6 +192,7 @@ func TestStaleFlushCannotOverwriteTheCloseTranscript(t *testing.T) {
 // TestFlushAfterDeleteLeavesNoDirectory is MADR 0201 D15: a flush that
 // resumes after Delete must not recreate the session directory.
 func TestFlushAfterDeleteLeavesNoDirectory(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := OpenStore(dir)
 	if err != nil {
@@ -244,6 +248,7 @@ func (p *blockingProvider) Start(ctx context.Context, opts provider.StartOptions
 // per-session create lock was a plain mutex held across Start, so one hung
 // start wedged every later create for that id, whatever its deadline.
 func TestCreateLockWaitEndsWithTheContext(t *testing.T) {
+	wiretest.Track(t)
 	p := &blockingProvider{release: make(chan struct{}), started: make(chan struct{})}
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(p.release) }) }
@@ -339,6 +344,7 @@ func TestModelSwitchKeepsTheTranscript(t *testing.T) {
 // the latency bound, scheduleHistoryPersist flushed inline, on the pump, so
 // a slow disk delayed every broadcast.
 func TestPumpNeverWaitsOnAHistoryFlush(t *testing.T) {
+	wiretest.Track(t)
 	prev := historyMaxLatency
 	historyMaxLatency = 10 * time.Millisecond
 	t.Cleanup(func() { historyMaxLatency = prev })
@@ -432,6 +438,7 @@ func TestNoticesForUnknownSessionsAreNotBroadcast(t *testing.T) {
 // F-S8(c)). The pump cleared asks still open at turn end without telling
 // anyone, so a second device or a cold replay kept a stale card.
 func TestAsksOpenAtTurnEndAreResolvedCancelled(t *testing.T) {
+	wiretest.Track(t)
 	rec := &seqRecorder{}
 	p := &metadataProvider{}
 	reg := provider.NewRegistry()

@@ -6,6 +6,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // TestForkInheritsTheNameSource is PLAN 0187 T2: a fork's derived name keeps
@@ -13,6 +14,7 @@ import (
 // and the fork of an unnamed or agent-titled one stays open to agent titles
 // (MADR 0187 D2).
 func TestForkInheritsTheNameSource(t *testing.T) {
+	wiretest.Track(t)
 	p := &forkProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)

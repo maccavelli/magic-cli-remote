@@ -10,9 +10,11 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 func TestManagerFakePrompt(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())
 

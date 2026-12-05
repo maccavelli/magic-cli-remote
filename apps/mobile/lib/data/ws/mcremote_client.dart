@@ -26,6 +26,7 @@ import '../protocol/pair_uri.dart';
 import '../protocol/picker.dart';
 import '../protocol/transport_policy.dart';
 import '../protocol/wire_frames.dart';
+import '../protocol/wire_validation.dart';
 import 'client_identity.dart';
 import 'jws.dart';
 import 'link_health.dart';
@@ -458,11 +459,21 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
     @visibleForTesting Duration? protocolPingInterval,
     @visibleForTesting DateTime Function()? clock,
     @visibleForTesting Duration? appPingPeriod,
+    // Not test-only: the app injects the one counter Recent errors reads,
+    // through `wireValidationProvider` (0251 MADR AD83).
+    WireValidation? wireValidation,
   }) : _settings = settings ?? SettingsStore(),
        _probes = probes ?? const TransportProbes(),
        _protocolPingInterval = protocolPingInterval ?? kProtocolPingInterval,
        _now = clock ?? DateTime.now,
-       _appPingPeriod = appPingPeriod ?? kAppPingPeriod;
+       _appPingPeriod = appPingPeriod ?? kAppPingPeriod,
+       _wireValidation = wireValidation ?? WireValidation();
+
+  /// The schema check of received frames (0251 MADR AD83, rows V4 and PC1).
+  final WireValidation _wireValidation;
+
+  @visibleForTesting
+  WireValidation get debugWireValidation => _wireValidation;
 
   /// Used only to persist/restore the pinned certificate fingerprint, so a
   /// reconnect after process death still pins. Credentials continue to flow in
@@ -2924,6 +2935,9 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
       // event call sites below (0251 MADR AD70); everything else reads the
       // plain form, as before.
       final frame = decodeFrame(data);
+      // Debug and profile builds check the frame against the schema and count
+      // what breaks it; nothing changes for the frame (0251 MADR AD83).
+      _wireValidation.observe(frame);
       final env = Envelope.fromJson(frame.map, wire: frame.wire);
       // Accept anything up to the highest version we offer (MADR 0068 D1):
       // the auth_ok that *concludes* negotiation is already stamped with the

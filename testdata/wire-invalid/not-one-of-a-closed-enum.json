@@ -1,0 +1,13 @@
+{
+  "def": "protocol.ErrorPayload",
+  "direction": "receive",
+  "frame": {
+    "code": "no_such_code"
+  },
+  "violations": [
+    {
+      "path": "/code",
+      "rule": "not one of the enum"
+    }
+  ]
+}

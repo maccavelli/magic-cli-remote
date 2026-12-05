@@ -46,7 +46,10 @@ CLASSES = {"anchor": "ClassAnchor", "content": "ClassContent", "progress": "Clas
            "telemetry": "ClassTelemetry"}
 MCR_KEYWORDS = {"x-mcr-op", "x-mcr-op-when", "x-mcr-key", "x-mcr-delivery", "x-mcr-retention", "x-mcr-batch",
                 "x-mcr-bound", "x-mcr-open", "x-mcr-omit", "x-mcr-raw", "x-mcr-legacy", "x-mcr-redact", "x-mcr-order",
-                "x-mcr-feature", "x-mcr-go-only"}
+                "x-mcr-feature", "x-mcr-go-only", "x-mcr-request", "x-mcr-response"}
+# The envelope maps (AD81, AD85, AD86; rows RV1 and RS1): keyword -> the Go and Dart names of its map.
+ENVELOPE_MAPS = {"x-mcr-request": ("requestDefs", "wireRequestDefs"),
+                 "x-mcr-response": ("responseDefs", "wireResponseDefs")}
 NODE_KEYWORDS = {"type", "properties", "items", "additionalProperties", "format", "contentEncoding", "$ref", "enum",
                  "const", "oneOf", "description", "required"} | MCR_KEYWORDS
 TOP_KEYWORDS = {"$schema", "$id", "title", "description", "$defs"}
@@ -93,7 +96,32 @@ def validate(schema: dict) -> list:
         if name.startswith("variant."):
             _variant(node, name[len("variant."):], path, errs)
         _order(node, name, path, errs)
+    for keyword in ENVELOPE_MAPS:
+        envelope_map(defs, keyword, errs)
     return errs
+
+
+def envelope_map(defs: dict, keyword: str, errs: "list | None" = None) -> dict:
+    """keyword's map from envelope type to def (rows RV1 and RS1). Each refusal is appended to errs by path."""
+    errs = [] if errs is None else errs
+    owner: dict = {}
+    for name in sorted(defs):
+        node = defs[name]
+        if not isinstance(node, dict) or keyword not in node:
+            continue
+        types = node[keyword]
+        path = f"$defs/{name}"
+        if not isinstance(types, list) or not types or not all(isinstance(t, str) and t for t in types):
+            errs.append(f"{path}: {keyword} must be a non-empty list of envelope types")
+            continue
+        for typ in types:
+            if typ in owner and owner[typ] == name:
+                errs.append(f"{path}: {keyword} names {typ} twice")
+            elif typ in owner:
+                errs.append(f"{keyword}: {typ} is named by $defs/{owner[typ]} and {path}")
+            else:
+                owner[typ] = name
+    return owner
 
 
 def _order(node, name: str, path: str, errs: list) -> None:
@@ -161,6 +189,9 @@ def _node(schema: dict, node, path: str, errs: list) -> None:
             errs.append(f"{path}: unknown keyword {key}")
         elif key not in NODE_KEYWORDS:
             errs.append(f"{path}: keyword {key} is outside the subset")
+    for keyword in ENVELOPE_MAPS:
+        if keyword in node and not re.fullmatch(r"\$defs/[^/]+", path):
+            errs.append(f"{path}: {keyword} is read only on a top-level def")
     if "type" in node:
         t = node["type"]
         ok = (isinstance(t, str) and t in SIMPLE_TYPES) or (
@@ -322,6 +353,11 @@ def go_validators(schema: dict) -> str:
     for name in sorted(defs):
         lines.append(f"\t{json.dumps(name)}: (*checker).{checker_name(name)},")
     lines.append("}")
+    for keyword, (go_name, _) in ENVELOPE_MAPS.items():
+        lines += ["", f"// {go_name} maps each envelope type to the def its payload is checked against ({keyword}).",
+                  f"var {go_name} = map[string]string{{"]
+        lines += [f"\t{json.dumps(t)}: {json.dumps(d)}," for t, d in sorted(envelope_map(defs, keyword).items())]
+        lines.append("}")
     for name in sorted(defs):
         lines.append("")
         lines.append(f"// {checker_name(name)} checks {name}.")
@@ -357,6 +393,9 @@ def _check_def(schema: dict, node: dict) -> list:
     if node.get("required"):
         keys = ", ".join(json.dumps(k) for k in sorted(node["required"]))
         out.append(f"\tc.required(p, m, {keys})")
+    if not props and ap is False:
+        # A closed object with no properties (request.Empty, AD85): every key is unknown.
+        return out + ["\tfor _, k := range sortedKeys(m) {", "\t\tc.unknown(p, k)", "\t}"]
     out += ["\tfor _, k := range sortedKeys(m) {", "\t\tx := m[k]", "\t\tq := c.at(p, k)", "\t\tswitch k {"]
     for key in sorted(props):
         out.append(f"\t\tcase {json.dumps(key)}:")
@@ -444,6 +483,401 @@ def _check_type(schema: dict, node: dict, base: str, x: str, q: str, indent: int
         return ([f"{tab}if {mm}, ok := c.object({q}, {x}); ok {{", f"{tab}\tfor _, {kk} := range sortedKeys({mm}) {{"]
                 + inner + [f"{tab}\t}}", f"{tab}}}"])
     raise GenError(f"no Go check for type {base}")
+
+
+# --- Dart validators (AD82, row DV2) -----------------------------------------------------------------------------
+#
+# The same checks as go_validators, statement for statement, so both languages give the same JSON pointer and the same
+# rule text for every violation. The rules live in DART_CHECK_RUNTIME; this emits one checker per $defs entry.
+
+DART_CHECK_RUNTIME = r'''
+/// The side a frame is checked on (MADR D7, AD82). On [send], an open enum must
+/// still hold a listed value and an unknown event type fails; on [receive], both
+/// are accepted, because a newer peer may send them. Go's `wire.Direction`.
+enum WireDirection { send, receive }
+
+/// One way a frame breaks the schema: the JSON pointer of the value and the
+/// rule it breaks, worded as Go's `wire.Violation` words it (row DV2).
+final class WireViolation {
+  const WireViolation(this.path, this.rule);
+
+  final String path;
+  final String rule;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WireViolation && other.path == path && other.rule == rule;
+
+  @override
+  int get hashCode => Object.hash(path, rule);
+
+  @override
+  String toString() => '$path: $rule';
+}
+
+/// Checks [v] against the event union, in direction [d]: Go's
+/// `wire.ValidateEvent`.
+List<WireViolation> wireValidateEvent(Object? v, WireDirection d) {
+  final c = _WireChecker(d);
+  _checkEvent(c, '', v);
+  return c.out;
+}
+
+/// Checks [v] against the $defs entry [def], in direction [d]: Go's
+/// `wire.Validate`. Null when the schema has no such def.
+List<WireViolation>? wireValidate(String def, Object? v, WireDirection d) {
+  final check = _wireDefCheckers[def];
+  if (check == null) return null;
+  final c = _WireChecker(d);
+  check(c, '', v);
+  return c.out;
+}
+
+/// The rules the generated checkers call; each mirrors the method of the same
+/// name in internal/wire/validate.go.
+final class _WireChecker {
+  _WireChecker(this.dir);
+
+  final WireDirection dir;
+  final out = <WireViolation>[];
+
+  void fail(String p, String rule) => out.add(WireViolation(p, rule));
+
+  /// Extends a JSON pointer by one key, escaped as RFC 6901 requires.
+  String at(String p, String k) =>
+      '$p/${k.replaceAll('~', '~0').replaceAll('/', '~1')}';
+
+  String index(String p, int i) => '$p/$i';
+
+  Map<String, Object?>? object(String p, Object? v) {
+    if (v is Map<String, Object?>) return v;
+    fail(p, 'want an object');
+    return null;
+  }
+
+  List<Object?>? array(String p, Object? v) {
+    if (v is List<Object?>) return v;
+    fail(p, 'want an array');
+    return null;
+  }
+
+  String? str(String p, Object? v) {
+    if (v is String) return v;
+    fail(p, 'want a string');
+    return null;
+  }
+
+  void integer(String p, Object? v) {
+    final whole = switch (v) {
+      final WireNumber n => !n.text.contains(RegExp('[.eE]')),
+      int() => true,
+      final double d => d.isFinite && d == d.truncateToDouble(),
+      _ => false,
+    };
+    if (!whole) fail(p, 'want an integer');
+  }
+
+  void number(String p, Object? v) {
+    if (v is! WireNumber && v is! num) fail(p, 'want a number');
+  }
+
+  void boolean(String p, Object? v) {
+    if (v is! bool) fail(p, 'want a boolean');
+  }
+
+  void constant(String p, Object? v, String want) {
+    if (v is! String || v != want) fail(p, 'want ${_goQuote(want)}');
+  }
+
+  void enumOf(String p, String s, bool open, List<String> values) {
+    if (values.contains(s) || (open && dir == WireDirection.receive)) return;
+    fail(p, 'not one of the enum');
+  }
+
+  /// Go's `len(s)`: the string's UTF-8 length in bytes.
+  void bound(String p, String s, int n) {
+    var bytes = 0;
+    for (final r in s.runes) {
+      bytes += r < 0x80 ? 1 : (r < 0x800 ? 2 : (r < 0x10000 ? 3 : 4));
+    }
+    if (bytes > n) fail(p, 'longer than its bound of $n bytes');
+  }
+
+  /// What Go's `time.Parse(time.RFC3339Nano, s)` accepts: a one- or two-digit
+  /// hour, a fraction after `.` or `,`, and a zone offset up to 24:60, as its
+  /// layout parser allows.
+  void dateTime(String p, String s) {
+    final m = _goTime.firstMatch(s);
+    bool inRange(String? g, int lo, int hi) {
+      final n = int.parse(g!);
+      return lo <= n && n <= hi;
+    }
+
+    final ok = m != null &&
+        inRange(m[2], 1, 12) &&
+        inRange(m[3], 1, _goDaysIn(int.parse(m[2]!), int.parse(m[1]!))) &&
+        inRange(m[4], 0, 23) &&
+        inRange(m[5], 0, 59) &&
+        inRange(m[6], 0, 59) &&
+        (m[7] == null || (inRange(m[8], 0, 24) && inRange(m[9], 0, 60)));
+    if (!ok) fail(p, 'not an RFC 3339 date-time');
+  }
+
+  /// What Go's `base64.StdEncoding.DecodeString` accepts: padded standard
+  /// base64, with CR and LF ignored anywhere.
+  void base64(String p, String s) {
+    final t = s.replaceAll(RegExp('[\r\n]'), '');
+    if (t.length % 4 != 0 || !_goBase64.hasMatch(t)) fail(p, 'not base64');
+  }
+
+  void required(String p, Map<String, Object?> m, List<String> keys) {
+    for (final k in keys) {
+      if (!m.containsKey(k)) fail(at(p, k), 'missing required property');
+    }
+  }
+
+  void unknown(String p, String k) => fail(at(p, k), 'unknown property');
+
+  /// An event type the union does not hold: a failure on send, accepted on
+  /// receive (the union is open, MADR D7).
+  void unknownType(String p, String t) {
+    if (dir == WireDirection.send) {
+      fail(at(p, 'type'), 'unknown event type ${_goQuote(t)}');
+    }
+  }
+
+  /// Accepts the value when any alternative shape (x-mcr-legacy) passes;
+  /// otherwise reports the first shape's violations.
+  void either(List<void Function(_WireChecker)> alts) {
+    List<WireViolation>? first;
+    for (final alt in alts) {
+      final sub = _WireChecker(dir);
+      alt(sub);
+      if (sub.out.isEmpty) return;
+      first ??= sub.out;
+    }
+    out.addAll(first ?? const []);
+  }
+}
+
+final _goTime = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2}):(\d{2})(?:[.,]\d+)?'
+  r'(?:Z|([+-])(\d{2}):(\d{2}))$',
+);
+
+final _goBase64 = RegExp(r'^[A-Za-z0-9+/]*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$');
+
+/// Go's `daysIn`: the proleptic Gregorian calendar, year 0 a leap year.
+int _goDaysIn(int month, int year) {
+  if (month == 2) {
+    final leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    return leap ? 29 : 28;
+  }
+  return const [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+/// Go's `strconv.Quote` for the text a rule quotes. ASCII is escaped exactly as
+/// Go escapes it; of the runes past ASCII, the C1 controls, U+00AD, U+2028,
+/// U+2029 and U+FEFF are escaped and the rest kept, which is Go's answer for
+/// every assigned printable rune.
+String _goQuote(String s) {
+  final b = StringBuffer('"');
+  for (final r in s.runes) {
+    switch (r) {
+      case 0x07:
+        b.write(r'\a');
+      case 0x08:
+        b.write(r'\b');
+      case 0x0c:
+        b.write(r'\f');
+      case 0x0a:
+        b.write(r'\n');
+      case 0x0d:
+        b.write(r'\r');
+      case 0x09:
+        b.write(r'\t');
+      case 0x0b:
+        b.write(r'\v');
+      case 0x22:
+        b.write(r'\"');
+      case 0x5c:
+        b.write(r'\\');
+      default:
+        if (r < 0x20 || r == 0x7f) {
+          b.write(r'\x' + r.toRadixString(16).padLeft(2, '0'));
+        } else if ((r >= 0x80 && r < 0xa0) ||
+            r == 0xad ||
+            r == 0x2028 ||
+            r == 0x2029 ||
+            r == 0xfeff) {
+          b.write(r'\u' + r.toRadixString(16).padLeft(4, '0'));
+        } else {
+          b.writeCharCode(r);
+        }
+    }
+  }
+  b.write('"');
+  return b.toString();
+}
+
+/// Go's `sortedKeys`: a map's keys in UTF-8 byte order, which is code-point
+/// order.
+List<String> _goSortedKeys(Map<String, Object?> m) =>
+    m.keys.toList()..sort(_goKeyOrder);
+'''
+
+
+def dart_checker_name(def_name: str) -> str:
+    return "_check" + "".join(w[:1].upper() + w[1:] for w in re.split(r"[^A-Za-z0-9]+", def_name) if w)
+
+
+def _dart_used(lines: list, name: str) -> bool:
+    """Whether the Dart statements read local name, ignoring string literals."""
+    code = re.sub(r"'(?:[^'\\]|\\.)*'", "''", "\n".join(lines))
+    return re.search(rf"\b{re.escape(name)}\b", code) is not None
+
+
+def dart_validators(schema: dict) -> list:
+    """The Dart checkers for wire_gen.dart: one per $defs entry, and the public entry points. Deterministic."""
+    defs = schema["$defs"]
+    names: dict = {}
+    for name in sorted(defs):
+        fn = dart_checker_name(name)
+        if fn in names:
+            raise GenError(f"$defs/{name} and $defs/{names[fn]} both give the Dart checker {fn}")
+        names[fn] = name
+    lines = DART_CHECK_RUNTIME.rstrip().split("\n")
+    lines += ["", "/// Each $defs entry's checker (AD82).",
+              "const _wireDefCheckers = <String, void Function(_WireChecker, String, Object?)>{"]
+    lines += [f"  {dart_str(name)}: {dart_checker_name(name)}," for name in sorted(defs)]
+    lines.append("};")
+    for name in sorted(defs):
+        lines += ["", f"/// Checks {name}.",
+                  f"void {dart_checker_name(name)}(_WireChecker c, String p, Object? v) {{"]
+        lines += _dart_check_def(schema, defs[name])
+        lines.append("}")
+    return lines
+
+
+def _dart_check_def(schema: dict, node: dict) -> list:
+    if "oneOf" in node:
+        out = ["  final m = c.object(p, v);", "  if (m == null) return;",
+               "  final t = switch (m['type']) { final String s => s, _ => '' };", "  switch (t) {"]
+        arms = []
+        for arm in node["oneOf"]:
+            target = def_ref(arm["$ref"])
+            arms.append((type_const(schema["$defs"][target]), target))
+        for typ, target in sorted(arms):
+            out += [f"    case {dart_str(typ)}:", f"      {dart_checker_name(target)}(c, p, v);"]
+        out.append("    default:")
+        if node.get("x-mcr-open"):
+            out.append("      c.unknownType(p, t);")
+        else:
+            out.append("      c.fail(c.at(p, 'type'), 'unknown event type');")
+        out.append("  }")
+        return out
+    props = node.get("properties", {})
+    ap = node.get("additionalProperties")
+    if not props and ap is None and not node.get("required"):
+        return ["  c.object(p, v);"]
+    out = ["  final m = c.object(p, v);", "  if (m == null) return;"]
+    if node.get("required"):
+        keys = ", ".join(dart_str(k) for k in sorted(node["required"]))
+        out.append(f"  c.required(p, m, const [{keys}]);")
+    if not props and ap is False:
+        return out + ["  for (final k in _goSortedKeys(m)) {", "    c.unknown(p, k);", "  }"]
+    cases = []
+    for key in sorted(props):
+        cases.append(f"      case {dart_str(key)}:")
+        cases += _dart_check(schema, props[key], "x", "q", 4, 0) or ["        break;"]
+    cases.append("      default:")
+    if ap is False:
+        cases.append("        c.unknown(p, k);")
+    elif isinstance(ap, dict):
+        cases += _dart_check(schema, ap, "x", "q", 4, 0) or ["        break;"]
+    else:
+        cases.append("        break;")
+    out.append("  for (final k in _goSortedKeys(m)) {")
+    if _dart_used(cases, "x"):
+        out.append("    final x = m[k];")
+    if _dart_used(cases, "q"):
+        out.append("    final q = c.at(p, k);")
+    return out + ["    switch (k) {"] + cases + ["    }", "  }"]
+
+
+def _dart_check(schema: dict, node: dict, x: str, q: str, indent: int, depth: int) -> list:
+    """Statements checking value x at path expression q against node; _check's Dart twin."""
+    tab = "  " * indent
+    if "$ref" in node:
+        target = def_ref(node["$ref"])
+        if target is not None:
+            return [f"{tab}{dart_checker_name(target)}(c, {q}, {x});"]
+        merged = dict(resolve(schema, node["$ref"]))
+        merged.update({k: v for k, v in node.items() if k != "$ref"})
+        return _dart_check(schema, merged, x, q, indent, depth)
+    if "x-mcr-legacy" in node:
+        main = {k: v for k, v in node.items() if k != "x-mcr-legacy"}
+        out = [f"{tab}c.either(["]
+        for alt in [main] + list(node["x-mcr-legacy"]):
+            out.append(f"{tab}  (c) {{")
+            out += _dart_check(schema, alt, x, q, indent + 2, depth + 1)
+            out.append(f"{tab}  }},")
+        out.append(f"{tab}]);")
+        return out
+    if node.get("x-mcr-raw"):
+        return []
+    if "const" in node:
+        return [f"{tab}c.constant({q}, {x}, {dart_str(node['const'])});"]
+    t = node.get("type")
+    if t is None:
+        return []
+    nullable = isinstance(t, list)
+    base = t[0] if nullable else t
+    body = _dart_check_type(schema, node, base, x, q, indent + (1 if nullable else 0), depth)
+    if nullable:
+        return [f"{tab}if ({x} != null) {{"] + body + [f"{tab}}}"]
+    return body
+
+
+def _dart_check_type(schema: dict, node: dict, base: str, x: str, q: str, indent: int, depth: int) -> list:
+    tab = "  " * indent
+    if base == "string":
+        subs = []
+        if "enum" in node:
+            vals = ", ".join(dart_str(v) for v in node["enum"])
+            subs.append(f"c.enumOf({q}, s, {'true' if node.get('x-mcr-open') else 'false'}, const [{vals}]);")
+        if "x-mcr-bound" in node:
+            subs.append(f"c.bound({q}, s, {node['x-mcr-bound']});")
+        if node.get("format") == "date-time":
+            subs.append(f"c.dateTime({q}, s);")
+        if node.get("contentEncoding") == "base64":
+            subs.append(f"c.base64({q}, s);")
+        if not subs:
+            return [f"{tab}c.str({q}, {x});"]
+        return ([f"{tab}{{", f"{tab}  final s = c.str({q}, {x});", f"{tab}  if (s != null) {{"]
+                + [f"{tab}    {line}" for line in subs] + [f"{tab}  }}", f"{tab}}}"])
+    if base in ("integer", "number", "boolean"):
+        return [f"{tab}c.{base}({q}, {x});"]
+    if base == "array":
+        a, i, e = f"a{depth}", f"i{depth}", f"e{depth}"
+        inner = _dart_check(schema, node.get("items", {}), e, f"c.index({q}, {i})", indent + 3, depth + 1)
+        if not inner:
+            return [f"{tab}c.array({q}, {x});"]
+        return ([f"{tab}{{", f"{tab}  final {a} = c.array({q}, {x});", f"{tab}  if ({a} != null) {{",
+                 f"{tab}    for (var {i} = 0; {i} < {a}.length; {i}++) {{", f"{tab}      final {e} = {a}[{i}];"]
+                + inner + [f"{tab}    }}", f"{tab}  }}", f"{tab}}}"])
+    if base == "object":
+        ap = node.get("additionalProperties")
+        if not isinstance(ap, dict):
+            return [f"{tab}c.object({q}, {x});"]
+        mm, kk = f"m{depth}", f"k{depth}"
+        inner = _dart_check(schema, ap, f"{mm}[{kk}]", f"c.at({q}, {kk})", indent + 3, depth + 1)
+        if not inner:
+            return [f"{tab}c.object({q}, {x});"]
+        return ([f"{tab}{{", f"{tab}  final {mm} = c.object({q}, {x});", f"{tab}  if ({mm} != null) {{",
+                 f"{tab}    for (final {kk} in _goSortedKeys({mm})) {{"]
+                + inner + [f"{tab}    }}", f"{tab}  }}", f"{tab}}}"])
+    raise GenError(f"no Dart check for type {base}")
 
 
 # --- required lists from the corpus (AD55) -----------------------------------------------------------------------
@@ -1448,11 +1882,17 @@ def dart_wire(schema: dict) -> str:
                "const wirePayloadReaders = <String, WireValue? Function(Object?)>{"]
     tables += [f"  {dart_str(r)}: {dart_def_class(r)}.fromWire," for r in roots]
     tables += ["};"]
+    for keyword, (_, dart_name) in ENVELOPE_MAPS.items():
+        tables += ["", f"/// Each envelope type's payload def (`{keyword}`; AD81, AD85, AD86).",
+                   f"const {dart_name} = <String, String>{{"]
+        tables += [f"  {dart_str(t)}: {dart_str(d)}," for t, d in sorted(envelope_map(defs, keyword).items())]
+        tables += ["};"]
     used = "\n".join(body)
     if "_mapOrOrderedN(" in used:
         used += "_mapN("
     extra = [h.rstrip() for name, h in DART_OPTIONAL_HELPERS if f"{name}(" in used]
-    return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body) + "\n"
+    checks = [""] + dart_validators(schema)
+    return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body + checks) + "\n"
 
 
 def flutter_pin_problem(root: Path, which, run) -> "str | None":

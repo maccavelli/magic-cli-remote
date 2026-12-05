@@ -10,12 +10,14 @@ import (
 	"github.com/coder/websocket"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
 // originTestServer stands up a minimal WS server (no auth: the Origin check runs
 // at the upgrade, before any authentication) with the given allowlist.
 func originTestServer(t *testing.T, allowed []string) string {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	mgr := session.NewManager(reg, nil, nil, nil)

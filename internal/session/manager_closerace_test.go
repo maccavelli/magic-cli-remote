@@ -12,6 +12,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // gateSession holds Prompt and Cancel open until the test releases them, so a
@@ -90,6 +91,7 @@ func (p *gateProvider) get(id string) *gateSession {
 // manager must report ErrNotLive, which the phone turns into its "no longer
 // running" sentence, and must keep the provider's error inside it.
 func TestCallThatLosesTheCloseRaceIsNotLive(t *testing.T) {
+	wiretest.Track(t)
 	for _, call := range []string{"prompt", "cancel"} {
 		t.Run(call, func(t *testing.T) {
 			gp := &gateProvider{byID: map[string]*gateSession{}}

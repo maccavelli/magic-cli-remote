@@ -18,6 +18,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/registered"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -54,6 +55,7 @@ func loadPrewarmConfig(t *testing.T, path string) config.Config {
 }
 
 func startPrewarmServer(t *testing.T, liveCount func(provider.ID) int) (*authWS, *prewarmEngine, *provider.Controller) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
@@ -204,6 +206,7 @@ func TestSetPrewarmUnknownProvider(t *testing.T) {
 }
 
 func TestSetPrewarmMissingConfig(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

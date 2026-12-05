@@ -17,6 +17,29 @@ which tests check against the daemon's Go types. Where this guide and the
 schema disagree on a field's name, type or omission, the schema is right; the
 prose here stays the place for meaning and rules.
 
+Validation against the schema is **open on receipt, closed on send**. A
+receiver accepts an event type or an agent-relayed enum value it does not know
+(a newer peer may send it); a sender must only send listed values. Nothing is
+refused for its shape alone:
+
+- **Requests the daemon receives** are checked against the def the schema's
+  `x-mcr-request` names for their `type`, and the envelope against its own def.
+  A violation is counted by shape: an unknown key under its parent path, a
+  `type` with no request def under `(unmapped)`, and at most 256 keys per edge
+  before `(overflow)`. A request logs at most one warning, for its first
+  violation whose key has not logged in the last minute. The request is
+  handled exactly as before.
+- **Events the daemon sends** are checked only in a debug build (`make debug`),
+  which logs a violation at error and still sends the event. A release build
+  does not check them.
+- **`history.json`**: an event that fails its check is kept, and one warning
+  per file per daemon run names the first such `seq`.
+- **The phone**, in debug and profile builds, checks each event and each
+  payload whose `type` the schema's `x-mcr-response` names. It counts
+  violations per type and path and shows the total on the Recent errors
+  screen; it never drops or refuses a frame for this. A release build does not
+  check.
+
 ## Transport security (TLS)
 
 The daemon terminates TLS itself, in one of two certificate modes. **The `mode`

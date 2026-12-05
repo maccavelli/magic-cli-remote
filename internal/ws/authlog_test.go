@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/magic-cli-remote/internal/auth"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // authLogRecords returns the JSON log records whose msg is the rejection line.
@@ -35,6 +36,7 @@ func authLogRecords(t *testing.T, buf *bytes.Buffer) []map[string]any {
 }
 
 func newAuthLogServer(t *testing.T) (*Server, *bytes.Buffer, *auth.Store) {
+	wiretest.Track(t)
 	t.Helper()
 	store, err := auth.OpenStore(filepath.Join(t.TempDir(), "devices.json"))
 	if err != nil {

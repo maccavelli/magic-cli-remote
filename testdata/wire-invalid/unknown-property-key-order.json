@@ -1,0 +1,23 @@
+{
+  "def": "request.Empty",
+  "direction": "send",
+  "frame": {
+    "\ud83d\ude00": 1,
+    "\uffff": 2,
+    "a": 3
+  },
+  "violations": [
+    {
+      "path": "/a",
+      "rule": "unknown property"
+    },
+    {
+      "path": "/\uffff",
+      "rule": "unknown property"
+    },
+    {
+      "path": "/\ud83d\ude00",
+      "rule": "unknown property"
+    }
+  ]
+}

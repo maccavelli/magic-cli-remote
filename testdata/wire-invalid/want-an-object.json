@@ -1,0 +1,11 @@
+{
+  "def": "protocol.SessionIDPayload",
+  "direction": "send",
+  "frame": "s",
+  "violations": [
+    {
+      "path": "",
+      "rule": "want an object"
+    }
+  ]
+}

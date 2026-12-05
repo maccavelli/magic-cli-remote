@@ -7,6 +7,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type p6AliasProvider struct {
@@ -78,6 +79,7 @@ func TestRecordWithoutAliasesRemainsCompatible(t *testing.T) {
 }
 
 func TestLoadedThreadAdoptionSuppressesDuplicateManagedRecordsAndReconnectKeepsAlias(t *testing.T) {
+	wiretest.Track(t)
 	store, err := OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -37,11 +37,13 @@ const (
 	schemaIDBase  = "https://github.com/maccavelli/magic-cli-remote/schema/mcremote-wire/"
 )
 
-// Hand-written $defs entries: the event union and its variants. Every other
+// Hand-written $defs entries: the event union, its variants, and the request
+// payloads no Go struct describes (request.Empty, 0251-MADR AD85). Every other
 // entry is a Go struct, extracted.
 const (
 	unionDef      = "event"
 	variantPrefix = "variant."
+	requestPrefix = "request."
 )
 
 // structuralKeys are the keywords extraction produces. Everything else in a
@@ -478,7 +480,7 @@ func TestWireSchemaMatchesGoTypes(t *testing.T) {
 		compareDef(t, name, got, want)
 	}
 	for name := range defs {
-		if name == unionDef || strings.HasPrefix(name, variantPrefix) {
+		if name == unionDef || strings.HasPrefix(name, variantPrefix) || strings.HasPrefix(name, requestPrefix) {
 			continue
 		}
 		if _, ok := x.defs[name]; !ok {

@@ -1,0 +1,13 @@
+{
+  "def": "event",
+  "direction": "send",
+  "frame": {
+    "type": "no_such_type"
+  },
+  "violations": [
+    {
+      "path": "/type",
+      "rule": "unknown event type \"no_such_type\""
+    }
+  ]
+}

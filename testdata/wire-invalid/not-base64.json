@@ -1,0 +1,13 @@
+{
+  "def": "provider.TerminalOutput",
+  "direction": "send",
+  "frame": {
+    "data": "AA="
+  },
+  "violations": [
+    {
+      "path": "/data",
+      "rule": "not base64"
+    }
+  ]
+}

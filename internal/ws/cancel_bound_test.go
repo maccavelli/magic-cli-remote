@@ -15,6 +15,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -50,6 +51,7 @@ func (s blockingCancelSession) Cancel(context.Context) error {
 // not stall every frame behind it. The cancel gets a typed timeout, and the
 // connection keeps answering.
 func TestABlockedCancelDoesNotHoldTheReadLoop(t *testing.T) {
+	wiretest.Track(t)
 	defer ws.SetCancelBoundForTest(100 * time.Millisecond)()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))

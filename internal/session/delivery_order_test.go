@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // seqRecorder is an onEvent hook that keeps the seqs it was handed, in the
@@ -87,6 +88,7 @@ func waitDeliveries(t *testing.T, rec *seqRecorder, n int) {
 // list and the first usage report, each re-advertising commands) and its
 // first turn must reach clients in seq order.
 func TestFirstEventsOfASessionArriveInSeqOrder(t *testing.T) {
+	wiretest.Track(t)
 	for round := range 20 {
 		rec := &seqRecorder{}
 		reg := provider.NewRegistry()
@@ -110,6 +112,7 @@ func TestFirstEventsOfASessionArriveInSeqOrder(t *testing.T) {
 // events must still reach clients in seq order: emitEvent stamped under m.mu
 // and delivered after dropping it, so two emitters could swap.
 func TestConcurrentEmitsKeepSeqOrder(t *testing.T) {
+	wiretest.Track(t)
 	const (
 		emitters    = 4
 		perEmitter  = 50

@@ -1616,6 +1616,7 @@ func (m *Manager) emitEventLocked(id string, e *entry, ev event.Event) bool {
 	// commands from the on-disk transcript.
 	m.scheduleHistoryPersist(id)
 	if m.onEvent != nil {
+		m.checkOutbound(ev)
 		m.onEvent(ev)
 	}
 	return true
@@ -1672,6 +1673,7 @@ func (m *Manager) emitStoredEvent(id string, ev event.Event) bool {
 	// Broadcast under the lock, so two such events reach clients in seq
 	// order, as live ones do (D11).
 	if m.onEvent != nil {
+		m.checkOutbound(ev)
 		m.onEvent(ev)
 	}
 	return true

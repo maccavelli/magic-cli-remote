@@ -9,6 +9,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // claimRace runs two concurrent first-touch claims on id and checks that
@@ -61,6 +62,7 @@ func claimRace(t *testing.T, mgr *session.Manager, store *session.Store, id stri
 // the last writer and memory the first. Live sessions and stored-only ones are
 // both covered; 200 rounds each, under -race.
 func TestOnlyOneConcurrentClaimWins(t *testing.T) {
+	wiretest.Track(t)
 	store, err := session.OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

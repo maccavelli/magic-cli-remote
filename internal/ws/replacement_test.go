@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/maccavelli/magic-cli-remote/internal/auth"
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -18,6 +19,7 @@ import (
 // reconnect-heavy client's own zombies can never exhaust the pool (A1 F11).
 
 func newReplacementServer(t *testing.T, maxClients int) (string, string) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
@@ -117,6 +119,7 @@ func TestReconnectChurnCannotExhaustThePool(t *testing.T) {
 // Dev mode shares one identity across every client; replacement must not
 // kick them all on each other's auth.
 func TestNoReplacementWhenDeviceTokensOff(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider/grok"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/kilo"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/opencode"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // isolatedRoots points every XDG root at a scratch directory, so a whole Run
@@ -43,6 +44,7 @@ func isolatedRoots(t *testing.T) {
 // cancel, and Run returns from the same graceful shutdown as after a signal
 // (MADR 0054 A2; PLAN S8 step 1b).
 func TestRunShutsDownOnTheAdminRequest(t *testing.T) {
+	wiretest.Track(t)
 	isolatedRoots(t)
 	cfg := config.Defaults()
 	cfg.DataDir = t.TempDir()

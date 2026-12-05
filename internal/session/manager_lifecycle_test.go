@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // trackingSession is a scripted provider.Session that records Close and
@@ -111,6 +112,7 @@ func (p *trackingProvider) get(id string) *trackingSession {
 // CloseAll must reject later Creates so a Start finishing after drain cannot
 // re-insert a live session (Phase 1.6).
 func TestCreateFailsAfterCloseAll(t *testing.T) {
+	wiretest.Track(t)
 	tp := newTrackingProvider()
 	reg := provider.NewRegistry()
 	reg.Register(tp)
@@ -142,6 +144,7 @@ func TestCreateFailsAfterCloseAll(t *testing.T) {
 }
 
 func TestPromptFailsAfterDisconnectAutoClose(t *testing.T) {
+	wiretest.Track(t)
 	tp := newTrackingProvider()
 	reg := provider.NewRegistry()
 	reg.Register(tp)
@@ -200,6 +203,7 @@ func TestPromptFailsAfterDisconnectAutoClose(t *testing.T) {
 }
 
 func TestCreateCloseAndReplaceLeavesActiveSession(t *testing.T) {
+	wiretest.Track(t)
 	tp := newTrackingProvider()
 	reg := provider.NewRegistry()
 	reg.Register(tp)
@@ -313,6 +317,7 @@ func (p *blockingModeProvider) Start(_ context.Context, opts provider.StartOptio
 }
 
 func TestCreateRestoresModeAfterPumpStarts(t *testing.T) {
+	wiretest.Track(t)
 	p := &blockingModeProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)

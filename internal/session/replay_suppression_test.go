@@ -11,6 +11,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // logSink is a goroutine-safe JSON log buffer.
@@ -47,6 +48,7 @@ func (s *logSink) records(t *testing.T, substr string) []map[string]any {
 }
 
 func newReplayManager(t *testing.T) (*Manager, *metadataProvider, *logSink, Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	sink := &logSink{}
 	log := slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug}))

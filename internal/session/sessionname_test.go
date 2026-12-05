@@ -9,12 +9,14 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // PLAN 0187 T2: where a session's name came from, and the rule that a
 // generated title never replaces a name the user set (MADR 0187 D2–D4).
 
 func newNameManager(t *testing.T, store *Store) (*Manager, *metadataProvider) {
+	wiretest.Track(t)
 	t.Helper()
 	p := &metadataProvider{}
 	reg := provider.NewRegistry()

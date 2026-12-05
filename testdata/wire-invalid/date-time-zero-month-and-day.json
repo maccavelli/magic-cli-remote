@@ -1,0 +1,18 @@
+{
+  "def": "event.Event",
+  "direction": "send",
+  "frame": {
+    "timestamp": "2026-00-01T00:00:00Z",
+    "retry_at": "2026-01-00T00:00:00Z"
+  },
+  "violations": [
+    {
+      "path": "/retry_at",
+      "rule": "not an RFC 3339 date-time"
+    },
+    {
+      "path": "/timestamp",
+      "rule": "not an RFC 3339 date-time"
+    }
+  ]
+}

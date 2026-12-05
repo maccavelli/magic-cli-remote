@@ -1,0 +1,8 @@
+{
+  "def": "provider.TerminalOutput",
+  "direction": "send",
+  "frame": {
+    "sequence": 12
+  },
+  "violations": []
+}

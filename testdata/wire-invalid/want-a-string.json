@@ -1,0 +1,13 @@
+{
+  "def": "protocol.SessionIDPayload",
+  "direction": "send",
+  "frame": {
+    "session_id": 7
+  },
+  "violations": [
+    {
+      "path": "/session_id",
+      "rule": "want a string"
+    }
+  ]
+}

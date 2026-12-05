@@ -9,6 +9,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type executionCommandProvider struct{ session *executionCommandSession }
@@ -90,6 +91,7 @@ func (s *executionCommandSession) ReplayTerminal(_ context.Context, id string, a
 }
 
 func TestShellBangFreshConfirmationAndStrictTerminalCommands(t *testing.T) {
+	wiretest.Track(t)
 	p := &executionCommandProvider{}
 	registry := provider.NewRegistry()
 	registry.Register(p)

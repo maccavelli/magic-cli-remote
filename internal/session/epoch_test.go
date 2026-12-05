@@ -6,6 +6,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // MADR 0068 P3 (U5) — the seq-lineage epoch: kept across clean restarts,
@@ -13,6 +14,7 @@ import (
 // instead of silently filtering real events.
 
 func newEpochManager(t *testing.T, store *Store) *Manager {
+	wiretest.Track(t)
 	t.Helper()
 	return NewManager(provider.NewRegistry(), store, nil, func(event.Event) {})
 }
@@ -56,6 +58,7 @@ func TestEpochChangesAfterUncleanExit(t *testing.T) {
 }
 
 func TestEpochEmptyWithoutStore(t *testing.T) {
+	wiretest.Track(t)
 	m := NewManager(provider.NewRegistry(), nil, nil, func(event.Event) {})
 	if e := m.Epoch(); e != "" {
 		t.Fatalf("storeless manager epoch = %q, want empty", e)

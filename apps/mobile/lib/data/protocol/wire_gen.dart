@@ -673,6 +673,108 @@ const wirePayloadReaders = <String, WireValue? Function(Object?)>{
       WireWorkspaceSearchResultPayload.fromWire,
 };
 
+/// Each envelope type's payload def (`x-mcr-request`; AD81, AD85, AD86).
+const wireRequestDefs = <String, String>{
+  'agent_sessions.list': 'protocol.AgentSessionsListPayload',
+  'agents.list': 'protocol.AgentsListPayload',
+  'auth': 'protocol.AuthPayload',
+  'codex.doctor.run': 'request.Empty',
+  'codex.execution.read': 'protocol.CodexExecutionReadPayload',
+  'codex.execution.write': 'protocol.CodexExecutionWritePayload',
+  'codex.permissions.write': 'protocol.CodexPermissionsWritePayload',
+  'codex.runtime.read': 'request.Empty',
+  'codex.threads.read': 'protocol.CodexThreadsReadPayload',
+  'codex.threads.write': 'protocol.CodexThreadsWritePayload',
+  'commands.list': 'protocol.CommandsListPayload',
+  'devices.list': 'request.Empty',
+  'models.list': 'protocol.ModelsListPayload',
+  'oauth.cancel': 'protocol.OAuthCancelPayload',
+  'pair.claim': 'protocol.PairClaimPayload',
+  'permission.receipt': 'protocol.PermissionReceiptPayload',
+  'permission.respond': 'protocol.PermissionRespondPayload',
+  'ping': 'request.Empty',
+  'projects.list': 'protocol.ProjectsListPayload',
+  'provider.auth_catalog': 'protocol.AuthCatalogRequestPayload',
+  'provider.clear_credential': 'protocol.ClearCredentialPayload',
+  'provider.set_active_upstream': 'protocol.SetActiveUpstreamPayload',
+  'provider.set_credential': 'protocol.SetCredentialPayload',
+  'provider.start_auth': 'protocol.StartAuthPayload',
+  'providers.list': 'request.Empty',
+  'providers.set_prewarm': 'protocol.ProvidersSetPrewarmPayload',
+  'question.respond': 'protocol.QuestionRespondPayload',
+  'receipts.list': 'request.Empty',
+  'session.cancel': 'protocol.SessionIDPayload',
+  'session.claim': 'protocol.SessionIDPayload',
+  'session.close': 'protocol.SessionIDPayload',
+  'session.create': 'protocol.SessionCreatePayload',
+  'session.delete': 'protocol.SessionIDPayload',
+  'session.diagnostics': 'protocol.SessionIDPayload',
+  'session.diff': 'protocol.SessionDiffPayload',
+  'session.fork': 'protocol.SessionForkPayload',
+  'session.history': 'protocol.SessionHistoryPayload',
+  'session.list': 'request.Empty',
+  'session.pending_asks': 'request.Empty',
+  'session.prompt': 'protocol.SessionPromptPayload',
+  'session.refresh_skills': 'protocol.SessionRefreshSkillsPayload',
+  'session.release': 'protocol.SessionReleasePayload',
+  'session.rename': 'protocol.SessionRenamePayload',
+  'session.revert': 'protocol.SessionRevertPayload',
+  'session.set_collaboration_mode': 'protocol.SessionSetCollaborationPayload',
+  'session.set_config_option': 'protocol.SessionSetConfigPayload',
+  'session.set_mode': 'protocol.SessionSetModePayload',
+  'session.share': 'protocol.SessionSharePayload',
+  'session.share_state': 'protocol.SessionSharePayload',
+  'session.shell': 'protocol.SessionShellPayload',
+  'session.tool_output': 'protocol.SessionToolOutputPayload',
+  'session.unrevert': 'protocol.SessionUnrevertPayload',
+  'session.unshare': 'protocol.SessionSharePayload',
+  'workspace.list': 'protocol.WorkspaceListPayload',
+  'workspace.read': 'protocol.WorkspaceReadPayload',
+  'workspace.search': 'protocol.WorkspaceSearchPayload',
+};
+
+/// Each envelope type's payload def (`x-mcr-response`; AD81, AD85, AD86).
+const wireResponseDefs = <String, String>{
+  'agent_sessions.list_result': 'protocol.AgentSessionsResultPayload',
+  'auth_error': 'protocol.ErrorPayload',
+  'auth_ok': 'protocol.AuthOKPayload',
+  'codex.execution.read_result': 'protocol.CodexExecutionReadResultPayload',
+  'codex.execution.write_result': 'protocol.CodexExecutionWriteResultPayload',
+  'codex.terminal.output': 'protocol.CodexTerminalOutputPayload',
+  'codex.threads.read_result': 'protocol.CodexThreadsReadResultPayload',
+  'codex.threads.write_result': 'protocol.CodexThreadsWriteResultPayload',
+  'devices.list_result': 'protocol.DevicesListResultPayload',
+  'error': 'protocol.ErrorPayload',
+  'event': 'protocol.EventPayload',
+  'models.list_result': 'protocol.ModelsResultPayload',
+  'oauth.device_flow': 'protocol.DeviceFlowPayload',
+  'oauth.device_flow_result': 'protocol.DeviceFlowResultPayload',
+  'oauth.device_flow_update': 'protocol.DeviceFlowUpdatePayload',
+  'ok': 'protocol.ProvidersPrewarmPayload',
+  'pair_error': 'protocol.ErrorPayload',
+  'pair_ok': 'protocol.PairOKPayload',
+  'permission.receipt_request': 'protocol.PermissionReceiptRequestPayload',
+  'projects.list_result': 'protocol.ProjectsResultPayload',
+  'provider.auth_catalog_result': 'protocol.AuthCatalogPayload',
+  'provider.auth_status': 'protocol.ProviderInfoPayload',
+  'providers.list_result': 'protocol.ProvidersResultPayload',
+  'providers.prewarm': 'protocol.ProvidersPrewarmPayload',
+  'receipts.list_result': 'protocol.ReceiptsListResultPayload',
+  'session.created': 'session.Meta',
+  'session.diagnostics_result': 'protocol.SessionDiagnosticsResultPayload',
+  'session.diff_result': 'protocol.SessionDiffResultPayload',
+  'session.history_result': 'protocol.SessionHistoryResultPayload',
+  'session.list_result': 'protocol.SessionListResultPayload',
+  'session.pending_asks_result': 'protocol.SessionPendingAsksResultPayload',
+  'session.rename_result': 'protocol.SessionRenameResultPayload',
+  'session.share_result': 'protocol.SessionShareStateResultPayload',
+  'session.share_state_result': 'protocol.SessionShareStateResultPayload',
+  'session.tool_output_result': 'protocol.SessionToolOutputResultPayload',
+  'workspace.list_result': 'protocol.WorkspaceListResultPayload',
+  'workspace.read_result': 'protocol.WorkspaceReadResultPayload',
+  'workspace.search_result': 'protocol.WorkspaceSearchResultPayload',
+};
+
 /// The values the schema lists for `notice_severity`. The enum is open: a value
 /// outside them is kept as received (AD66).
 abstract final class WireAgentNoticeNoticeSeverity {
@@ -10014,4 +10116,6698 @@ final class WireUserMessageEvent extends WireEvent {
     nativePartId: nativePartId,
     replace: replace ?? false,
   );
+}
+
+/// The side a frame is checked on (MADR D7, AD82). On [send], an open enum must
+/// still hold a listed value and an unknown event type fails; on [receive], both
+/// are accepted, because a newer peer may send them. Go's `wire.Direction`.
+enum WireDirection { send, receive }
+
+/// One way a frame breaks the schema: the JSON pointer of the value and the
+/// rule it breaks, worded as Go's `wire.Violation` words it (row DV2).
+final class WireViolation {
+  const WireViolation(this.path, this.rule);
+
+  final String path;
+  final String rule;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WireViolation && other.path == path && other.rule == rule;
+
+  @override
+  int get hashCode => Object.hash(path, rule);
+
+  @override
+  String toString() => '$path: $rule';
+}
+
+/// Checks [v] against the event union, in direction [d]: Go's
+/// `wire.ValidateEvent`.
+List<WireViolation> wireValidateEvent(Object? v, WireDirection d) {
+  final c = _WireChecker(d);
+  _checkEvent(c, '', v);
+  return c.out;
+}
+
+/// Checks [v] against the $defs entry [def], in direction [d]: Go's
+/// `wire.Validate`. Null when the schema has no such def.
+List<WireViolation>? wireValidate(String def, Object? v, WireDirection d) {
+  final check = _wireDefCheckers[def];
+  if (check == null) return null;
+  final c = _WireChecker(d);
+  check(c, '', v);
+  return c.out;
+}
+
+/// The rules the generated checkers call; each mirrors the method of the same
+/// name in internal/wire/validate.go.
+final class _WireChecker {
+  _WireChecker(this.dir);
+
+  final WireDirection dir;
+  final out = <WireViolation>[];
+
+  void fail(String p, String rule) => out.add(WireViolation(p, rule));
+
+  /// Extends a JSON pointer by one key, escaped as RFC 6901 requires.
+  String at(String p, String k) =>
+      '$p/${k.replaceAll('~', '~0').replaceAll('/', '~1')}';
+
+  String index(String p, int i) => '$p/$i';
+
+  Map<String, Object?>? object(String p, Object? v) {
+    if (v is Map<String, Object?>) return v;
+    fail(p, 'want an object');
+    return null;
+  }
+
+  List<Object?>? array(String p, Object? v) {
+    if (v is List<Object?>) return v;
+    fail(p, 'want an array');
+    return null;
+  }
+
+  String? str(String p, Object? v) {
+    if (v is String) return v;
+    fail(p, 'want a string');
+    return null;
+  }
+
+  void integer(String p, Object? v) {
+    final whole = switch (v) {
+      final WireNumber n => !n.text.contains(RegExp('[.eE]')),
+      int() => true,
+      final double d => d.isFinite && d == d.truncateToDouble(),
+      _ => false,
+    };
+    if (!whole) fail(p, 'want an integer');
+  }
+
+  void number(String p, Object? v) {
+    if (v is! WireNumber && v is! num) fail(p, 'want a number');
+  }
+
+  void boolean(String p, Object? v) {
+    if (v is! bool) fail(p, 'want a boolean');
+  }
+
+  void constant(String p, Object? v, String want) {
+    if (v is! String || v != want) fail(p, 'want ${_goQuote(want)}');
+  }
+
+  void enumOf(String p, String s, bool open, List<String> values) {
+    if (values.contains(s) || (open && dir == WireDirection.receive)) return;
+    fail(p, 'not one of the enum');
+  }
+
+  /// Go's `len(s)`: the string's UTF-8 length in bytes.
+  void bound(String p, String s, int n) {
+    var bytes = 0;
+    for (final r in s.runes) {
+      bytes += r < 0x80 ? 1 : (r < 0x800 ? 2 : (r < 0x10000 ? 3 : 4));
+    }
+    if (bytes > n) fail(p, 'longer than its bound of $n bytes');
+  }
+
+  /// What Go's `time.Parse(time.RFC3339Nano, s)` accepts: a one- or two-digit
+  /// hour, a fraction after `.` or `,`, and a zone offset up to 24:60, as its
+  /// layout parser allows.
+  void dateTime(String p, String s) {
+    final m = _goTime.firstMatch(s);
+    bool inRange(String? g, int lo, int hi) {
+      final n = int.parse(g!);
+      return lo <= n && n <= hi;
+    }
+
+    final ok =
+        m != null &&
+        inRange(m[2], 1, 12) &&
+        inRange(m[3], 1, _goDaysIn(int.parse(m[2]!), int.parse(m[1]!))) &&
+        inRange(m[4], 0, 23) &&
+        inRange(m[5], 0, 59) &&
+        inRange(m[6], 0, 59) &&
+        (m[7] == null || (inRange(m[8], 0, 24) && inRange(m[9], 0, 60)));
+    if (!ok) fail(p, 'not an RFC 3339 date-time');
+  }
+
+  /// What Go's `base64.StdEncoding.DecodeString` accepts: padded standard
+  /// base64, with CR and LF ignored anywhere.
+  void base64(String p, String s) {
+    final t = s.replaceAll(RegExp('[\r\n]'), '');
+    if (t.length % 4 != 0 || !_goBase64.hasMatch(t)) fail(p, 'not base64');
+  }
+
+  void required(String p, Map<String, Object?> m, List<String> keys) {
+    for (final k in keys) {
+      if (!m.containsKey(k)) fail(at(p, k), 'missing required property');
+    }
+  }
+
+  void unknown(String p, String k) => fail(at(p, k), 'unknown property');
+
+  /// An event type the union does not hold: a failure on send, accepted on
+  /// receive (the union is open, MADR D7).
+  void unknownType(String p, String t) {
+    if (dir == WireDirection.send) {
+      fail(at(p, 'type'), 'unknown event type ${_goQuote(t)}');
+    }
+  }
+
+  /// Accepts the value when any alternative shape (x-mcr-legacy) passes;
+  /// otherwise reports the first shape's violations.
+  void either(List<void Function(_WireChecker)> alts) {
+    List<WireViolation>? first;
+    for (final alt in alts) {
+      final sub = _WireChecker(dir);
+      alt(sub);
+      if (sub.out.isEmpty) return;
+      first ??= sub.out;
+    }
+    out.addAll(first ?? const []);
+  }
+}
+
+final _goTime = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2}):(\d{2})(?:[.,]\d+)?'
+  r'(?:Z|([+-])(\d{2}):(\d{2}))$',
+);
+
+final _goBase64 = RegExp(
+  r'^[A-Za-z0-9+/]*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$',
+);
+
+/// Go's `daysIn`: the proleptic Gregorian calendar, year 0 a leap year.
+int _goDaysIn(int month, int year) {
+  if (month == 2) {
+    final leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    return leap ? 29 : 28;
+  }
+  return const [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+/// Go's `strconv.Quote` for the text a rule quotes. ASCII is escaped exactly as
+/// Go escapes it; of the runes past ASCII, the C1 controls, U+00AD, U+2028,
+/// U+2029 and U+FEFF are escaped and the rest kept, which is Go's answer for
+/// every assigned printable rune.
+String _goQuote(String s) {
+  final b = StringBuffer('"');
+  for (final r in s.runes) {
+    switch (r) {
+      case 0x07:
+        b.write(r'\a');
+      case 0x08:
+        b.write(r'\b');
+      case 0x0c:
+        b.write(r'\f');
+      case 0x0a:
+        b.write(r'\n');
+      case 0x0d:
+        b.write(r'\r');
+      case 0x09:
+        b.write(r'\t');
+      case 0x0b:
+        b.write(r'\v');
+      case 0x22:
+        b.write(r'\"');
+      case 0x5c:
+        b.write(r'\\');
+      default:
+        if (r < 0x20 || r == 0x7f) {
+          b.write(r'\x' + r.toRadixString(16).padLeft(2, '0'));
+        } else if ((r >= 0x80 && r < 0xa0) ||
+            r == 0xad ||
+            r == 0x2028 ||
+            r == 0x2029 ||
+            r == 0xfeff) {
+          b.write(r'\u' + r.toRadixString(16).padLeft(4, '0'));
+        } else {
+          b.writeCharCode(r);
+        }
+    }
+  }
+  b.write('"');
+  return b.toString();
+}
+
+/// Go's `sortedKeys`: a map's keys in UTF-8 byte order, which is code-point
+/// order.
+List<String> _goSortedKeys(Map<String, Object?> m) =>
+    m.keys.toList()..sort(_goKeyOrder);
+
+/// Each $defs entry's checker (AD82).
+const _wireDefCheckers = <String, void Function(_WireChecker, String, Object?)>{
+  'event': _checkEvent,
+  'event.ApprovalItem': _checkEventApprovalItem,
+  'event.Artifact': _checkEventArtifact,
+  'event.AttachmentInfo': _checkEventAttachmentInfo,
+  'event.AvailableCommand': _checkEventAvailableCommand,
+  'event.Capabilities': _checkEventCapabilities,
+  'event.CodexPayload': _checkEventCodexPayload,
+  'event.CollaborationMode': _checkEventCollaborationMode,
+  'event.ConfigOption': _checkEventConfigOption,
+  'event.ConfigOptionValue': _checkEventConfigOptionValue,
+  'event.Event': _checkEventEvent,
+  'event.Goal': _checkEventGoal,
+  'event.PermissionOption': _checkEventPermissionOption,
+  'event.PlanEntry': _checkEventPlanEntry,
+  'event.QuestionItem': _checkEventQuestionItem,
+  'event.RemoteCommand': _checkEventRemoteCommand,
+  'event.SessionCost': _checkEventSessionCost,
+  'event.SessionMode': _checkEventSessionMode,
+  'event.SubagentInfo': _checkEventSubagentInfo,
+  'event.ToolDiff': _checkEventToolDiff,
+  'event.Usage': _checkEventUsage,
+  'picker.ModelInputs': _checkPickerModelInputs,
+  'picker.Option': _checkPickerOption,
+  'picker.ThinkingLevel': _checkPickerThinkingLevel,
+  'protocol.AgentSessionsListPayload': _checkProtocolAgentSessionsListPayload,
+  'protocol.AgentSessionsResultPayload':
+      _checkProtocolAgentSessionsResultPayload,
+  'protocol.AgentsListPayload': _checkProtocolAgentsListPayload,
+  'protocol.AuthCatalogPayload': _checkProtocolAuthCatalogPayload,
+  'protocol.AuthCatalogRequestPayload': _checkProtocolAuthCatalogRequestPayload,
+  'protocol.AuthInputConditionPayload': _checkProtocolAuthInputConditionPayload,
+  'protocol.AuthInputOptionPayload': _checkProtocolAuthInputOptionPayload,
+  'protocol.AuthInputPayload': _checkProtocolAuthInputPayload,
+  'protocol.AuthMethodPayload': _checkProtocolAuthMethodPayload,
+  'protocol.AuthOKPayload': _checkProtocolAuthOKPayload,
+  'protocol.AuthPayload': _checkProtocolAuthPayload,
+  'protocol.AuthResumePayload': _checkProtocolAuthResumePayload,
+  'protocol.Caps': _checkProtocolCaps,
+  'protocol.ClearCredentialPayload': _checkProtocolClearCredentialPayload,
+  'protocol.CodexExecutionReadPayload': _checkProtocolCodexExecutionReadPayload,
+  'protocol.CodexExecutionReadResultPayload':
+      _checkProtocolCodexExecutionReadResultPayload,
+  'protocol.CodexExecutionWritePayload':
+      _checkProtocolCodexExecutionWritePayload,
+  'protocol.CodexExecutionWriteResultPayload':
+      _checkProtocolCodexExecutionWriteResultPayload,
+  'protocol.CodexPermissionsWritePayload':
+      _checkProtocolCodexPermissionsWritePayload,
+  'protocol.CodexSurfaceCaps': _checkProtocolCodexSurfaceCaps,
+  'protocol.CodexTerminalOutputPayload':
+      _checkProtocolCodexTerminalOutputPayload,
+  'protocol.CodexThreadsReadPayload': _checkProtocolCodexThreadsReadPayload,
+  'protocol.CodexThreadsReadResultPayload':
+      _checkProtocolCodexThreadsReadResultPayload,
+  'protocol.CodexThreadsWritePayload': _checkProtocolCodexThreadsWritePayload,
+  'protocol.CodexThreadsWriteResultPayload':
+      _checkProtocolCodexThreadsWriteResultPayload,
+  'protocol.CommandsListPayload': _checkProtocolCommandsListPayload,
+  'protocol.DeviceFlowPayload': _checkProtocolDeviceFlowPayload,
+  'protocol.DeviceFlowResultPayload': _checkProtocolDeviceFlowResultPayload,
+  'protocol.DeviceFlowUpdatePayload': _checkProtocolDeviceFlowUpdatePayload,
+  'protocol.DeviceInfo': _checkProtocolDeviceInfo,
+  'protocol.DevicesListResultPayload': _checkProtocolDevicesListResultPayload,
+  'protocol.Envelope': _checkProtocolEnvelope,
+  'protocol.ErrorPayload': _checkProtocolErrorPayload,
+  'protocol.EventPayload': _checkProtocolEventPayload,
+  'protocol.ModelsListPayload': _checkProtocolModelsListPayload,
+  'protocol.ModelsResultPayload': _checkProtocolModelsResultPayload,
+  'protocol.OAuthCancelPayload': _checkProtocolOAuthCancelPayload,
+  'protocol.PairClaimPayload': _checkProtocolPairClaimPayload,
+  'protocol.PairOKPayload': _checkProtocolPairOKPayload,
+  'protocol.PermissionReceiptPayload': _checkProtocolPermissionReceiptPayload,
+  'protocol.PermissionReceiptRequestPayload':
+      _checkProtocolPermissionReceiptRequestPayload,
+  'protocol.PermissionRespondPayload': _checkProtocolPermissionRespondPayload,
+  'protocol.ProjectsListPayload': _checkProtocolProjectsListPayload,
+  'protocol.ProjectsResultPayload': _checkProtocolProjectsResultPayload,
+  'protocol.PromptAttachment': _checkProtocolPromptAttachment,
+  'protocol.ProviderAuthPayload': _checkProtocolProviderAuthPayload,
+  'protocol.ProviderInfoPayload': _checkProtocolProviderInfoPayload,
+  'protocol.ProvidersPrewarmPayload': _checkProtocolProvidersPrewarmPayload,
+  'protocol.ProvidersResultPayload': _checkProtocolProvidersResultPayload,
+  'protocol.ProvidersSetPrewarmPayload':
+      _checkProtocolProvidersSetPrewarmPayload,
+  'protocol.QuestionRespondPayload': _checkProtocolQuestionRespondPayload,
+  'protocol.ReceiptsListResultPayload': _checkProtocolReceiptsListResultPayload,
+  'protocol.ResumeCaps': _checkProtocolResumeCaps,
+  'protocol.ResumedPayload': _checkProtocolResumedPayload,
+  'protocol.SeqBoundsPayload': _checkProtocolSeqBoundsPayload,
+  'protocol.SessionCreatePayload': _checkProtocolSessionCreatePayload,
+  'protocol.SessionDiagnosticsResultPayload':
+      _checkProtocolSessionDiagnosticsResultPayload,
+  'protocol.SessionDiffPayload': _checkProtocolSessionDiffPayload,
+  'protocol.SessionDiffResultPayload': _checkProtocolSessionDiffResultPayload,
+  'protocol.SessionForkPayload': _checkProtocolSessionForkPayload,
+  'protocol.SessionHistoryPayload': _checkProtocolSessionHistoryPayload,
+  'protocol.SessionHistoryResultPayload':
+      _checkProtocolSessionHistoryResultPayload,
+  'protocol.SessionIDPayload': _checkProtocolSessionIDPayload,
+  'protocol.SessionListResultPayload': _checkProtocolSessionListResultPayload,
+  'protocol.SessionPendingAsksResultPayload':
+      _checkProtocolSessionPendingAsksResultPayload,
+  'protocol.SessionPromptPayload': _checkProtocolSessionPromptPayload,
+  'protocol.SessionRefreshSkillsPayload':
+      _checkProtocolSessionRefreshSkillsPayload,
+  'protocol.SessionReleasePayload': _checkProtocolSessionReleasePayload,
+  'protocol.SessionRenamePayload': _checkProtocolSessionRenamePayload,
+  'protocol.SessionRenameResultPayload':
+      _checkProtocolSessionRenameResultPayload,
+  'protocol.SessionRevertPayload': _checkProtocolSessionRevertPayload,
+  'protocol.SessionSetCollaborationPayload':
+      _checkProtocolSessionSetCollaborationPayload,
+  'protocol.SessionSetConfigPayload': _checkProtocolSessionSetConfigPayload,
+  'protocol.SessionSetModePayload': _checkProtocolSessionSetModePayload,
+  'protocol.SessionSharePayload': _checkProtocolSessionSharePayload,
+  'protocol.SessionShareStateResultPayload':
+      _checkProtocolSessionShareStateResultPayload,
+  'protocol.SessionShellPayload': _checkProtocolSessionShellPayload,
+  'protocol.SessionToolOutputPayload': _checkProtocolSessionToolOutputPayload,
+  'protocol.SessionToolOutputResultPayload':
+      _checkProtocolSessionToolOutputResultPayload,
+  'protocol.SessionUnrevertPayload': _checkProtocolSessionUnrevertPayload,
+  'protocol.SetActiveUpstreamPayload': _checkProtocolSetActiveUpstreamPayload,
+  'protocol.SetCredentialPayload': _checkProtocolSetCredentialPayload,
+  'protocol.StartAuthPayload': _checkProtocolStartAuthPayload,
+  'protocol.UpstreamAuthPayload': _checkProtocolUpstreamAuthPayload,
+  'protocol.WorkspaceListPayload': _checkProtocolWorkspaceListPayload,
+  'protocol.WorkspaceListResultPayload':
+      _checkProtocolWorkspaceListResultPayload,
+  'protocol.WorkspaceReadPayload': _checkProtocolWorkspaceReadPayload,
+  'protocol.WorkspaceReadResultPayload':
+      _checkProtocolWorkspaceReadResultPayload,
+  'protocol.WorkspaceSearchPayload': _checkProtocolWorkspaceSearchPayload,
+  'protocol.WorkspaceSearchResultPayload':
+      _checkProtocolWorkspaceSearchResultPayload,
+  'provider.AgentSessionMeta': _checkProviderAgentSessionMeta,
+  'provider.AgentSessionUsage': _checkProviderAgentSessionUsage,
+  'provider.Diagnostics': _checkProviderDiagnostics,
+  'provider.EnvironmentInfo': _checkProviderEnvironmentInfo,
+  'provider.EnvironmentStatus': _checkProviderEnvironmentStatus,
+  'provider.ExecResult': _checkProviderExecResult,
+  'provider.ExecutionEnvironment': _checkProviderExecutionEnvironment,
+  'provider.ExecutionResult': _checkProviderExecutionResult,
+  'provider.FormatterInfo': _checkProviderFormatterInfo,
+  'provider.LSPStatus': _checkProviderLSPStatus,
+  'provider.MCPServerStatus': _checkProviderMCPServerStatus,
+  'provider.NativeThreadPage': _checkProviderNativeThreadPage,
+  'provider.ProcessInfo': _checkProviderProcessInfo,
+  'provider.Project': _checkProviderProject,
+  'provider.ProjectMeta': _checkProviderProjectMeta,
+  'provider.ProjectPage': _checkProviderProjectPage,
+  'provider.SkillInfo': _checkProviderSkillInfo,
+  'provider.TerminalInfo': _checkProviderTerminalInfo,
+  'provider.TerminalOutput': _checkProviderTerminalOutput,
+  'provider.ThreadDeletePreview': _checkProviderThreadDeletePreview,
+  'provider.ThreadDeleteResult': _checkProviderThreadDeleteResult,
+  'provider.ThreadSection': _checkProviderThreadSection,
+  'provider.ThreadSectionPage': _checkProviderThreadSectionPage,
+  'provider.VCSStatusSummary': _checkProviderVCSStatusSummary,
+  'provider.WorkspaceEntry': _checkProviderWorkspaceEntry,
+  'provider.WorkspaceMatch': _checkProviderWorkspaceMatch,
+  'receipt.ChainLink': _checkReceiptChainLink,
+  'receipt.ResourceDescriptor': _checkReceiptResourceDescriptor,
+  'receipt.Statement': _checkReceiptStatement,
+  'request.Empty': _checkRequestEmpty,
+  'session.Meta': _checkSessionMeta,
+  'session.ReceiptEntry': _checkSessionReceiptEntry,
+  'variant.agent_notice': _checkVariantAgentNotice,
+  'variant.approval_summary': _checkVariantApprovalSummary,
+  'variant.artifact': _checkVariantArtifact,
+  'variant.assistant_message_chunk': _checkVariantAssistantMessageChunk,
+  'variant.available_commands': _checkVariantAvailableCommands,
+  'variant.codex_model_reroute': _checkVariantCodexModelReroute,
+  'variant.codex_model_verification': _checkVariantCodexModelVerification,
+  'variant.codex_progress': _checkVariantCodexProgress,
+  'variant.codex_terminal_interaction': _checkVariantCodexTerminalInteraction,
+  'variant.codex_unsupported_item': _checkVariantCodexUnsupportedItem,
+  'variant.codex_warning': _checkVariantCodexWarning,
+  'variant.collaboration_mode': _checkVariantCollaborationMode,
+  'variant.compaction': _checkVariantCompaction,
+  'variant.diagnostics_changed': _checkVariantDiagnosticsChanged,
+  'variant.engine_result': _checkVariantEngineResult,
+  'variant.error': _checkVariantError,
+  'variant.identified_plan': _checkVariantIdentifiedPlan,
+  'variant.notice': _checkVariantNotice,
+  'variant.permission_request': _checkVariantPermissionRequest,
+  'variant.permission_resolved': _checkVariantPermissionResolved,
+  'variant.plan': _checkVariantPlan,
+  'variant.question_request': _checkVariantQuestionRequest,
+  'variant.question_resolved': _checkVariantQuestionResolved,
+  'variant.remote_commands': _checkVariantRemoteCommands,
+  'variant.session_capabilities': _checkVariantSessionCapabilities,
+  'variant.session_config': _checkVariantSessionConfig,
+  'variant.session_goal': _checkVariantSessionGoal,
+  'variant.session_mode': _checkVariantSessionMode,
+  'variant.session_status': _checkVariantSessionStatus,
+  'variant.session_title': _checkVariantSessionTitle,
+  'variant.subagents': _checkVariantSubagents,
+  'variant.thought_chunk': _checkVariantThoughtChunk,
+  'variant.tool_call': _checkVariantToolCall,
+  'variant.tool_call_update': _checkVariantToolCallUpdate,
+  'variant.transcript_remove': _checkVariantTranscriptRemove,
+  'variant.turn_complete': _checkVariantTurnComplete,
+  'variant.usage_update': _checkVariantUsageUpdate,
+  'variant.user_message': _checkVariantUserMessage,
+};
+
+/// Checks event.
+void _checkEvent(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  final t = switch (m['type']) {
+    final String s => s,
+    _ => '',
+  };
+  switch (t) {
+    case 'agent_notice':
+      _checkVariantAgentNotice(c, p, v);
+    case 'approval_summary':
+      _checkVariantApprovalSummary(c, p, v);
+    case 'artifact':
+      _checkVariantArtifact(c, p, v);
+    case 'assistant_message_chunk':
+      _checkVariantAssistantMessageChunk(c, p, v);
+    case 'available_commands':
+      _checkVariantAvailableCommands(c, p, v);
+    case 'codex_model_reroute':
+      _checkVariantCodexModelReroute(c, p, v);
+    case 'codex_model_verification':
+      _checkVariantCodexModelVerification(c, p, v);
+    case 'codex_progress':
+      _checkVariantCodexProgress(c, p, v);
+    case 'codex_terminal_interaction':
+      _checkVariantCodexTerminalInteraction(c, p, v);
+    case 'codex_unsupported_item':
+      _checkVariantCodexUnsupportedItem(c, p, v);
+    case 'codex_warning':
+      _checkVariantCodexWarning(c, p, v);
+    case 'collaboration_mode':
+      _checkVariantCollaborationMode(c, p, v);
+    case 'compaction':
+      _checkVariantCompaction(c, p, v);
+    case 'diagnostics_changed':
+      _checkVariantDiagnosticsChanged(c, p, v);
+    case 'engine_result':
+      _checkVariantEngineResult(c, p, v);
+    case 'error':
+      _checkVariantError(c, p, v);
+    case 'identified_plan':
+      _checkVariantIdentifiedPlan(c, p, v);
+    case 'notice':
+      _checkVariantNotice(c, p, v);
+    case 'permission_request':
+      _checkVariantPermissionRequest(c, p, v);
+    case 'permission_resolved':
+      _checkVariantPermissionResolved(c, p, v);
+    case 'plan':
+      _checkVariantPlan(c, p, v);
+    case 'question_request':
+      _checkVariantQuestionRequest(c, p, v);
+    case 'question_resolved':
+      _checkVariantQuestionResolved(c, p, v);
+    case 'remote_commands':
+      _checkVariantRemoteCommands(c, p, v);
+    case 'session_capabilities':
+      _checkVariantSessionCapabilities(c, p, v);
+    case 'session_config':
+      _checkVariantSessionConfig(c, p, v);
+    case 'session_goal':
+      _checkVariantSessionGoal(c, p, v);
+    case 'session_mode':
+      _checkVariantSessionMode(c, p, v);
+    case 'session_status':
+      _checkVariantSessionStatus(c, p, v);
+    case 'session_title':
+      _checkVariantSessionTitle(c, p, v);
+    case 'subagents':
+      _checkVariantSubagents(c, p, v);
+    case 'thought_chunk':
+      _checkVariantThoughtChunk(c, p, v);
+    case 'tool_call':
+      _checkVariantToolCall(c, p, v);
+    case 'tool_call_update':
+      _checkVariantToolCallUpdate(c, p, v);
+    case 'transcript_remove':
+      _checkVariantTranscriptRemove(c, p, v);
+    case 'turn_complete':
+      _checkVariantTurnComplete(c, p, v);
+    case 'usage_update':
+      _checkVariantUsageUpdate(c, p, v);
+    case 'user_message':
+      _checkVariantUserMessage(c, p, v);
+    default:
+      c.unknownType(p, t);
+  }
+}
+
+/// Checks event.ApprovalItem.
+void _checkEventApprovalItem(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'detail':
+        c.str(q, x);
+      case 'time':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.Artifact.
+void _checkEventArtifact(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'bytes':
+        c.integer(q, x);
+      case 'data':
+        c.str(q, x);
+      case 'filename':
+        c.str(q, x);
+      case 'mime':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      case 'url':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.AttachmentInfo.
+void _checkEventAttachmentInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'kind':
+        c.str(q, x);
+      case 'mime_type':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.AvailableCommand.
+void _checkEventAvailableCommand(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'description':
+        c.str(q, x);
+      case 'hint':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.Capabilities.
+void _checkEventCapabilities(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audio':
+        c.boolean(q, x);
+      case 'close_session':
+        c.boolean(q, x);
+      case 'embedded_context':
+        c.boolean(q, x);
+      case 'image':
+        c.boolean(q, x);
+      case 'list_sessions':
+        c.boolean(q, x);
+      case 'load_session':
+        c.boolean(q, x);
+      case 'mcp_acp':
+        c.boolean(q, x);
+      case 'mcp_http':
+        c.boolean(q, x);
+      case 'mcp_sse':
+        c.boolean(q, x);
+      case 'share':
+        c.boolean(q, x);
+      case 'share_state':
+        c.boolean(q, x);
+      case 'shell':
+        c.boolean(q, x);
+      case 'skill_refresh':
+        c.boolean(q, x);
+      case 'workspace_read':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.CodexPayload.
+void _checkEventCodexPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'from_model':
+        c.str(q, x);
+      case 'key':
+        c.str(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'reason':
+        c.str(q, x);
+      case 'resolved':
+        c.boolean(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'title':
+        c.str(q, x);
+      case 'to_model':
+        c.str(q, x);
+      case 'values':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.CollaborationMode.
+void _checkEventCollaborationMode(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'description':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.ConfigOption.
+void _checkEventConfigOption(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'bool_value':
+        c.boolean(q, x);
+      case 'category':
+        c.str(q, x);
+      case 'current_value':
+        c.str(q, x);
+      case 'description':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'kind':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const ['select', 'boolean']);
+          }
+        }
+      case 'name':
+        c.str(q, x);
+      case 'values':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventConfigOptionValue(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.ConfigOptionValue.
+void _checkEventConfigOptionValue(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'group':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.Event.
+void _checkEventEvent(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'allow_decline':
+        c.boolean(q, x);
+      case 'approval_group_id':
+        c.str(q, x);
+      case 'approvals':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventApprovalItem(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'approvals_reviewer':
+        c.str(q, x);
+      case 'artifact':
+        _checkEventArtifact(c, q, x);
+      case 'attachments':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventAttachmentInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'capabilities':
+        _checkEventCapabilities(c, q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'collaboration_modes':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventCollaborationMode(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'commands':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventAvailableCommand(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'compaction_error':
+        c.str(q, x);
+      case 'compaction_id':
+        c.str(q, x);
+      case 'compaction_status':
+        c.str(q, x);
+      case 'compaction_summary':
+        c.str(q, x);
+      case 'compaction_truncated':
+        c.boolean(q, x);
+      case 'config_options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventConfigOption(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'current_collaboration_mode_id':
+        c.str(q, x);
+      case 'current_mode_id':
+        c.str(q, x);
+      case 'device_id':
+        c.str(q, x);
+      case 'diffs':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventToolDiff(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'entries':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPlanEntry(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'error':
+        c.str(q, x);
+      case 'error_kind':
+        c.str(q, x);
+      case 'goal':
+        _checkEventGoal(c, q, x);
+      case 'limit_code':
+        c.str(q, x);
+      case 'limit_provider':
+        c.str(q, x);
+      case 'limit_scope':
+        c.str(q, x);
+      case 'limit_window_minutes':
+        c.integer(q, x);
+      case 'modes':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventSessionMode(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'notice_description':
+        c.str(q, x);
+      case 'notice_severity':
+        c.str(q, x);
+      case 'notice_title':
+        c.str(q, x);
+      case 'option_id':
+        c.str(q, x);
+      case 'options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPermissionOption(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'permission_id':
+        c.str(q, x);
+      case 'plan_content':
+        c.str(q, x);
+      case 'plan_id':
+        c.str(q, x);
+      case 'plan_kind':
+        c.str(q, x);
+      case 'plan_removed':
+        c.boolean(q, x);
+      case 'plan_truncated':
+        c.boolean(q, x);
+      case 'question_id':
+        c.str(q, x);
+      case 'questions':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventQuestionItem(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'remote_commands':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventRemoteCommand(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'remove_from_seq':
+        c.integer(q, x);
+      case 'remove_to_seq':
+        c.integer(q, x);
+      case 'remove_turns':
+        c.integer(q, x);
+      case 'replace':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'result_method':
+        c.str(q, x);
+      case 'retry_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'steer_message':
+        c.str(q, x);
+      case 'stop_reason':
+        c.str(q, x);
+      case 'subagents':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventSubagentInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'text':
+        c.str(q, x);
+      case 'timed_out':
+        c.boolean(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'title':
+        c.str(q, x);
+      case 'title_generated':
+        c.boolean(q, x);
+      case 'tool_id':
+        c.str(q, x);
+      case 'tool_kind':
+        c.str(q, x);
+      case 'tool_name':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      case 'type':
+        c.str(q, x);
+      case 'usage':
+        _checkEventUsage(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.Goal.
+void _checkEventGoal(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'objective':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'token_budget':
+        c.integer(q, x);
+      case 'token_usage':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.PermissionOption.
+void _checkEventPermissionOption(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'description':
+        c.str(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'option_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.PlanEntry.
+void _checkEventPlanEntry(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'content':
+        c.str(q, x);
+      case 'priority':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const ['high', 'medium', 'low']);
+          }
+        }
+      case 'status':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const ['pending', 'in_progress', 'completed']);
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.QuestionItem.
+void _checkEventQuestionItem(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'custom':
+        c.boolean(q, x);
+      case 'default':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'format':
+        c.str(q, x);
+      case 'header':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'max':
+        c.number(q, x);
+      case 'max_items':
+        c.integer(q, x);
+      case 'max_length':
+        c.integer(q, x);
+      case 'min':
+        c.number(q, x);
+      case 'min_items':
+        c.integer(q, x);
+      case 'min_length':
+        c.integer(q, x);
+      case 'multiple':
+        c.boolean(q, x);
+      case 'optional':
+        c.boolean(q, x);
+      case 'options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPermissionOption(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'pattern':
+        c.str(q, x);
+      case 'secret':
+        c.boolean(q, x);
+      case 'text':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.RemoteCommand.
+void _checkEventRemoteCommand(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'available':
+        c.boolean(q, x);
+      case 'description':
+        c.str(q, x);
+      case 'hint':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'reason':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.SessionCost.
+void _checkEventSessionCost(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'amount':
+        c.number(q, x);
+      case 'currency':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.SessionMode.
+void _checkEventSessionMode(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'dangerous':
+        c.boolean(q, x);
+      case 'description':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.SubagentInfo.
+void _checkEventSubagentInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'task':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.ToolDiff.
+void _checkEventToolDiff(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'new_text':
+        c.str(q, x);
+      case 'old_text':
+        c.str(q, x);
+      case 'path':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks event.Usage.
+void _checkEventUsage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cache_read':
+        c.integer(q, x);
+      case 'cache_write':
+        c.integer(q, x);
+      case 'cost_usd':
+        c.number(q, x);
+      case 'input':
+        c.integer(q, x);
+      case 'output':
+        c.integer(q, x);
+      case 'reasoning':
+        c.integer(q, x);
+      case 'session_cost':
+        _checkEventSessionCost(c, q, x);
+      case 'size':
+        c.integer(q, x);
+      case 'used':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks picker.ModelInputs.
+void _checkPickerModelInputs(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audio':
+        c.boolean(q, x);
+      case 'image':
+        c.boolean(q, x);
+      case 'pdf':
+        c.boolean(q, x);
+      case 'text':
+        c.boolean(q, x);
+      case 'video':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks picker.Option.
+void _checkPickerOption(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'attachment':
+        c.boolean(q, x);
+      case 'description':
+        c.str(q, x);
+      case 'enabled':
+        c.boolean(q, x);
+      case 'group':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'inputs':
+        _checkPickerModelInputs(c, q, x);
+      case 'label':
+        c.str(q, x);
+      case 'meta':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.str(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'reasoning':
+        c.boolean(q, x);
+      case 'thinking_levels':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkPickerThinkingLevel(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'toolcall':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks picker.ThinkingLevel.
+void _checkPickerThinkingLevel(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'default':
+        c.boolean(q, x);
+      case 'description':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AgentSessionsListPayload.
+void _checkProtocolAgentSessionsListPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AgentSessionsResultPayload.
+void _checkProtocolAgentSessionsResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider':
+        c.str(q, x);
+      case 'sessions':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderAgentSessionMeta(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AgentsListPayload.
+void _checkProtocolAgentsListPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthCatalogPayload.
+void _checkProtocolAuthCatalogPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'offset':
+        c.integer(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'source':
+        c.str(q, x);
+      case 'total':
+        c.integer(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      case 'upstreams':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolUpstreamAuthPayload(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthCatalogRequestPayload.
+void _checkProtocolAuthCatalogRequestPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'limit':
+        c.integer(q, x);
+      case 'offset':
+        c.integer(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'query':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthInputConditionPayload.
+void _checkProtocolAuthInputConditionPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'key':
+        c.str(q, x);
+      case 'op':
+        c.str(q, x);
+      case 'value':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthInputOptionPayload.
+void _checkProtocolAuthInputOptionPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'hint':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      case 'value':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthInputPayload.
+void _checkProtocolAuthInputPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'key':
+        c.str(q, x);
+      case 'message':
+        c.str(q, x);
+      case 'options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolAuthInputOptionPayload(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'placeholder':
+        c.str(q, x);
+      case 'required':
+        c.boolean(q, x);
+      case 'type':
+        c.str(q, x);
+      case 'when':
+        _checkProtocolAuthInputConditionPayload(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthMethodPayload.
+void _checkProtocolAuthMethodPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'available':
+        c.boolean(q, x);
+      case 'configured':
+        c.boolean(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'inputs':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolAuthInputPayload(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'label':
+        c.str(q, x);
+      case 'reason':
+        c.str(q, x);
+      case 'type':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthOKPayload.
+void _checkProtocolAuthOKPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'caps':
+        _checkProtocolCaps(c, q, x);
+      case 'device_id':
+        c.str(q, x);
+      case 'device_name':
+        c.str(q, x);
+      case 'display_name':
+        c.str(q, x);
+      case 'home_dir':
+        c.str(q, x);
+      case 'protocol':
+        c.integer(q, x);
+      case 'resume_failed':
+        c.boolean(q, x);
+      case 'resume_token':
+        c.str(q, x);
+      case 'resumed':
+        _checkProtocolResumedPayload(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthPayload.
+void _checkProtocolAuthPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'codex_surface_version':
+        c.integer(q, x);
+      case 'protocols':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.integer(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'resume':
+        _checkProtocolAuthResumePayload(c, q, x);
+      case 'resume_window_ms':
+        c.integer(q, x);
+      case 'token':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.AuthResumePayload.
+void _checkProtocolAuthResumePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'sessions':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.integer(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'token':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.Caps.
+void _checkProtocolCaps(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'codex_surface':
+        _checkProtocolCodexSurfaceCaps(c, q, x);
+      case 'epoch':
+        c.str(q, x);
+      case 'history_budget_bytes':
+        c.integer(q, x);
+      case 'history_ring':
+        c.integer(q, x);
+      case 'max_frame_bytes':
+        c.integer(q, x);
+      case 'ping_interval_ms':
+        c.integer(q, x);
+      case 'protocol':
+        c.integer(q, x);
+      case 'provider_auth':
+        c.boolean(q, x);
+      case 'provider_auth_transactions':
+        c.boolean(q, x);
+      case 'read_deadline_ms':
+        c.integer(q, x);
+      case 'receipts':
+        c.boolean(q, x);
+      case 'resume':
+        _checkProtocolResumeCaps(c, q, x);
+      case 'tls_resumed':
+        c.boolean(q, x);
+      case 'ws_ping_resets_deadline':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ClearCredentialPayload.
+void _checkProtocolClearCredentialPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'method_id':
+        c.str(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'upstream_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexExecutionReadPayload.
+void _checkProtocolCodexExecutionReadPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'action':
+        c.str(q, x);
+      case 'after_sequence':
+        c.integer(q, x);
+      case 'environment_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'terminal_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexExecutionReadResultPayload.
+void _checkProtocolCodexExecutionReadResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'environment_info':
+        _checkProviderEnvironmentInfo(c, q, x);
+      case 'environment_status':
+        _checkProviderEnvironmentStatus(c, q, x);
+      case 'environments':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderExecutionEnvironment(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'output':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderTerminalOutput(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'sequence_gap':
+        c.boolean(q, x);
+      case 'terminals':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderTerminalInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexExecutionWritePayload.
+void _checkProtocolCodexExecutionWritePayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'action':
+        c.str(q, x);
+      case 'argv':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'close_stdin':
+        c.boolean(q, x);
+      case 'cols':
+        c.integer(q, x);
+      case 'command':
+        c.str(q, x);
+      case 'confirm':
+        c.str(q, x);
+      case 'cwd':
+        c.str(q, x);
+      case 'data_base64':
+        c.str(q, x);
+      case 'disable_environment':
+        c.boolean(q, x);
+      case 'env':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              if (m0[k0] != null) {
+                c.str(c.at(q, k0), m0[k0]);
+              }
+            }
+          }
+        }
+      case 'environment_id':
+        c.str(q, x);
+      case 'output_bytes_cap':
+        c.integer(q, x);
+      case 'permission_profile_id':
+        c.str(q, x);
+      case 'rows':
+        c.integer(q, x);
+      case 'runtime_workspace_roots':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'session_id':
+        c.str(q, x);
+      case 'stream':
+        c.boolean(q, x);
+      case 'terminal_id':
+        c.str(q, x);
+      case 'timeout_ms':
+        c.integer(q, x);
+      case 'tty':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexExecutionWriteResultPayload.
+void _checkProtocolCodexExecutionWriteResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'exec':
+        _checkProviderExecResult(c, q, x);
+      case 'execution':
+        _checkProviderExecutionResult(c, q, x);
+      case 'ok':
+        c.boolean(q, x);
+      case 'process':
+        _checkProviderProcessInfo(c, q, x);
+      case 'stopped':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexPermissionsWritePayload.
+void _checkProtocolCodexPermissionsWritePayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'profile_id':
+        c.str(q, x);
+      case 'reviewer':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexSurfaceCaps.
+void _checkProtocolCodexSurfaceCaps(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'experimental':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'max_binary_chunk_bytes':
+        c.integer(q, x);
+      case 'max_page_size':
+        c.integer(q, x);
+      case 'max_text_bytes':
+        c.integer(q, x);
+      case 'operations':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                c.str(c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'version':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexTerminalOutputPayload.
+void _checkProtocolCodexTerminalOutputPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'output':
+        _checkProviderTerminalOutput(c, q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexThreadsReadPayload.
+void _checkProtocolCodexThreadsReadPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'action':
+        c.str(q, x);
+      case 'archived':
+        c.boolean(q, x);
+      case 'cursor':
+        c.str(q, x);
+      case 'limit':
+        c.integer(q, x);
+      case 'term':
+        c.str(q, x);
+      case 'thread_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexThreadsReadResultPayload.
+void _checkProtocolCodexThreadsReadResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'delete_preview':
+        _checkProviderThreadDeletePreview(c, q, x);
+      case 'projects':
+        _checkProviderProjectPage(c, q, x);
+      case 'sections':
+        _checkProviderThreadSectionPage(c, q, x);
+      case 'threads':
+        _checkProviderNativeThreadPage(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexThreadsWritePayload.
+void _checkProtocolCodexThreadsWritePayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'action':
+        c.str(q, x);
+      case 'appearance_set':
+        c.boolean(q, x);
+      case 'before_id':
+        c.str(q, x);
+      case 'color':
+        c.str(q, x);
+      case 'confirm':
+        c.str(q, x);
+      case 'icon':
+        c.str(q, x);
+      case 'metadata':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.str(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'name':
+        c.str(q, x);
+      case 'project_id':
+        c.str(q, x);
+      case 'project_set':
+        c.boolean(q, x);
+      case 'roots':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'section_id':
+        c.str(q, x);
+      case 'thread_id':
+        c.str(q, x);
+      case 'thread_ids':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CodexThreadsWriteResultPayload.
+void _checkProtocolCodexThreadsWriteResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'delete':
+        _checkProviderThreadDeleteResult(c, q, x);
+      case 'ok':
+        c.boolean(q, x);
+      case 'project':
+        _checkProviderProject(c, q, x);
+      case 'section':
+        _checkProviderThreadSection(c, q, x);
+      case 'thread':
+        _checkProviderAgentSessionMeta(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.CommandsListPayload.
+void _checkProtocolCommandsListPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.DeviceFlowPayload.
+void _checkProtocolDeviceFlowPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'expires_in':
+        c.integer(q, x);
+      case 'flow_id':
+        c.str(q, x);
+      case 'interval':
+        c.integer(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'upstream_id':
+        c.str(q, x);
+      case 'user_code':
+        c.str(q, x);
+      case 'verification_uri':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.DeviceFlowResultPayload.
+void _checkProtocolDeviceFlowResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'backup_state':
+        c.str(q, x);
+      case 'error':
+        c.str(q, x);
+      case 'error_kind':
+        c.str(q, x);
+      case 'flow_id':
+        c.str(q, x);
+      case 'ok':
+        c.boolean(q, x);
+      case 'recovery_available':
+        c.boolean(q, x);
+      case 'retryable':
+        c.boolean(q, x);
+      case 'state':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.DeviceFlowUpdatePayload.
+void _checkProtocolDeviceFlowUpdatePayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'flow_id':
+        c.str(q, x);
+      case 'state':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.DeviceInfo.
+void _checkProtocolDeviceInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'device_id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'self':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.DevicesListResultPayload.
+void _checkProtocolDevicesListResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'devices':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProtocolDeviceInfo(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.Envelope.
+void _checkProtocolEnvelope(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'payload':
+        break;
+      case 'token':
+        c.str(q, x);
+      case 'type':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, false, const [
+              'agent_sessions.list',
+              'agent_sessions.list_result',
+              'agents.list',
+              'agents.list_result',
+              'auth',
+              'auth_error',
+              'auth_ok',
+              'codex.doctor.result',
+              'codex.doctor.run',
+              'codex.execution.read',
+              'codex.execution.read_result',
+              'codex.execution.write',
+              'codex.execution.write_result',
+              'codex.permissions.result',
+              'codex.permissions.write',
+              'codex.runtime.read',
+              'codex.runtime.result',
+              'codex.terminal.output',
+              'codex.threads.read',
+              'codex.threads.read_result',
+              'codex.threads.write',
+              'codex.threads.write_result',
+              'commands.list',
+              'commands.list_result',
+              'devices.list',
+              'devices.list_result',
+              'error',
+              'event',
+              'models.list',
+              'models.list_result',
+              'oauth.cancel',
+              'oauth.device_flow',
+              'oauth.device_flow_result',
+              'oauth.device_flow_update',
+              'ok',
+              'pair.claim',
+              'pair_error',
+              'pair_ok',
+              'permission.receipt',
+              'permission.receipt_request',
+              'permission.respond',
+              'ping',
+              'pong',
+              'projects.list',
+              'projects.list_result',
+              'provider.auth_catalog',
+              'provider.auth_catalog_result',
+              'provider.auth_status',
+              'provider.clear_credential',
+              'provider.set_active_upstream',
+              'provider.set_credential',
+              'provider.start_auth',
+              'providers.list',
+              'providers.list_result',
+              'providers.prewarm',
+              'providers.set_prewarm',
+              'question.respond',
+              'receipts.list',
+              'receipts.list_result',
+              'session.cancel',
+              'session.claim',
+              'session.close',
+              'session.create',
+              'session.created',
+              'session.delete',
+              'session.diagnostics',
+              'session.diagnostics_result',
+              'session.diff',
+              'session.diff_result',
+              'session.fork',
+              'session.history',
+              'session.history_result',
+              'session.list',
+              'session.list_result',
+              'session.pending_asks',
+              'session.pending_asks_result',
+              'session.prompt',
+              'session.refresh_skills',
+              'session.release',
+              'session.rename',
+              'session.rename_result',
+              'session.revert',
+              'session.set_collaboration_mode',
+              'session.set_config_option',
+              'session.set_mode',
+              'session.share',
+              'session.share_result',
+              'session.share_state',
+              'session.share_state_result',
+              'session.shell',
+              'session.tool_output',
+              'session.tool_output_result',
+              'session.unrevert',
+              'session.unshare',
+              'workspace.list',
+              'workspace.list_result',
+              'workspace.read',
+              'workspace.read_result',
+              'workspace.search',
+              'workspace.search_result',
+            ]);
+          }
+        }
+      case 'v':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ErrorPayload.
+void _checkProtocolErrorPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'code':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, false, const [
+              'agent_sessions_list_failed',
+              'already_authed',
+              'auth_failed',
+              'bad_agent',
+              'bad_json',
+              'bad_payload',
+              'bad_version',
+              'binary_content',
+              'client_key_mismatch',
+              'client_key_required',
+              'codex_execution_read_failed',
+              'codex_execution_write_failed',
+              'codex_threads_read_failed',
+              'codex_threads_write_failed',
+              'collaboration_mode_invalid',
+              'collaboration_mode_unsupported',
+              'config_write_failed',
+              'confirm_required',
+              'create_failed',
+              'credential_conflict',
+              'credential_failed',
+              'credential_not_accepted',
+              'deadline_exceeded',
+              'devices_list_failed',
+              'diagnostic_failed',
+              'engine_unavailable',
+              'expired',
+              'instance_busy',
+              'invalid_code',
+              'invalid_command',
+              'invalid_key',
+              'invalid_path',
+              'invalid_query',
+              'invalid_token',
+              'method_unsupported',
+              'native_unavailable',
+              'not_found',
+              'outcome_unknown',
+              'path_escape',
+              'path_symlink',
+              'permission_denied',
+              'permission_failed',
+              'persist_failed',
+              'projects_list_failed',
+              'provider_auth_busy',
+              'provider_busy',
+              'provider_not_ready',
+              'provider_unavailable',
+              'question_failed',
+              'question_invalid',
+              'rate_limited',
+              'receipts_list_failed',
+              'recovery_required',
+              'result_too_large',
+              'retry_no_result',
+              'session_cancel_failed',
+              'session_cancel_timeout',
+              'session_claim_failed',
+              'session_close_failed',
+              'session_create_failed',
+              'session_delete_failed',
+              'session_diagnostics_failed',
+              'session_diff_failed',
+              'session_forbidden',
+              'session_fork_failed',
+              'session_history_failed',
+              'session_limit',
+              'session_list_failed',
+              'session_not_live',
+              'session_not_released',
+              'session_prompt_failed',
+              'session_refresh_skills_failed',
+              'session_release_failed',
+              'session_rename_failed',
+              'session_revert_failed',
+              'session_set_config_failed',
+              'session_set_mode_failed',
+              'session_share_failed',
+              'session_shell_failed',
+              'session_unrevert_failed',
+              'set_collaboration_mode_failed',
+              'share_disabled',
+              'shell_disabled',
+              'shutting_down',
+              'too_many_sign_ins',
+              'tool_output_not_found',
+              'turn_busy',
+              'unauthorized',
+              'unavailable',
+              'unknown_provider',
+              'unknown_type',
+              'unsupported',
+              'unsupported_backend',
+              'workspace_failed',
+            ]);
+          }
+        }
+      case 'message':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.EventPayload.
+void _checkProtocolEventPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'event':
+        _checkEventEvent(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ModelsListPayload.
+void _checkProtocolModelsListPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'model_provider':
+        c.str(q, x);
+      case 'provider':
+        c.str(q, x);
+      case 'scope':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ModelsResultPayload.
+void _checkProtocolModelsResultPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'allow_custom':
+        c.boolean(q, x);
+      case 'default_ids':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'kind':
+        c.str(q, x);
+      case 'max_select':
+        c.integer(q, x);
+      case 'min_select':
+        c.integer(q, x);
+      case 'model_provider':
+        c.str(q, x);
+      case 'options':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkPickerOption(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'provider':
+        c.str(q, x);
+      case 'source':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.OAuthCancelPayload.
+void _checkProtocolOAuthCancelPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'flow_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PairClaimPayload.
+void _checkProtocolPairClaimPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'code':
+        c.str(q, x);
+      case 'codex_surface_version':
+        c.integer(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'protocols':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.integer(c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PairOKPayload.
+void _checkProtocolPairOKPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'caps':
+        _checkProtocolCaps(c, q, x);
+      case 'device_id':
+        c.str(q, x);
+      case 'device_name':
+        c.str(q, x);
+      case 'display_name':
+        c.str(q, x);
+      case 'protocol':
+        c.integer(q, x);
+      case 'token':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PermissionReceiptPayload.
+void _checkProtocolPermissionReceiptPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'jws':
+        c.str(q, x);
+      case 'permission_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PermissionReceiptRequestPayload.
+void _checkProtocolPermissionReceiptRequestPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'permission_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'statement':
+        break;
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PermissionRespondPayload.
+void _checkProtocolPermissionRespondPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cancelled':
+        c.boolean(q, x);
+      case 'option_id':
+        c.str(q, x);
+      case 'permission_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProjectsListPayload.
+void _checkProtocolProjectsListPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProjectsResultPayload.
+void _checkProtocolProjectsResultPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'projects':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderProjectMeta(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'provider':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.PromptAttachment.
+void _checkProtocolPromptAttachment(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'data':
+        c.str(q, x);
+      case 'filename':
+        c.str(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'mime_type':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProviderAuthPayload.
+void _checkProtocolProviderAuthPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'active_upstream':
+        c.str(q, x);
+      case 'backup_state':
+        c.str(q, x);
+      case 'recovery_available':
+        c.boolean(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'upstream_switch_unsupported':
+        c.boolean(q, x);
+      case 'upstreams':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolUpstreamAuthPayload(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProviderInfoPayload.
+void _checkProtocolProviderInfoPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'auth':
+        _checkProtocolProviderAuthPayload(c, q, x);
+      case 'id':
+        c.str(q, x);
+      case 'prewarm':
+        c.boolean(q, x);
+      case 'ready':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProvidersPrewarmPayload.
+void _checkProtocolProvidersPrewarmPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'engine':
+        c.str(q, x);
+      case 'prewarm':
+        c.boolean(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProvidersResultPayload.
+void _checkProtocolProvidersResultPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'providers':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProtocolProviderInfoPayload(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ProvidersSetPrewarmPayload.
+void _checkProtocolProvidersSetPrewarmPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'prewarm':
+        c.boolean(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.QuestionRespondPayload.
+void _checkProtocolQuestionRespondPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'answers':
+        c.either([
+          (c) {
+            {
+              final m1 = c.object(q, x);
+              if (m1 != null) {
+                for (final k1 in _goSortedKeys(m1)) {
+                  {
+                    final a2 = c.array(c.at(q, k1), m1[k1]);
+                    if (a2 != null) {
+                      for (var i2 = 0; i2 < a2.length; i2++) {
+                        final e2 = a2[i2];
+                        c.str(c.index(c.at(q, k1), i2), e2);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          (c) {
+            {
+              final a1 = c.array(q, x);
+              if (a1 != null) {
+                for (var i1 = 0; i1 < a1.length; i1++) {
+                  final e1 = a1[i1];
+                  {
+                    final a2 = c.array(c.index(q, i1), e1);
+                    if (a2 != null) {
+                      for (var i2 = 0; i2 < a2.length; i2++) {
+                        final e2 = a2[i2];
+                        c.str(c.index(c.index(q, i1), i2), e2);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+        ]);
+      case 'cancelled':
+        c.boolean(q, x);
+      case 'declined':
+        c.boolean(q, x);
+      case 'question_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ReceiptsListResultPayload.
+void _checkProtocolReceiptsListResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'entries':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkSessionReceiptEntry(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ResumeCaps.
+void _checkProtocolResumeCaps(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'window_ms':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.ResumedPayload.
+void _checkProtocolResumedPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'sessions':
+        if (x != null) {
+          {
+            final m0 = c.object(q, x);
+            if (m0 != null) {
+              for (final k0 in _goSortedKeys(m0)) {
+                _checkProtocolSeqBoundsPayload(c, c.at(q, k0), m0[k0]);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SeqBoundsPayload.
+void _checkProtocolSeqBoundsPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'first_seq':
+        c.integer(q, x);
+      case 'latest_seq':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionCreatePayload.
+void _checkProtocolSessionCreatePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent':
+        c.str(q, x);
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'approvals_reviewer':
+        c.str(q, x);
+      case 'cwd':
+        c.str(q, x);
+      case 'model':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'permission_profile_id':
+        c.str(q, x);
+      case 'provider':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'thinking_level':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionDiagnosticsResultPayload.
+void _checkProtocolSessionDiagnosticsResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'diagnostics':
+        _checkProviderDiagnostics(c, q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionDiffPayload.
+void _checkProtocolSessionDiffPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'message_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionDiffResultPayload.
+void _checkProtocolSessionDiffResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'base_sha':
+        c.str(q, x);
+      case 'scope':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'summary':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionForkPayload.
+void _checkProtocolSessionForkPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'last_turn_id':
+        c.str(q, x);
+      case 'message_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionHistoryPayload.
+void _checkProtocolSessionHistoryPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'before_seq':
+        c.integer(q, x);
+      case 'limit':
+        c.integer(q, x);
+      case 'newest':
+        c.boolean(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'since_seq':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionHistoryResultPayload.
+void _checkProtocolSessionHistoryResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'events':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkEventEvent(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'first_seq':
+        c.integer(q, x);
+      case 'latest_seq':
+        c.integer(q, x);
+      case 'next_since_seq':
+        c.integer(q, x);
+      case 'prev_before_seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionIDPayload.
+void _checkProtocolSessionIDPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionListResultPayload.
+void _checkProtocolSessionListResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'complete':
+        c.boolean(q, x);
+      case 'degraded':
+        c.boolean(q, x);
+      case 'epoch':
+        c.str(q, x);
+      case 'seqs':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              _checkProtocolSeqBoundsPayload(c, c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'sessions':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkSessionMeta(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'skipped':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionPendingAsksResultPayload.
+void _checkProtocolSessionPendingAsksResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'events':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkEventEvent(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionPromptPayload.
+void _checkProtocolSessionPromptPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'attachments':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolPromptAttachment(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionRefreshSkillsPayload.
+void _checkProtocolSessionRefreshSkillsPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionReleasePayload.
+void _checkProtocolSessionReleasePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      case 'to_device_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionRenamePayload.
+void _checkProtocolSessionRenamePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'name':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionRenameResultPayload.
+void _checkProtocolSessionRenameResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session':
+        _checkSessionMeta(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionRevertPayload.
+void _checkProtocolSessionRevertPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'message_id':
+        c.str(q, x);
+      case 'part_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionSetCollaborationPayload.
+void _checkProtocolSessionSetCollaborationPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'mode_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionSetConfigPayload.
+void _checkProtocolSessionSetConfigPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'kind':
+        c.str(q, x);
+      case 'option_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'value':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionSetModePayload.
+void _checkProtocolSessionSetModePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'mode_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionSharePayload.
+void _checkProtocolSessionSharePayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionShareStateResultPayload.
+void _checkProtocolSessionShareStateResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'disabled':
+        c.boolean(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'shared':
+        c.boolean(q, x);
+      case 'url':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionShellPayload.
+void _checkProtocolSessionShellPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'command':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionToolOutputPayload.
+void _checkProtocolSessionToolOutputPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      case 'tool_call_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionToolOutputResultPayload.
+void _checkProtocolSessionToolOutputResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'diffs':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventToolDiff(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'tool_call_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SessionUnrevertPayload.
+void _checkProtocolSessionUnrevertPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SetActiveUpstreamPayload.
+void _checkProtocolSetActiveUpstreamPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'provider_id':
+        c.str(q, x);
+      case 'upstream_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SetCredentialPayload.
+void _checkProtocolSetCredentialPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'inputs':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.str(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'method_id':
+        c.str(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'secret':
+        c.str(q, x);
+      case 'upstream_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.StartAuthPayload.
+void _checkProtocolStartAuthPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'inputs':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.str(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'method_id':
+        c.str(q, x);
+      case 'provider_id':
+        c.str(q, x);
+      case 'upstream_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.UpstreamAuthPayload.
+void _checkProtocolUpstreamAuthPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      case 'methods':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProtocolAuthMethodPayload(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'status':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceListPayload.
+void _checkProtocolWorkspaceListPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'path':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceListResultPayload.
+void _checkProtocolWorkspaceListResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'entries':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderWorkspaceEntry(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'path':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceReadPayload.
+void _checkProtocolWorkspaceReadPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'path':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceReadResultPayload.
+void _checkProtocolWorkspaceReadResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'bytes':
+        c.integer(q, x);
+      case 'path':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceSearchPayload.
+void _checkProtocolWorkspaceSearchPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'kind':
+        c.str(q, x);
+      case 'query':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.WorkspaceSearchResultPayload.
+void _checkProtocolWorkspaceSearchResultPayload(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cap':
+        c.integer(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'matches':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderWorkspaceMatch(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'session_id':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.AgentSessionMeta.
+void _checkProviderAgentSessionMeta(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent':
+        c.str(q, x);
+      case 'aggregate':
+        _checkProviderAgentSessionUsage(c, q, x);
+      case 'archived':
+        c.boolean(q, x);
+      case 'created_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'cwd':
+        c.str(q, x);
+      case 'forked_from_id':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'loaded':
+        c.boolean(q, x);
+      case 'model_id':
+        c.str(q, x);
+      case 'native_status':
+        c.str(q, x);
+      case 'parent_thread_id':
+        c.str(q, x);
+      case 'pinned':
+        c.boolean(q, x);
+      case 'preview':
+        c.str(q, x);
+      case 'project_id':
+        c.str(q, x);
+      case 'section_color':
+        c.str(q, x);
+      case 'section_icon':
+        c.str(q, x);
+      case 'section_id':
+        c.str(q, x);
+      case 'section_name':
+        c.str(q, x);
+      case 'source':
+        c.str(q, x);
+      case 'thinking_level':
+        c.str(q, x);
+      case 'thinking_mutability':
+        c.str(q, x);
+      case 'title':
+        c.str(q, x);
+      case 'updated_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.AgentSessionUsage.
+void _checkProviderAgentSessionUsage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cache_read':
+        c.integer(q, x);
+      case 'cache_write':
+        c.integer(q, x);
+      case 'cost_usd':
+        c.number(q, x);
+      case 'input':
+        c.integer(q, x);
+      case 'output':
+        c.integer(q, x);
+      case 'reasoning':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.Diagnostics.
+void _checkProviderDiagnostics(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'branch':
+        c.str(q, x);
+      case 'default_branch':
+        c.str(q, x);
+      case 'formatters':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderFormatterInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'lsp':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderLSPStatus(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'mcp':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderMCPServerStatus(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'skills':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkProviderSkillInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'vcs':
+        _checkProviderVCSStatusSummary(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.EnvironmentInfo.
+void _checkProviderEnvironmentInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cwd':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'shell_name':
+        c.str(q, x);
+      case 'shell_path':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.EnvironmentStatus.
+void _checkProviderEnvironmentStatus(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'error':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ExecResult.
+void _checkProviderExecResult(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audit_class':
+        c.str(q, x);
+      case 'exit_code':
+        c.integer(q, x);
+      case 'label':
+        c.str(q, x);
+      case 'stderr':
+        c.str(q, x);
+      case 'stdout':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ExecutionEnvironment.
+void _checkProviderExecutionEnvironment(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'runtime_workspace_roots':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ExecutionResult.
+void _checkProviderExecutionResult(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audit_class':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      case 'started':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.FormatterInfo.
+void _checkProviderFormatterInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'enabled':
+        c.boolean(q, x);
+      case 'extensions':
+        c.integer(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.LSPStatus.
+void _checkProviderLSPStatus(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'name':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.MCPServerStatus.
+void _checkProviderMCPServerStatus(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'name':
+        c.str(q, x);
+      case 'state':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.NativeThreadPage.
+void _checkProviderNativeThreadPage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'backwards_cursor':
+        c.str(q, x);
+      case 'limit':
+        c.integer(q, x);
+      case 'next_cursor':
+        c.str(q, x);
+      case 'source':
+        c.str(q, x);
+      case 'threads':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderAgentSessionMeta(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ProcessInfo.
+void _checkProviderProcessInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audit_class':
+        c.str(q, x);
+      case 'generation':
+        c.integer(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.Project.
+void _checkProviderProject(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'created_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'id':
+        c.str(q, x);
+      case 'metadata':
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              c.str(c.at(q, k0), m0[k0]);
+            }
+          }
+        }
+      case 'name':
+        c.str(q, x);
+      case 'position':
+        c.integer(q, x);
+      case 'roots':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                c.str(c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'updated_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ProjectMeta.
+void _checkProviderProjectMeta(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'worktree':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ProjectPage.
+void _checkProviderProjectPage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'limit':
+        c.integer(q, x);
+      case 'next_cursor':
+        c.str(q, x);
+      case 'projects':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderProject(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'truncated':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.SkillInfo.
+void _checkProviderSkillInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'description':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.TerminalInfo.
+void _checkProviderTerminalInfo(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'audit_class':
+        c.str(q, x);
+      case 'command':
+        c.str(q, x);
+      case 'cwd':
+        c.str(q, x);
+      case 'exit_code':
+        c.integer(q, x);
+      case 'generation':
+        c.integer(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'kind':
+        c.str(q, x);
+      case 'label':
+        c.str(q, x);
+      case 'native':
+        c.boolean(q, x);
+      case 'running':
+        c.boolean(q, x);
+      case 'thread_id':
+        c.str(q, x);
+      case 'tty':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.TerminalOutput.
+void _checkProviderTerminalOutput(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'cap_reached':
+        c.boolean(q, x);
+      case 'data':
+        if (x != null) {
+          {
+            final s = c.str(q, x);
+            if (s != null) {
+              c.base64(q, s);
+            }
+          }
+        }
+      case 'sequence':
+        c.integer(q, x);
+      case 'stream':
+        c.str(q, x);
+      case 'terminal_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ThreadDeletePreview.
+void _checkProviderThreadDeletePreview(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'descendant_ids':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                c.str(c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      case 'has_loaded_descendants':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ThreadDeleteResult.
+void _checkProviderThreadDeleteResult(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'deleted':
+        c.boolean(q, x);
+      case 'descendant_ids':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'failed_descendant_ids':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'partial':
+        c.boolean(q, x);
+      case 'reconciled':
+        c.boolean(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ThreadSection.
+void _checkProviderThreadSection(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'color':
+        c.str(q, x);
+      case 'icon':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.ThreadSectionPage.
+void _checkProviderThreadSectionPage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'next_cursor':
+        c.str(q, x);
+      case 'sections':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkProviderThreadSection(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.VCSStatusSummary.
+void _checkProviderVCSStatusSummary(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'added':
+        c.integer(q, x);
+      case 'additions':
+        c.integer(q, x);
+      case 'deleted':
+        c.integer(q, x);
+      case 'deletions':
+        c.integer(q, x);
+      case 'modified':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.WorkspaceEntry.
+void _checkProviderWorkspaceEntry(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'dir':
+        c.boolean(q, x);
+      case 'ignored':
+        c.boolean(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'path':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks provider.WorkspaceMatch.
+void _checkProviderWorkspaceMatch(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'column':
+        c.integer(q, x);
+      case 'line':
+        c.integer(q, x);
+      case 'path':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks receipt.ChainLink.
+void _checkReceiptChainLink(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'prev_sha256':
+        if (x != null) {
+          c.str(q, x);
+        }
+      case 'scope':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks receipt.ResourceDescriptor.
+void _checkReceiptResourceDescriptor(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'digest':
+        if (x != null) {
+          {
+            final m0 = c.object(q, x);
+            if (m0 != null) {
+              for (final k0 in _goSortedKeys(m0)) {
+                c.str(c.at(q, k0), m0[k0]);
+              }
+            }
+          }
+        }
+      case 'name':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks receipt.Statement.
+void _checkReceiptStatement(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case '_type':
+        c.str(q, x);
+      case 'chain':
+        _checkReceiptChainLink(c, q, x);
+      case 'predicate':
+        break;
+      case 'predicateType':
+        c.str(q, x);
+      case 'subject':
+        if (x != null) {
+          {
+            final a0 = c.array(q, x);
+            if (a0 != null) {
+              for (var i0 = 0; i0 < a0.length; i0++) {
+                final e0 = a0[i0];
+                _checkReceiptResourceDescriptor(c, c.index(q, i0), e0);
+              }
+            }
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks request.Empty.
+void _checkRequestEmpty(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    c.unknown(p, k);
+  }
+}
+
+/// Checks session.Meta.
+void _checkSessionMeta(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_aliases':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              c.str(c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'approvals_reviewer':
+        c.str(q, x);
+      case 'cached_tokens':
+        c.integer(q, x);
+      case 'collaboration_mode_id':
+        c.str(q, x);
+      case 'created_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'cwd':
+        c.str(q, x);
+      case 'handoff_nonce':
+        c.str(q, x);
+      case 'id':
+        c.str(q, x);
+      case 'input_tokens':
+        c.integer(q, x);
+      case 'last_seq':
+        c.integer(q, x);
+      case 'live':
+        c.boolean(q, x);
+      case 'mode_id':
+        c.str(q, x);
+      case 'model':
+        c.str(q, x);
+      case 'name':
+        c.str(q, x);
+      case 'name_source':
+        c.str(q, x);
+      case 'output_tokens':
+        c.integer(q, x);
+      case 'owner_device_id':
+        c.str(q, x);
+      case 'pending_handoff_to':
+        c.str(q, x);
+      case 'permission_profile_id':
+        c.str(q, x);
+      case 'personality':
+        c.str(q, x);
+      case 'provider':
+        c.str(q, x);
+      case 'service_tier':
+        c.str(q, x);
+      case 'session_cost':
+        _checkEventSessionCost(c, q, x);
+      case 'status':
+        c.str(q, x);
+      case 'thinking_level':
+        c.str(q, x);
+      case 'thinking_mutability':
+        c.str(q, x);
+      case 'turns':
+        c.integer(q, x);
+      case 'updated_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks session.ReceiptEntry.
+void _checkSessionReceiptEntry(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'jws':
+        c.str(q, x);
+      case 'statement':
+        _checkReceiptStatement(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.agent_notice.
+void _checkVariantAgentNotice(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'notice_description':
+        c.str(q, x);
+      case 'notice_severity':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const ['info', 'warning', 'error']);
+          }
+        }
+      case 'notice_title':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'agent_notice');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.approval_summary.
+void _checkVariantApprovalSummary(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'approval_group_id':
+        c.str(q, x);
+      case 'approvals':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventApprovalItem(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'approval_summary');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.artifact.
+void _checkVariantArtifact(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'artifact':
+        _checkEventArtifact(c, q, x);
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'artifact');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.assistant_message_chunk.
+void _checkVariantAssistantMessageChunk(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'replace':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'type':
+        c.constant(q, x, 'assistant_message_chunk');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.available_commands.
+void _checkVariantAvailableCommands(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'commands':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventAvailableCommand(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'available_commands');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_model_reroute.
+void _checkVariantCodexModelReroute(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_model_reroute');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_model_verification.
+void _checkVariantCodexModelVerification(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_model_verification');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_progress.
+void _checkVariantCodexProgress(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_progress');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_terminal_interaction.
+void _checkVariantCodexTerminalInteraction(
+  _WireChecker c,
+  String p,
+  Object? v,
+) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_terminal_interaction');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_unsupported_item.
+void _checkVariantCodexUnsupportedItem(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_unsupported_item');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.codex_warning.
+void _checkVariantCodexWarning(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'codex':
+        _checkEventCodexPayload(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'codex_warning');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.collaboration_mode.
+void _checkVariantCollaborationMode(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'collaboration_modes':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventCollaborationMode(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'current_collaboration_mode_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'collaboration_mode');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.compaction.
+void _checkVariantCompaction(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'compaction_error':
+        c.str(q, x);
+      case 'compaction_id':
+        c.str(q, x);
+      case 'compaction_status':
+        c.str(q, x);
+      case 'compaction_summary':
+        c.str(q, x);
+      case 'compaction_truncated':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'compaction');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.diagnostics_changed.
+void _checkVariantDiagnosticsChanged(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'diagnostics_changed');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.engine_result.
+void _checkVariantEngineResult(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'result_method':
+        c.str(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'engine_result');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.error.
+void _checkVariantError(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'error':
+        c.str(q, x);
+      case 'error_kind':
+        c.str(q, x);
+      case 'limit_code':
+        c.str(q, x);
+      case 'limit_provider':
+        c.str(q, x);
+      case 'limit_scope':
+        c.str(q, x);
+      case 'limit_window_minutes':
+        c.integer(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'retry_at':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'steer_message':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'error');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.identified_plan.
+void _checkVariantIdentifiedPlan(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'entries':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPlanEntry(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'plan_content':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.bound(q, s, 32768);
+          }
+        }
+      case 'plan_id':
+        c.str(q, x);
+      case 'plan_kind':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const ['items', 'markdown']);
+          }
+        }
+      case 'plan_removed':
+        c.boolean(q, x);
+      case 'plan_truncated':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'identified_plan');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.notice.
+void _checkVariantNotice(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'notice');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.permission_request.
+void _checkVariantPermissionRequest(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPermissionOption(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'permission_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'tool_name':
+        c.str(q, x);
+      case 'type':
+        c.constant(q, x, 'permission_request');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.permission_resolved.
+void _checkVariantPermissionResolved(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'device_id':
+        c.str(q, x);
+      case 'option_id':
+        c.str(q, x);
+      case 'permission_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'timed_out':
+        c.boolean(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'permission_resolved');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.plan.
+void _checkVariantPlan(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'entries':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventPlanEntry(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'plan');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.question_request.
+void _checkVariantQuestionRequest(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'allow_decline':
+        c.boolean(q, x);
+      case 'question_id':
+        c.str(q, x);
+      case 'questions':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventQuestionItem(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'type':
+        c.constant(q, x, 'question_request');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.question_resolved.
+void _checkVariantQuestionResolved(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'question_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'timed_out':
+        c.boolean(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'question_resolved');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.remote_commands.
+void _checkVariantRemoteCommands(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'remote_commands':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventRemoteCommand(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'remote_commands');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_capabilities.
+void _checkVariantSessionCapabilities(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'capabilities':
+        _checkEventCapabilities(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'session_capabilities');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_config.
+void _checkVariantSessionConfig(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'config_options':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventConfigOption(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'session_config');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_goal.
+void _checkVariantSessionGoal(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'goal':
+        _checkEventGoal(c, q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'session_goal');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_mode.
+void _checkVariantSessionMode(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'approvals_reviewer':
+        c.str(q, x);
+      case 'current_mode_id':
+        c.str(q, x);
+      case 'modes':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventSessionMode(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'session_mode');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_status.
+void _checkVariantSessionStatus(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'session_status');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.session_title.
+void _checkVariantSessionTitle(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'title':
+        c.str(q, x);
+      case 'title_generated':
+        c.boolean(q, x);
+      case 'type':
+        c.constant(q, x, 'session_title');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.subagents.
+void _checkVariantSubagents(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'subagents':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventSubagentInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'subagents');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.thought_chunk.
+void _checkVariantThoughtChunk(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'replace':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'type':
+        c.constant(q, x, 'thought_chunk');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.tool_call.
+void _checkVariantToolCall(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'diffs':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventToolDiff(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const [
+              'pending',
+              'running',
+              'completed',
+              'failed',
+            ]);
+          }
+        }
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'tool_kind':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const [
+              'read',
+              'edit',
+              'delete',
+              'move',
+              'search',
+              'execute',
+              'think',
+              'fetch',
+              'switch_mode',
+              'other',
+            ]);
+          }
+        }
+      case 'tool_name':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      case 'type':
+        c.constant(q, x, 'tool_call');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.tool_call_update.
+void _checkVariantToolCallUpdate(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'diffs':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventToolDiff(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const [
+              'pending',
+              'running',
+              'completed',
+              'failed',
+            ]);
+          }
+        }
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'tool_kind':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, true, const [
+              'read',
+              'edit',
+              'delete',
+              'move',
+              'search',
+              'execute',
+              'think',
+              'fetch',
+              'switch_mode',
+              'other',
+            ]);
+          }
+        }
+      case 'tool_name':
+        c.str(q, x);
+      case 'truncated':
+        c.boolean(q, x);
+      case 'type':
+        c.constant(q, x, 'tool_call_update');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.transcript_remove.
+void _checkVariantTranscriptRemove(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'remove_from_seq':
+        c.integer(q, x);
+      case 'remove_to_seq':
+        c.integer(q, x);
+      case 'remove_turns':
+        c.integer(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'transcript_remove');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.turn_complete.
+void _checkVariantTurnComplete(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'status':
+        c.str(q, x);
+      case 'stop_reason':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'turn_complete');
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.usage_update.
+void _checkVariantUsageUpdate(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'type':
+        c.constant(q, x, 'usage_update');
+      case 'usage':
+        _checkEventUsage(c, q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks variant.user_message.
+void _checkVariantUserMessage(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id', 'timestamp', 'type']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'agent_session_id':
+        c.str(q, x);
+      case 'attachments':
+        {
+          final a0 = c.array(q, x);
+          if (a0 != null) {
+            for (var i0 = 0; i0 < a0.length; i0++) {
+              final e0 = a0[i0];
+              _checkEventAttachmentInfo(c, c.index(q, i0), e0);
+            }
+          }
+        }
+      case 'native_message_id':
+        c.str(q, x);
+      case 'native_part_id':
+        c.str(q, x);
+      case 'replace':
+        c.boolean(q, x);
+      case 'replay':
+        c.boolean(q, x);
+      case 'seq':
+        c.integer(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'text':
+        c.str(q, x);
+      case 'timestamp':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.dateTime(q, s);
+          }
+        }
+      case 'tool_id':
+        c.str(q, x);
+      case 'type':
+        c.constant(q, x, 'user_message');
+      default:
+        c.unknown(p, k);
+    }
+  }
 }

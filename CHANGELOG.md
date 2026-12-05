@@ -9,6 +9,20 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- The daemon checks each request it receives against the wire schema. A request that does not match is still handled
+  exactly as before. The daemon logs at most one warning per request, naming its type and the first field that does
+  not match, and at most once a minute for each. Its count of mismatches is bounded, whatever a client sends. A debug
+  build (`make debug`) also checks each event it sends, and logs one that does not match as an error. A saved
+  transcript event that does not match is kept, with one warning for the file each time the daemon runs. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (AD6, Amendments Y, Z and AA).
+- A debug or profile build of the phone checks each event and reply it receives against the wire schema. The Recent
+  errors screen shows one line with the number of mismatches and the most frequent type and field, kept current while
+  the screen is open; the first mismatch of each is also listed there. Nothing is dropped. A release build does not
+  check. See the same record (AD83, AD92).
+
 ### Changed
 
 - The phone keeps any event of a type it knows when one of the event's fields has an unexpected type: that field is

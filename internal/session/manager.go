@@ -30,6 +30,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/picker"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/receipt"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // Names this package repeats (MADR 0131, P4).
@@ -487,6 +488,9 @@ type Manager struct {
 	store   *Store
 	log     *slog.Logger
 	onEvent EventHandler
+	// violationsTo is the test that built the manager, in a test binary
+	// (0251 AD84); nil elsewhere. checkOutbound charges violations to it.
+	violationsTo *wire.Tracker
 	// maxLive caps concurrent live sessions (0 = unlimited).
 	maxLive int
 	// epoch identifies this seq-counter lineage (MADR 0068 P3). Minted
@@ -951,6 +955,7 @@ func NewManagerWithLimits(reg *provider.Registry, store *Store, log *slog.Logger
 		store:        store,
 		log:          log.With(slog.String("component", "session")),
 		onEvent:      onEvent,
+		violationsTo: wire.CurrentTracker(),
 		maxLive:      maxLiveSessions,
 		createLocks:  make(map[string]*createLock),
 		sessions:     make(map[string]*entry),
@@ -1757,6 +1762,7 @@ func (m *Manager) pump(ctx context.Context, sess provider.Session) {
 			// a client that resumed a session it already displays would
 			// append the whole conversation again.
 			if mine && !ev.Replay && m.onEvent != nil {
+				m.checkOutbound(ev)
 				m.onEvent(ev)
 			}
 			// Asks still open when the turn ended are closed for every

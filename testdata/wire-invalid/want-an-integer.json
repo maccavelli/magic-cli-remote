@@ -1,0 +1,13 @@
+{
+  "def": "provider.TerminalOutput",
+  "direction": "send",
+  "frame": {
+    "sequence": 1.5
+  },
+  "violations": [
+    {
+      "path": "/sequence",
+      "rule": "want an integer"
+    }
+  ]
+}

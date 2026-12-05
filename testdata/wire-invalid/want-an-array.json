@@ -1,0 +1,13 @@
+{
+  "def": "protocol.SessionPendingAsksResultPayload",
+  "direction": "send",
+  "frame": {
+    "events": {}
+  },
+  "violations": [
+    {
+      "path": "/events",
+      "rule": "want an array"
+    }
+  ]
+}

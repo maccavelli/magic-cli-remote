@@ -6,6 +6,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // The purge tombstone guards a persistDebounce-sized window (2s), not the
@@ -13,6 +14,7 @@ import (
 // them, and without a bound the set grew for the life of the daemon
 // (MADR 0095 F7).
 func TestPurgedSetIsBounded(t *testing.T) {
+	wiretest.Track(t)
 	m := NewManager(provider.NewRegistry(), nil, nil, func(event.Event) {})
 	for i := range maxPurgedIDs + 64 {
 		m.markPurged(fmt.Sprintf("sess-%d", i))
@@ -47,6 +49,7 @@ func TestPurgedSetIsBounded(t *testing.T) {
 
 // Re-marking an id must not grow the order slice (MADR 0095 F7).
 func TestMarkPurgedIsIdempotent(t *testing.T) {
+	wiretest.Track(t)
 	m := NewManager(provider.NewRegistry(), nil, nil, func(event.Event) {})
 	for range 10 {
 		m.markPurged("same-id")

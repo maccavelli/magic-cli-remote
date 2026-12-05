@@ -19,10 +19,12 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
 func TestWSAuthAndFakeSession(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -152,6 +154,7 @@ func TestWSAuthAndFakeSession(t *testing.T) {
 // marked by what the provider can do, so a picker never presents a command that
 // would only answer with an apology (MADR 0023).
 func TestWSCommandsListIncludesCanonicalCommands(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -229,6 +232,7 @@ func TestWSCommandsListIncludesCanonicalCommands(t *testing.T) {
 }
 
 func TestWSModelsList(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -306,6 +310,7 @@ func TestWSModelsList(t *testing.T) {
 }
 
 func TestWSSessionHistoryReplay(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -470,6 +475,7 @@ replay:
 }
 
 func TestWSPairClaim(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -548,6 +554,7 @@ func TestWSPairClaim(t *testing.T) {
 // Sticky auth (Phase 1.4): a second token on the same socket must not flip the
 // device identity under in-flight async ops.
 func TestWSStickyAuthRejectsSecondDevice(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -639,6 +646,7 @@ const asyncSlots = 8
 // Async create is capped per connection: one more in-flight create than the
 // slot budget, while the rest are blocked in Start, must return rate_limited.
 func TestWSAsyncCreateRateLimited(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -732,6 +740,7 @@ func TestWSAsyncCreateRateLimited(t *testing.T) {
 }
 
 func TestDisconnectDeviceClosesAuthedConn(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -811,6 +820,7 @@ func readEnv(ctx context.Context, t *testing.T, conn *websocket.Conn) protocol.E
 }
 
 func TestHTTPEndpointAuth(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -901,6 +911,7 @@ func TestHTTPEndpointAuth(t *testing.T) {
 }
 
 func TestWSIdleTimeout(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {
@@ -957,6 +968,7 @@ func (p listingProvider) ListAgentSessions(context.Context) ([]provider.AgentSes
 }
 
 func TestWSAgentSessionsListIsDirectAndMetadataOnly(t *testing.T) {
+	wiretest.Track(t)
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))
 	if err != nil {

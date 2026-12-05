@@ -9,12 +9,14 @@ import (
 	"testing"
 
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // MADR 0069 P1 (U4) — an OS permission denial surviving a provider error
 // chain maps to the stable permission_denied code at the WS boundary, and
 // unrelated stat errors keep the caller's fallback code.
 func TestWriteSessionErrMapsPermissionDenied(t *testing.T) {
+	wiretest.Track(t)
 	s := New(Options{Version: "test", ListenAddr: "127.0.0.1:0"})
 
 	frameFor := func(err error) protocol.ErrorPayload {

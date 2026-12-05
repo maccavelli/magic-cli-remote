@@ -1,0 +1,13 @@
+{
+  "def": "event",
+  "direction": "send",
+  "frame": {
+    "type": "\u0007\b\f\t\u000b\r\\\u0001\u007f\u0080\u2028\u2029\ufeff"
+  },
+  "violations": [
+    {
+      "path": "/type",
+      "rule": "unknown event type \"\\a\\b\\f\\t\\v\\r\\\\\\x01\\x7f\\u0080\\u2028\\u2029\\ufeff\""
+    }
+  ]
+}

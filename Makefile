@@ -158,7 +158,7 @@ MOBILE_DIR := apps/mobile
 .PHONY: build debug build-relay build-remote install install-relay codesign-maybe test live-opencode capture-opencode live-codex live-codex-contract live-codex-turn live-codex-review live-grok live-grok-discrimination live-grok-rest live-kilo live-gobble live-replacefirst live-supervisors race test-all preflight apk manifest-surface \
 	verify-units verify-build-metadata profile profile-apk profile-devices run fmt lint staticcheck test-scripts vulncheck \
 	pre-add-check vet vet-tags tidy clean check-host-target check-cgo-off check-records markdownlint-docs \
-	check-libs print-staticcheck-bin wiregen wiregen-check-go wiregen-check-dart
+	markdownlint-records check-libs print-staticcheck-bin wiregen wiregen-check-go wiregen-check-dart
 
 build: check-cgo-off
 	@mkdir -p bin
@@ -314,6 +314,15 @@ markdownlint-docs:
 	find $(MARKDOWNLINT_DOCS_ROOTS) -name '*.md' -type f -print0 \
 		| xargs -0 npx --yes markdownlint-cli2@0.24.0 --no-globs
 
+# Decision records under the same markdownlint (0251-MADR Amendment Z, AD87,
+# row LG1). Only the records listed here: the rest of docs/decisions was never
+# linted, and joins this list record by record as each is cleaned.
+MARKDOWNLINT_RECORDS := $(wildcard docs/decisions/0251-*.md)
+
+markdownlint-records:
+	@echo "==> markdownlint (records)"; \
+	npx --yes markdownlint-cli2@0.24.0 --no-globs $(MARKDOWNLINT_RECORDS)
+
 install: check-host-target
 	@$(MAKE) build
 	@mkdir -p "$(USER_BIN_DIR)"
@@ -459,6 +468,7 @@ test-all:
 preflight:
 	@echo "==> check-records"; $(MAKE) --no-print-directory check-records
 	@echo "==> markdownlint-docs"; $(MAKE) --no-print-directory markdownlint-docs
+	@echo "==> markdownlint-records"; $(MAKE) --no-print-directory markdownlint-records
 	@set -e; \
 	echo "==> gofmt"; \
 	unformatted="$$(gofmt -l cmd internal)"; \

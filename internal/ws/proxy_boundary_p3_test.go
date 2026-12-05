@@ -11,6 +11,7 @@ import (
 
 func TestProxyBoundaryRejectsRawCodexJSONRPCInjection(t *testing.T) {
 	ws := setupWSSession(t, "proxy-boundary")
+	expectBadFrames(t)
 	defer ws.close(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

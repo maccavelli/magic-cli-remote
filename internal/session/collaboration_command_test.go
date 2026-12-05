@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type collabProvider struct {
@@ -113,6 +114,7 @@ func (s *collabSession) Close(context.Context) error {
 }
 
 func newCollabManager(t *testing.T) (*session.Manager, *collabProvider, *eventSink, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	p := &collabProvider{}
 	reg := provider.NewRegistry()

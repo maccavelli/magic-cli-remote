@@ -1434,7 +1434,7 @@ coordinator relayed them on 2026-12-02, quoted exactly, each with its option tex
     `dart.bat` (G8w).
   * `run-heavy`'s gap with `.bat` and `.cmd` is a follow-up on the dotfiles ledger, outside this record.
 * **AD69. The Dart check pins Flutter.** `wiregen.py --check --dart` and `wiregen.py --dart` fail when the first
-  line of `flutter --version` that starts `Flutter ` (a notice may come above it) names a version other than `.github/workflows/ci.yml`'s `FLUTTER_VERSION`. This is the
+  line of `flutter --version` that starts `Flutter` and a space (a notice may come above it) names a version other than `.github/workflows/ci.yml`'s `FLUTTER_VERSION`. This is the
   same rule the Go half applies to `go.mod`.
 
 | Row | Condition | Outcome | Test | Plant |
@@ -1457,6 +1457,7 @@ only; P4 continues; run-heavy's .bat/.cmd gap goes on the dotfiles ledger." AD68
 plus the named others (Recommended)"**. Option text: "Same as CG1 and the earlier P4 ruling; failure sets recorded in
 the PLAN; P4 closes." Two more plants count as caught by their own row plus the rows named here, by design. In each,
 two rows check the same encoder or decoder:
+
 * `x5c-json-encode` (X5c) is caught by X5c and NT1.
 * `nt1-number-field-as-double` (NT1) is caught by NT1, D1 and X5c.
 
@@ -1499,6 +1500,7 @@ rulings, as the coordinator relayed them on 2026-12-03, quoted exactly with thei
 
 The sixth case was a fact to correct, not a ruling. Amendment U's "Rows now: 187 live" is wrong.
 `scripts/count_record_rows.py`, new, counts this MADR's decision rows:
+
 * rows are keyed by id, and a later row amends an earlier one;
 * a row is dead when any of its cells is struck, when it says it is superseded, when prose replaces it, or when it
   is listed under "Struck above" or "Superseded rows above are struck in place";
@@ -1687,6 +1689,7 @@ because `decodeTranscriptCachePayload` (`apps/mobile/lib/data/chat/transcript_ca
 Rows now: 215 live (214 + 1), by `scripts/count_record_rows.py`. Open: none.
 
 **The P7 review's two questions, ruled 2026-12-04.** The owner's rulings, quoted exactly:
+
 * I3: **"Number filled values 1, 2, 3… and add a zero-value fixture per payload (Recommended)"**. Option text: "84 more
   fixtures; catches swapped number fields and the null/zero paths; values no longer all '1'."
   * AD78 is amended: the filler numbers each number field from a counter, 1, 2, 3 in field order, instead of setting
@@ -1703,3 +1706,196 @@ Rows now: 215 live (214 + 1), by `scripts/count_record_rows.py`. Open: none.
 | PL1 | *(amended)* Every `protocol.*Payload` root | Has a filled fixture and a zero-value fixture, each equal to what Go marshals now | `TestPayloadFixtures` | hand-edit one zero fixture |
 
 Rows now: 215 live (NS1 and PL1 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment Y, 2026-12-04: P8's four cases, ruled
+
+P8's re-ground (PLAN, "P8 re-ground and missing-cases review") found four open cases. The owner's rulings, as the
+coordinator relayed them on 2026-12-04, quoted exactly with their option text:
+
+1. **"A violation fails the test that caused it, unless that test declares it expects violations (Recommended)"**.
+   "Deliberate tests opt in and keep checking their input is invalid."
+2. **"A schema keyword on ~40 payload types; the generator emits the map; a test checks every handled type is mapped
+   (Recommended)"**. "One source of truth; dispatch validates before the handler runs."
+3. **"Generate them in P8 with a parity test against the Go validators (Recommended)"**. "Over the corpus, payload
+   fixtures and a set of invalid frames."
+4. **"A count per type and path, one line on the Recent errors screen in debug/profile builds; the first of each also
+   recorded (Recommended)"**. "Visible on the device, not noisy."
+
+#### The amended decisions
+
+* **AD80. A test build fails the test that caused a violation (ruling 1).**
+  * In a test binary (`testing.Testing()`), every inbound and outbound violation is recorded in `internal/wire` with
+    its edge, type and path.
+  * A test that drives an edge registers itself through the package's test setup (`wiretest.Track(t)`). At cleanup it
+    fails, naming each violation recorded while it ran, unless it called `wire.ExpectViolations(t)`.
+  * The deliberate `bad_payload` tests call `ExpectViolations`, and still assert their refusal.
+  * Outside a test binary this hook does nothing.
+* **AD81. `x-mcr-request` (ruling 2).**
+  * A payload def lists, under `x-mcr-request`, the envelope `type` values that carry it.
+  * The generator emits the map from request type to def, for Go and for Dart.
+  * The server's dispatch validates `env.Payload` against the mapped def before the handler runs, and behaves by AD6.
+  * A test fails when the dispatch handles a type the map lacks, or when the map names a type the dispatch does not
+    handle.
+* **AD82. Dart validators (ruling 3).** `wire_gen.dart` gains a checker per def, in D7's two directions, as the Go
+  validators do. A parity test runs the Go and Dart validators over the wire corpus, both payload fixture sets and a
+  committed set of invalid frames (`testdata/wire-invalid/`). Each frame must yield the same violation paths and rules
+  in both languages.
+* **AD83. The phone's count (ruling 4).** In debug and profile builds, the phone validates each received event and
+  payload.
+  * It keeps an in-memory count per type and path.
+  * The Recent errors screen shows one line: the total, and the most frequent type and path.
+  * The first violation of each type and path is recorded through `ErrorRecorder`.
+  * A release build does not validate (V4).
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W31 | The four rulings above | AD80 to AD83 | TB1, RV1, DV2, PC1 and AV1, V2a, V3, V4, V5 | theirs |
+| TB1 | A test that drives an edge which records a violation | Fails naming the violation, unless it called `wire.ExpectViolations(t)` | `TestViolationFailsItsTest` (new; a nested run) | drop the cleanup check |
+| RV1 | Every request type the server's dispatch handles | Mapped by `x-mcr-request` to one payload def; the map names no other type | `TestRequestTypesMapped` (new) | remove one type's keyword |
+| DV2 | The corpus, both payload fixture sets and `testdata/wire-invalid/` | Go and Dart give the same violation paths and rules for each | `TestInvalidFramesViolate` (Go) and `wire_validation_parity_test.dart` (new) | a Dart checker skips its required fields |
+| PC1 | A phone violation in a debug or profile build | Counted per type and path; one line on Recent errors; the first of each recorded once | `wire_validation_test.dart` (new) | record every violation |
+
+Rows now: 220 live (215 + 5), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment Z, 2026-12-04: P8's first check, ruled
+
+P8's first check (PLAN, "P8 first check") found that AD80's "the running test" is not always the test that caused a
+violation: `ws.Server` and `session.Manager` goroutines outlive their test, because `httptest.Server.Close` does not
+wait for a hijacked connection. It also found seven request types with no payload, and no map on the phone from a
+received envelope type to its def. The owner's rulings, as the coordinator relayed them on 2026-12-04, quoted exactly
+with their option text:
+
+1. **"Each server/manager remembers the test that built it and charges it (Recommended)"**. "Exact; tracking goes into
+   37 helpers and ~300 tests; a late violation fails the run naming its test."
+2. **"One shared closed 'empty' payload type for all seven (Recommended)"**. "An absent or null payload is skipped;
+   '{}' validates."
+3. **"A response keyword on ~45 types, a generated map, and a coverage test (Recommended)"**. "Same pattern as the
+   request map; a new row and a deliberate break."
+4. On the 46 markdownlint findings in these records: **"Fix them in P8's records commit and add records to a lint gate
+   (Recommended)"**. "Small cleanup; future record edits stay clean."
+
+The three readings the first check took stand as readings: AV1's count is in memory; dispatch also checks the inbound
+envelope; V5 checks in the Receive direction.
+
+#### The amended decisions
+
+* **AD84. The edge keeps its test (ruling 1; amends AD80).**
+  * `wiretest.Track(t)` makes `t` the tracked test. In a test binary, `ws.New` and `session.NewManager*` keep the test
+    tracked when they are built, and charge every violation they raise to it, on any goroutine and at any time.
+  * Building an edge with no tracked test, in a test binary, panics naming `wiretest.Track`.
+  * A violation charged to a test that has ended panics, naming that test and the violation, so the run fails.
+  * `Track` goes into the test helpers that build an edge, and into each test that builds one inline.
+* **AD85. `request.Empty` (ruling 2; amends AD81).** One hand-written def, `request.Empty`: an object with no
+  properties, closed. It carries `x-mcr-request` for `ping`, `session.list`, `session.pending_asks`, `receipts.list`,
+  `devices.list`, `codex.runtime.read` and `codex.doctor.run`. Dispatch skips an absent or `null` payload, and
+  validates any other payload, `{}` included.
+  * *(Corrected 2026-12-04, during step 1.)* The types are eight, not seven. `providers.list` decodes no payload
+    either (`handleProvidersList`), and the phone sends it `payload: {}` (`mcremote_client.dart:3646`). The first
+    check's scan missed it. It is mapped to `request.Empty` with the other seven, as the ruling's "all seven" means
+    every payloadless type. RV1's outcome counts eight. Ruled 2026-12-04, quoted exactly: **"Yes, all eight use
+    the shared empty type (Recommended)"**. Option text: "Same intent as your ruling; recorded as a fact
+    correction."
+* **AD86. `x-mcr-response` (ruling 3).** A payload def lists, under `x-mcr-response`, the envelope `type` values the
+  daemon sends carrying it. The generator emits the map, for Go and for Dart. The phone validates a received payload
+  against the mapped def (AD83). A test type-checks `internal/ws` and fails when an envelope type it sends with a schema
+  def as payload is unmapped, or when the map names a type it never sends with that def. A payload whose Go type is not
+  a schema def is outside the map.
+* **AD87. The records lint gate (ruling 4).** `make markdownlint-records` runs the repository's markdownlint over the
+  0251 records, and `make preflight` runs it. The 46 findings, and the 4 in P8's uncommitted entries, are fixed.
+* **AD88. The readings.** AV1's count is in memory, per type and path, read by its test; nothing else shows it.
+  Dispatch checks the inbound envelope against `protocol.Envelope`, Receive, as well as its payload: AD56's "unchecked
+  until P8" ends here. V5 checks `history.json` events in the Receive direction.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W32 | The four rulings above | AD84 to AD88 | TB1, TB2, TB3, RV1, RS1, LG1, EN1 | theirs |
+| TB1 | *(amended, AD84)* A violation from an edge built by a tracked test, raised while another test runs | Charged to the test that built the edge, which fails naming it unless it called `wire.ExpectViolations(t)` | `TestViolationFailsItsTest` (new; nested runs) | charge the test running when the violation is raised |
+| TB2 | An edge built in a test binary with no tracked test | Panics naming `wiretest.Track` | `TestEdgeWithoutTrackPanics` (new) | build the edge silently |
+| TB3 | A violation charged to a test that has ended | Panics naming that test and the violation | `TestLateViolationFailsTheRun` (new; a child process) | drop the late violation |
+| RV1 | *(amended, AD85)* Every request type the server's dispatch handles | Mapped by `x-mcr-request` to one payload def, the eight payloadless types (AD85, corrected) to `request.Empty`; the map names no other type; an absent or `null` payload is skipped | `TestRequestTypesMapped` (new); `TestInboundRequestValidation` (new) | remove one type's keyword |
+| RS1 | Every envelope type `internal/ws` sends with a schema def as payload | Mapped by `x-mcr-response` to that def; the map names no other pair | `TestResponseTypesMapped` (new) | remove one type's keyword |
+| EN1 | An inbound envelope that fails `protocol.Envelope` | Counted and charged as AV1 | `TestInboundRequestValidation` envelope case | skip the envelope check |
+| LG1 | A markdownlint finding in a 0251 record | `make markdownlint-records` fails; `make preflight` runs it | the target, run on a scratch clone with a planted finding | none: the plant is the test |
+
+Rows now: 226 live (220 + 6; TB1 and RV1 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AA, 2026-12-04: P8's review, ruled
+
+P8's code review (PLAN, "P8 review") returned FIX REQUIRED with three open questions. The owner's rulings, as the
+coordinator relayed them on 2026-12-04, quoted exactly with their option text:
+
+1. On the Critical, the inbound count has no bound: **"Count by shape (unknown keys under their parent, unmapped types
+   under one bucket), cap 256 per edge, one log line per frame (Recommended)"**. "Bounded memory and logs; a test
+   proves the bound."
+2. On the Important, late violations swallowed by `recover` (`net/http` `server.go:1960`, `internal/ws/server.go:1032`):
+   **"Print the test name and violation, then exit the test binary with failure (Recommended)"**. "Can't be swallowed;
+   the test extends through both paths."
+3. On V5's warning, repeated on every load: **"Once per file per daemon run (Recommended)"**. "Visible, not repeated."
+
+The review's two Minors are fixed within the record (AD92): a throwing recorder stops the rest of a frame's count
+(`wire_validation.dart:124`), and the Recent errors line does not update while the screen is open.
+
+#### The amended decisions
+
+* **AD89. The count is bounded (ruling 1; amends AD6 and AD88).**
+  * `wire.Report` counts each violation under a key by shape. An `unknown property` counts under its parent's path,
+    without the key's name. An inbound frame whose type has no request def counts under the type `(unmapped)`.
+  * An edge holds at most 256 keys. Once it does, a violation whose key is new counts under the type `(overflow)`,
+    with an empty path.
+  * Outside a test binary a frame logs at most one line: for the first of its violations whose key has not logged in
+    the last minute. The line names the frame's type and that violation's path and rule, and how many violations the
+    frame held. The type is cut at 64 bytes and the path at 256 (a reading, below).
+  * Both edges count this way. In a test binary the tracked test is still charged every violation with its full path
+    (AD80, AD84), so what a test sees is unchanged.
+* **AD90. A late violation exits the test binary (ruling 2; amends AD84's third bullet).** In a test binary, a
+  violation charged to a test that has ended is printed on standard error, naming that test and the violation, and the
+  test binary exits with status 1 (`os.Exit(1)`). No `recover` swallows it: not `net/http`'s on the WebSocket read
+  loop, nor `dispatchAsync`'s. TB3 runs through a bare goroutine, a `ws.Server` read loop and a `dispatchAsync`
+  handler.
+* **AD91. V5 warns once per file per daemon run (ruling 3; amends V5).** A daemon opens one `session.Store`. The
+  store remembers each session whose `history.json` has warned, and a later `LoadHistory` of that session in the same
+  process neither checks nor warns again. A new process warns again.
+* **AD92. The review's Minors (fixed within the record).**
+  * A recorder that throws costs only its own record. The rest of the frame's violations are counted, and each
+    failure is printed.
+  * `WireValidation` notifies its listeners when a frame adds to the count. The Recent errors screen rebuilds its line
+    when notified, so the line follows the count while the screen is open.
+
+**Readings taken, not open** (the owner may overrule):
+
+* The logged type is cut at 64 bytes, as the `unknown_type` reply already cuts it (`internal/ws/server.go`, the
+  dispatch's `default` arm). The logged path is cut at 256 bytes. A cut value ends in `…`.
+* The 256-key cap counts keys, not violations. A key already held keeps counting after the cap is reached.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W33 | The three rulings above, and the review's two Minors | AD89 to AD92 | AV1, AV2, TB3, V5, PC2, PC3 | theirs |
+| AV1 | *(amended, AD89)* A client request failing its validator | AD6: dispatched unchanged; counted by shape (an unknown key under its parent, an unmapped type under `(unmapped)`); logged at most once per frame and once a minute per counted key; a test build fails | `TestInboundRequestValidation` (the shape); `TestCountsPerEdgeTypeAndPath` (the `(unmapped)` bucket, apart from EN1) | count an unknown key under its own path; count an unmapped type under its own name |
+| AV2 | Frames carrying many distinct unknown keys, array indexes and unmapped types | Each edge holds at most 256 keys, the rest under `(overflow)`; each frame logs at most one line; the logged type and path are cut at 64 and 256 bytes | `TestCountIsBounded` (new) | drop the cap; log every violation of a frame; log the path uncut |
+| TB3 | *(amended, AD90)* A violation charged to a test that has ended, on a bare goroutine, the WebSocket read loop or a `dispatchAsync` handler | Printed naming that test and the violation; the test binary exits with status 1 | `TestLateViolationFailsTheRun` (bare goroutine); `TestLateViolationFailsTheRunThroughServer` (new; read loop and `dispatchAsync`); each a child process | panic instead of exiting |
+| V5 | *(amended, AD91)* A `history.json` event that fails its validator | Kept; one warning per file per daemon run, naming the first `seq`; a new store warns again | `TestLoadHistoryKeepsInvalidEventAndWarns` | warn on every load |
+| PC2 | A recorder that throws, on a frame with several violations | Every violation counted; each failure printed; `observe` returns normally | `wire_validation_test.dart` throwing-recorder case | let the throw end the frame |
+| PC3 | A violation counted while Recent errors is open | The line appears and follows the count without reopening the screen | `wire_validation_test.dart` live-line case | read the count once per build, unwatched |
+
+Rows now: 230 live (226 + 4; AV1, TB3 and V5 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AB, 2026-12-04: a report from an untracked edge exits too
+
+The P8 fixes (PLAN, "P8 fixes") left one panic on a wire edge. In a test binary, a violation from an edge that no
+tracked test built (a struct-literal `ws.Server`) panics in `charge`. The same `recover`s AD90 names could swallow
+that panic. The owner's ruling, as the coordinator relayed it on 2026-12-04, quoted exactly with its option text:
+**"Route it through the same print-and-exit path as late violations (Recommended)"**. "Small change; can't be
+swallowed; one test expects exit 1."
+
+The 64- and 256-byte cuts of Amendment AA's reading stand as a recorded reading.
+
+* **AD93. A report from an untracked edge exits (amends AD84 and TB2).** In a test binary, a violation that no tracked
+  test can be charged with is printed on standard error, naming `wiretest.Track(t)`, the edge, the type and the
+  violation. The test binary then exits with status 1, as AD90's late violation does. Building an edge with no tracked
+  test still panics on the test's own goroutine, where no `recover` stands.
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| TB2 | *(amended, AD93)* An edge built in a test binary with no tracked test; a violation from an edge no tracked test built | Building it panics naming `wiretest.Track`; the violation prints naming `wiretest.Track(t)` and exits the test binary with status 1 | `TestEdgeWithoutTrackPanics`; `TestUntrackedReportExits` (new; a child process) | build the edge silently; panic instead of exiting |
+
+Rows now: 230 live (TB2 amended in place), by `scripts/count_record_rows.py`. Open: none.

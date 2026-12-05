@@ -8,6 +8,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // noticeProvider emits a scripted sequence of notices on Start.
@@ -62,6 +63,7 @@ func (s *noticeSession) Close(context.Context) error                      { retu
 // wrong reason. History is also the thing that matters — it is what a client
 // reconstructs the conversation from, and what the suppression edits.
 func runNoticeSession(t *testing.T, p *noticeProvider) []event.Event {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(p)

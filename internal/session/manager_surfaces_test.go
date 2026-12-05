@@ -9,6 +9,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // Manager-level guards for the optional surfaces added by MADR 0112 P6-P10:
@@ -20,6 +21,7 @@ import (
 // of thing that deserves an assertion next to the code enforcing it.
 
 func surfaceManager(t *testing.T) *session.Manager {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(fake.New())

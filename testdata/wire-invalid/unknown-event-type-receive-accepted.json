@@ -1,0 +1,8 @@
+{
+  "def": "event",
+  "direction": "receive",
+  "frame": {
+    "type": "no_such_type"
+  },
+  "violations": []
+}

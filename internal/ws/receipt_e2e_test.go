@@ -25,6 +25,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/receipt"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
 	"github.com/maccavelli/magic-cli-remote/internal/testexec"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -103,6 +104,7 @@ func (p *e2ePermProvider) lastSession() *e2ePermSession {
 // enabled end to end — the same construction daemon.go performs, minus
 // listener/TLS-file plumbing already covered by startTLS.
 func newReceiptE2EServer(t *testing.T, dataDir string) (srv *ws.Server, store *auth.Store, codes *auth.PairCodeStore, prov *e2ePermProvider, daemonPriv *ecdsa.PrivateKey) {
+	wiretest.Track(t)
 	t.Helper()
 	var err error
 	store, err = auth.OpenStore(filepath.Join(dataDir, "devices.json"))

@@ -17,6 +17,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 	"github.com/maccavelli/magic-cli-remote/internal/ws"
 )
 
@@ -70,6 +71,7 @@ func (w *authWS) close() {
 // startAuthServer boots a server with the given providers and connects a
 // client that offers the given protocol versions.
 func startAuthServer(t *testing.T, protocols []int, provs ...provider.Provider) (*authWS, *protocol.Caps) {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 	store, err := auth.OpenStore(filepath.Join(dir, "devices.json"))

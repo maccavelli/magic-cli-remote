@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/maccavelli/magic-cli-remote/internal/config"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // require_client_key binds to the mTLS peer certificate; with TLS off there is
@@ -46,6 +47,7 @@ func TestRunRejectsClientKeyWithoutTLS(t *testing.T) {
 // The same daemon with TLS on (default selfsigned) must pass the guard — proof
 // the check is specific to the unsatisfiable off combination, not a blanket ban.
 func TestRunAllowsClientKeyWithTLS(t *testing.T) {
+	wiretest.Track(t)
 	cfg := config.Defaults()
 	cfg.DataDir = t.TempDir()
 	cfg.Listen.Host = "127.0.0.1"

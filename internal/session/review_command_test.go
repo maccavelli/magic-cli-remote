@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type reviewProvider struct {
@@ -69,6 +70,7 @@ func (s *reviewSession) StartReview(_ context.Context, target provider.ReviewTar
 }
 
 func TestReviewCommandGrammar(t *testing.T) {
+	wiretest.Track(t)
 	p := &reviewProvider{}
 	reg := provider.NewRegistry()
 	reg.Register(p)
@@ -98,6 +100,7 @@ func TestReviewCommandGrammar(t *testing.T) {
 }
 
 func TestReviewBusyNotice(t *testing.T) {
+	wiretest.Track(t)
 	p := &reviewProvider{busy: true}
 	reg := provider.NewRegistry()
 	reg.Register(p)

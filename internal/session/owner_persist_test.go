@@ -10,6 +10,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
 	"github.com/maccavelli/magic-cli-remote/internal/testexec"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // MADR 0056 Phase 0 / H-4: create and first-touch ownership claim must not
@@ -18,6 +19,7 @@ import (
 // until Phase 1.
 
 func TestCreateFailsWhenOwnerPersistFails(t *testing.T) {
+	wiretest.Track(t)
 	testexec.SkipIfNoPOSIXModes(t)
 	dir := t.TempDir()
 	store, err := session.OpenStore(dir)
@@ -45,6 +47,7 @@ func TestCreateFailsWhenOwnerPersistFails(t *testing.T) {
 }
 
 func TestDiskClaimFailsWhenOwnerPersistFails(t *testing.T) {
+	wiretest.Track(t)
 	testexec.SkipIfNoPOSIXModes(t)
 	dir := t.TempDir()
 	store, err := session.OpenStore(dir)
@@ -90,6 +93,7 @@ func TestDiskClaimFailsWhenOwnerPersistFails(t *testing.T) {
 }
 
 func TestLiveClaimFailsWhenOwnerPersistFails(t *testing.T) {
+	wiretest.Track(t)
 	testexec.SkipIfNoPOSIXModes(t)
 	dir := t.TempDir()
 	store, err := session.OpenStore(dir)

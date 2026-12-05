@@ -74,6 +74,10 @@ type Store struct {
 	root string
 	log  *slog.Logger
 	mu   sync.Mutex
+	// historyWarned holds each session whose history.json has failed the
+	// wire schema in this daemon run, under mu: it warns once per run (0251
+	// MADR AD91, row V5).
+	historyWarned map[string]struct{}
 }
 
 // OpenStore creates the sessions root directory.
@@ -346,7 +350,7 @@ func (s *Store) LoadHistory(id string) []event.Event {
 		)
 		return []event.Event{}
 	}
-	return boundHistoryByClass(hf.Events, historyFileBudgetBytes)
+	return boundHistoryByClass(s.keepInvalidHistory(id, b, hf.Events), historyFileBudgetBytes)
 }
 
 // historyFileBudgetBytes bounds one session's durable transcript. Equal to the

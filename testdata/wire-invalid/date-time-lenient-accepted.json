@@ -1,0 +1,9 @@
+{
+  "def": "event.Event",
+  "direction": "send",
+  "frame": {
+    "timestamp": "2026-01-01T1:02:03,5+24:00",
+    "retry_at": "2024-02-29T23:59:59.123456789123Z"
+  },
+  "violations": []
+}

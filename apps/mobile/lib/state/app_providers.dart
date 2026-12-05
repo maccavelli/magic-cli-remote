@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/diagnostics/error_recorder.dart';
 import '../data/local/settings_store.dart';
 import '../data/notifications/notification_coordinator.dart';
+import '../data/protocol/wire_validation.dart';
 import '../data/ws/mcremote_client.dart';
 import '../data/ws/transport_probes.dart';
 
@@ -26,6 +27,19 @@ final errorRecorderProvider = Provider<ErrorRecorder>((ref) {
   return ErrorRecorder(ref.watch(settingsStoreProvider));
 });
 
+/// The schema check of received frames (0251 MADR AD83): the client counts
+/// into it and Recent errors shows its line. The first violation of each type
+/// and path goes to the failure diary.
+final wireValidationProvider = Provider<WireValidation>((ref) {
+  final recorder = ref.watch(errorRecorderProvider);
+  final validation = WireValidation(
+    recordFirst: (e) =>
+        unawaited(recorder.record(e, null, source: ErrorSource.app)),
+  );
+  ref.onDispose(validation.dispose);
+  return validation;
+});
+
 /// Transport reachability probes (MADR 0062 D2).
 ///
 /// A provider rather than a direct call so widget tests can answer "is the
@@ -40,6 +54,7 @@ final mcremoteClientProvider = Provider<McremoteClient>((ref) {
   final client = McremoteClient(
     settings: ref.watch(settingsStoreProvider),
     probes: ref.watch(transportProbesProvider),
+    wireValidation: ref.watch(wireValidationProvider),
   );
   ref.onDispose(() {
     client.dispose();

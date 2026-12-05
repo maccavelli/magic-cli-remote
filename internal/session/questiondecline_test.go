@@ -9,6 +9,7 @@ import (
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // PLAN 0191 L1 step 2: a decline reaches a provider that can decline, and is a
@@ -74,6 +75,7 @@ func (p *answerProvider) Start(_ context.Context, opts provider.StartOptions) (p
 }
 
 func newAnswerManager(t *testing.T, canDecline bool) (*Manager, *answerProvider, string) {
+	wiretest.Track(t)
 	t.Helper()
 	p := &answerProvider{canDecline: canDecline}
 	reg := provider.NewRegistry()

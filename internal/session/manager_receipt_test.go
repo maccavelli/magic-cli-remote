@@ -20,6 +20,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/receipt"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // permProvider/permSession is a minimal provider.Session +
@@ -129,6 +130,7 @@ type receiptTestFixture struct {
 }
 
 func newReceiptTestFixture(t *testing.T, allow []string, transportBehavior func(ctx context.Context, deviceID, sessionID, permissionID string, statement json.RawMessage) (string, error)) *receiptTestFixture {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 
@@ -566,6 +568,7 @@ func TestReceiptsEnabledAndEntriesFor(t *testing.T) {
 // TestReceiptsEnabledFalseWhenNoStore: without a receipt store, ReceiptsEnabled
 // is false and ReceiptEntriesFor returns nothing (the phone hides its UI).
 func TestReceiptsEnabledFalseWhenNoStore(t *testing.T) {
+	wiretest.Track(t)
 	reg := provider.NewRegistry()
 	reg.Register(&permProvider{})
 	mgr := session.NewManager(reg, nil, nil, nil)

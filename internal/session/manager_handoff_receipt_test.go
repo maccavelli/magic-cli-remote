@@ -17,6 +17,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/receipt"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // handoffReceiptFixture sets up two enrolled devices (A + B) each with its
@@ -52,6 +53,7 @@ func enrollDeviceKey(t *testing.T, as *auth.Store, name string) (string, *ecdsa.
 }
 
 func newHandoffReceiptFixture(t *testing.T, handoffs bool) *handoffReceiptFixture {
+	wiretest.Track(t)
 	t.Helper()
 	dir := t.TempDir()
 

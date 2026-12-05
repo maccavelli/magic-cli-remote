@@ -172,8 +172,13 @@ func TestAV026FilePlanInHistoryStillLoads(t *testing.T) {
 	if p := got[1]; p.Type != event.TypeIdentifiedPlan || p.PlanID != "p3" || p.PlanKind != "file" || p.Seq != 2 {
 		t.Errorf("the v0.26 file plan loaded as %+v; want it as stored, kind file", p)
 	}
-	if strings.Contains(buf.String(), "WARN") {
-		t.Errorf("a v0.26 history warned:\n%s", buf.String())
+	// The only warning is row V5's (0251 D7, AD88): the file's events fail the
+	// schema, so it warns once, naming the first failing seq, and keeps them.
+	// Nothing drops the transcript.
+	out := buf.String()
+	if strings.Count(out, "WARN") != 1 ||
+		!strings.Contains(out, `msg="history event fails the wire schema; kept" session_id=v026-1 first_seq=1 events=3`) {
+		t.Errorf("a v0.26 history warned other than V5's one schema warning:\n%s", out)
 	}
 
 	// Row S6i-b (0251 Amendment R): validated on receipt, this history yields

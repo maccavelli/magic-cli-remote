@@ -217,6 +217,117 @@ class Validators(unittest.TestCase):
         self.assertIn("c.integer(", body)
 
 
+class DartValidators(unittest.TestCase):
+    """Row DV2 (MADR AD82): the generated Dart validators mirror the Go ones."""
+
+    def setUp(self):
+        self.dart = "\n".join(wiregen.dart_validators(base_schema())) + "\n"
+
+    def test_a_checker_per_def(self):
+        for name in base_schema()["$defs"]:
+            fn = wiregen.dart_checker_name(name)
+            self.assertIn(f"void {fn}(_WireChecker c, String p, Object? v) {{", self.dart)
+            self.assertIn(f"{wiregen.dart_str(name)}: {fn},", self.dart)
+
+    def test_names_never_collide(self):
+        s = base_schema()
+        s["$defs"]["event_Event"] = {"type": "object", "x-mcr-order": []}
+        with self.assertRaisesRegex(wiregen.GenError, "event_Event.*event.Event|event.Event.*event_Event"):
+            wiregen.dart_validators(s)
+
+    def test_union_dispatches_on_type(self):
+        self.assertIn("case 'plan':\n      _checkVariantPlan(c, p, v);", self.dart)
+        self.assertIn("c.unknownType(p, t);", self.dart)
+
+    def test_closed_union_fails_on_unknown_type(self):
+        s = base_schema()
+        s["$defs"]["event"]["x-mcr-open"] = False
+        self.assertIn("c.fail(c.at(p, 'type'), 'unknown event type');", "\n".join(wiregen.dart_validators(s)))
+
+    def test_closed_object_reports_unknown_keys(self):
+        self.assertIn("c.unknown(p, k);", self.dart)
+
+    def test_closed_empty_object(self):
+        s = base_schema()
+        s["$defs"]["request.Empty"] = {"type": "object", "additionalProperties": False, "x-mcr-order": []}
+        out = "\n".join(wiregen.dart_validators(s))
+        start = out.index("void _checkRequestEmpty(")
+        body = out[start:out.index("\n}\n", start)]
+        self.assertIn("for (final k in _goSortedKeys(m)) {\n    c.unknown(p, k);", body)
+
+    def test_required_is_checked(self):
+        s = base_schema()
+        s["$defs"]["variant.plan"]["required"] = ["type", "seq"]
+        self.assertIn("c.required(p, m, const ['seq', 'type']);", "\n".join(wiregen.dart_validators(s)))
+
+    def test_rules_are_emitted(self):
+        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enumOf(", "c.either(", "c.constant("):
+            self.assertIn(call, self.dart)
+
+    def test_raw_field_case_does_not_fall_through(self):
+        start = self.dart.index("void _checkEventEvent(")
+        body = self.dart[start:self.dart.index("\n}\n", start)]
+        self.assertIn("case 'raw':\n        break;", body)
+
+    def test_unused_locals_are_not_declared(self):
+        # A closed object whose properties are raw: neither x nor q is read. The keys are named x and q, so only
+        # their case labels, which are string literals, name them.
+        s = base_schema()
+        s["$defs"]["only.Raw"] = {"type": "object", "additionalProperties": False,
+                                  "properties": {"x": {"x-mcr-raw": True}, "q": {"x-mcr-raw": True}},
+                                  "x-mcr-order": ["x", "q"]}
+        out = "\n".join(wiregen.dart_validators(s))
+        start = out.index("void _checkOnlyRaw(")
+        body = out[start:out.index("\n}\n", start)]
+        self.assertNotIn("final x = ", body)
+        self.assertNotIn("final q = ", body)
+
+    def test_open_empty_object(self):
+        s = base_schema()
+        s["$defs"]["open.Empty"] = {"type": "object", "x-mcr-order": []}
+        out = "\n".join(wiregen.dart_validators(s))
+        start = out.index("void _checkOpenEmpty(")
+        self.assertEqual(out[start:out.index("\n}\n", start)].split("\n")[1:], ["  c.object(p, v);"])
+
+    def test_open_object_checks_extra_keys_by_its_schema(self):
+        s = base_schema()
+        s["$defs"]["some.Map"] = {"type": "object", "additionalProperties": {"type": "boolean"},
+                                  "properties": {"a": {"type": "string"}}, "x-mcr-order": ["a"]}
+        out = "\n".join(wiregen.dart_validators(s))
+        start = out.index("void _checkSomeMap(")
+        body = out[start:out.index("\n}\n", start)]
+        self.assertIn("      default:\n        c.boolean(q, x);", body)
+
+    def test_locals_declared_where_read(self):
+        start = self.dart.index("void _checkVariantPlan(")
+        body = self.dart[start:self.dart.index("\n}\n", start)]
+        self.assertIn("    final x = m[k];\n    final q = c.at(p, k);", body)
+        self.assertIn("      case 'seq':\n        c.integer(q, x);", body)
+
+    def test_whole_def_ref_calls_its_checker(self):
+        s = base_schema()
+        s["$defs"]["holds.Event"] = {"type": "object", "additionalProperties": False,
+                                     "properties": {"event": {"$ref": "#/$defs/event.Event"}},
+                                     "x-mcr-order": ["event"]}
+        out = "\n".join(wiregen.dart_validators(s))
+        start = out.index("void _checkHoldsEvent(")
+        self.assertIn("      case 'event':\n        _checkEventEvent(c, q, x);", out[start:out.index("\n}\n", start)])
+
+    def test_nullable_value_checked_only_when_present(self):
+        start = self.dart.index("void _checkEventEvent(")
+        body = self.dart[start:self.dart.index("\n}\n", start)]
+        self.assertIn("case 'data':\n        if (x != null) {", body)
+
+    def test_unknown_type_refused(self):
+        with self.assertRaisesRegex(wiregen.GenError, "no Dart check for type tuple"):
+            wiregen._dart_check_type({"$defs": {}}, {}, "tuple", "x", "q", 0, 0)
+
+    def test_dart_wire_carries_the_validators(self):
+        text = wiregen.dart_wire(json.loads(REAL_SCHEMA.read_text(encoding="utf-8")))
+        self.assertIn("List<WireViolation> wireValidateEvent(", text)
+        self.assertIn("void _checkRequestEmpty(_WireChecker c, String p, Object? v) {", text)
+
+
 class Required(unittest.TestCase):
     """Row S6r (MADR AD55): required lists derived from the corpus."""
 
@@ -829,6 +940,92 @@ class Check(unittest.TestCase):
     def test_go_patch_difference_is_allowed(self):
         self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.4"))
         self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.4"))
+
+
+def envelope_schema():
+    """base_schema with two payload defs that name envelope types (AD81, AD85, AD86; rows RV1 and RS1)."""
+    s = base_schema()
+    s["$defs"]["request.Empty"] = {"type": "object", "additionalProperties": False, "properties": {},
+                                   "x-mcr-order": [], "x-mcr-request": ["ping", "devices.list"]}
+    s["$defs"]["protocol.HelloPayload"] = {
+        "type": "object", "additionalProperties": False, "properties": {"name": {"type": "string"}},
+        "x-mcr-order": ["name"], "x-mcr-request": ["hello"], "x-mcr-response": ["hello_ok", "hello_again"]}
+    return s
+
+
+class EnvelopeMaps(unittest.TestCase):
+    """Rows RV1 and RS1 (AD81, AD85, AD86): x-mcr-request and x-mcr-response, checked and emitted."""
+
+    def refused(self, mutate, want):
+        s = envelope_schema()
+        mutate(s)
+        errs = wiregen.validate(s)
+        self.assertTrue(any(want in e for e in errs), f"want {want!r} in {errs}")
+
+    def test_valid_maps_pass(self):
+        self.assertEqual(wiregen.validate(envelope_schema()), [])
+
+    def test_go_maps_emitted_sorted(self):
+        go = wiregen.go_validators(envelope_schema())
+        self.assertIn('var requestDefs = map[string]string{\n\t"devices.list": "request.Empty",\n'
+                      '\t"hello": "protocol.HelloPayload",\n\t"ping": "request.Empty",\n}', go)
+        self.assertIn('var responseDefs = map[string]string{\n\t"hello_again": "protocol.HelloPayload",\n'
+                      '\t"hello_ok": "protocol.HelloPayload",\n}', go)
+
+    def test_dart_maps_emitted_sorted(self):
+        s = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+        for node in s["$defs"].values():
+            node.pop("x-mcr-request", None)
+            node.pop("x-mcr-response", None)
+        s["$defs"]["request.Empty"] = envelope_schema()["$defs"]["request.Empty"]
+        s["$defs"]["protocol.SessionIDPayload"]["x-mcr-request"] = ["session.close"]
+        s["$defs"]["protocol.ErrorPayload"]["x-mcr-response"] = ["error", "auth_error"]
+        dart = wiregen.dart_wire(s)
+        self.assertIn("const wireRequestDefs = <String, String>{\n  'devices.list': 'request.Empty',\n"
+                      "  'ping': 'request.Empty',\n  'session.close': 'protocol.SessionIDPayload',\n};", dart)
+        self.assertIn("const wireResponseDefs = <String, String>{\n  'auth_error': 'protocol.ErrorPayload',\n"
+                      "  'error': 'protocol.ErrorPayload',\n};", dart)
+
+    def test_not_a_list_refused(self):
+        self.refused(lambda s: s["$defs"]["request.Empty"].update({"x-mcr-request": "ping"}),
+                     "$defs/request.Empty: x-mcr-request must be a non-empty list of envelope types")
+
+    def test_empty_list_refused(self):
+        self.refused(lambda s: s["$defs"]["request.Empty"].update({"x-mcr-request": []}),
+                     "$defs/request.Empty: x-mcr-request must be a non-empty list of envelope types")
+
+    def test_non_string_refused(self):
+        self.refused(lambda s: s["$defs"]["protocol.HelloPayload"].update({"x-mcr-response": ["hello_ok", 3]}),
+                     "$defs/protocol.HelloPayload: x-mcr-response must be a non-empty list of envelope types")
+
+    def test_empty_string_refused(self):
+        self.refused(lambda s: s["$defs"]["protocol.HelloPayload"].update({"x-mcr-response": [""]}),
+                     "$defs/protocol.HelloPayload: x-mcr-response must be a non-empty list of envelope types")
+
+    def test_repeat_in_one_list_refused(self):
+        self.refused(lambda s: s["$defs"]["request.Empty"].update({"x-mcr-request": ["ping", "ping"]}),
+                     "$defs/request.Empty: x-mcr-request names ping twice")
+
+    def test_nested_keyword_refused(self):
+        self.refused(lambda s: s["$defs"]["protocol.HelloPayload"]["properties"]["name"].update(
+            {"x-mcr-request": ["x"]}),
+            "$defs/protocol.HelloPayload/properties/name: x-mcr-request is read only on a top-level def")
+
+    def test_type_named_by_two_defs_refused(self):
+        self.refused(lambda s: s["$defs"]["protocol.HelloPayload"].update({"x-mcr-request": ["hello", "ping"]}),
+                     "x-mcr-request: ping is named by $defs/protocol.HelloPayload and $defs/request.Empty")
+
+    def test_closed_empty_object_checker_declares_nothing_unused(self):
+        go = wiregen.go_validators(envelope_schema())
+        body = go[go.index("func (c *checker) d_request_Empty("):]
+        body = body[:body.index("\n}\n")]
+        self.assertEqual(body.split("\n")[1:], ["\tm, ok := c.object(p, v)", "\tif !ok {", "\t\treturn", "\t}",
+                                                "\tfor _, k := range sortedKeys(m) {", "\t\tc.unknown(p, k)", "\t}"])
+
+    def test_request_and_response_lists_are_separate(self):
+        s = envelope_schema()
+        s["$defs"]["request.Empty"]["x-mcr-response"] = ["ping"]
+        self.assertEqual(wiregen.validate(s), [])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/acpagent"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/acpagent/acptest"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // fixtureACPProvider starts each session on a new fixture ACP agent.
@@ -48,6 +49,7 @@ func (p *fixtureACPProvider) agent(t *testing.T) *acptest.Agent {
 // fallbacks. Nothing it did not declare is available, and running the commands,
 // a phone fork and a phone rename sends the agent nothing after session/new.
 func TestUndeclaredOperationsAreUnavailable(t *testing.T) {
+	wiretest.Track(t)
 	spec := acpagent.Spec{
 		ID: provider.ID("vendor"),
 		Commands: command.Table{
@@ -144,6 +146,7 @@ func (p configProvider) Start(context.Context, provider.StartOptions) (provider.
 // event re-runs command resolution and clients see the command become
 // available.
 func TestSessionConfigReresolvesCommands(t *testing.T) {
+	wiretest.Track(t)
 	s := &configSession{events: make(chan event.Event, 8)}
 	reg := provider.NewRegistry()
 	reg.Register(configProvider{s: s})

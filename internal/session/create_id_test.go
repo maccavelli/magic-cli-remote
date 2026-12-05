@@ -9,6 +9,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/provider/fake"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 // misnamingProvider is the fake provider with one defect: its sessions report
@@ -43,6 +44,7 @@ func (s misnamedSession) Close(ctx context.Context) error {
 // provider that ignored LocalSessionID would orphan the owner record the
 // transport looks up. Create now refuses it, and closes the process.
 func TestCreateRefusesAMismatchedSessionID(t *testing.T) {
+	wiretest.Track(t)
 	var closed atomic.Int32
 	reg := provider.NewRegistry()
 	reg.Register(misnamingProvider{Provider: fake.New(), closed: &closed})

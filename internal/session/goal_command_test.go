@@ -11,6 +11,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 	"github.com/maccavelli/magic-cli-remote/internal/session"
+	"github.com/maccavelli/magic-cli-remote/internal/wire/wiretest"
 )
 
 type goalProvider struct {
@@ -120,6 +121,7 @@ type errStr string
 func (e errStr) Error() string { return string(e) }
 
 func newGoalManager(t *testing.T, p *goalProvider) (*session.Manager, *eventSink, session.Meta) {
+	wiretest.Track(t)
 	t.Helper()
 	reg := provider.NewRegistry()
 	reg.Register(p)
