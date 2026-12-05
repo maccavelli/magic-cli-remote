@@ -432,3 +432,14 @@ overlaps by design recorded above. `make pre-add-check` on `artifact.go` and its
 `run-heavy -- timeout -k 60 5400 make preflight`: exit 0, "preflight passed" (340 s, started after the
 last code change). Linux and Windows were not rerun: only `artifact.go`, its test and the records
 changed since their passing runs.
+
+### Note, 2026-12-05: the CHANGELOG entry was missing
+
+P1 and P2 shipped in `95a286fa` (2026-12-03) with no `CHANGELOG.md` entry, though the change is
+user-visible from that commit: an ACP tool's image reaches the phone as an artifact again. The plan put
+the entry in P3 step 3, after the live pin, so the record's code reached master without it. Fixed on
+2026-12-05, at master `d892f8a2`: one entry under `[Unreleased]`, `### Fixed`, citing this record's MADR
+(option A). This is the CHANGELOG half of P3 step 3 only; the rest of P3 (the live pin, the
+`protocol-v1.md` Artifacts section, the D11 annotation in
+[0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md](0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md))
+has not run, and this plan stays `in-progress`.

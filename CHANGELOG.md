@@ -54,6 +54,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   budget. See
   [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
   (Amendment S).
+- An image that an ACP agent's tool returns, for example OpenCode's `read` tool on a PNG, shows on the phone as an
+  artifact again; the tool card itself still reads `[image]`. The daemon had sent no artifacts since v0.25.0, when
+  OpenCode's 1.x dialect was removed and nothing read images from ACP. An image too large to carry, or not valid,
+  shows as a card marked "content unavailable". See
+  [0254-MADR-restore-or-retire-the-artifact-event.md](docs/decisions/0254-MADR-restore-or-retire-the-artifact-event.md)
+  (option A).
 
 ## [v0.27.0] - 2026-11-30
 
