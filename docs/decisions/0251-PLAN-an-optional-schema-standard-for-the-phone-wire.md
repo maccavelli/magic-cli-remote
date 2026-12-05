@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-01
+date: 2026-12-05
 associated-madr: "0251-MADR-an-optional-schema-standard-for-the-phone-wire.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -21,7 +21,8 @@ and Verification below are superseded where Amendment A, at the end, says so; th
 One schema describes the daemon-to-phone wire; the semantic tables in Go and Dart are generated from it; a peer can
 negotiate the `keyframe` and `delta.keyed` features; keyed snapshots travel as keyframes plus self-verifying deltas; and
 a peer that offers nothing receives today's bytes exactly. Every decided row of the MADR's state table is tested and its
-plant caught.
+plant caught. *(2026-12-05, MADR Amendment AD: nothing is negotiated and no peer of another version is served; phone
+and daemon match versions. P9 to P25 are re-planned in the last deviation entry.)*
 
 ## Scope
 
@@ -519,14 +520,15 @@ above names it, means both.
 | P6 | Dart: swap the remaining event classes | P4, part 3 | D2, D5 (Dart, the rest) |
 | P7 | Dart: payload types, and the cache | P5 | D1 (payloads), D5 (payloads), C1 |
 | P8 | Validation at the edges | P6 | AV1, V2a, V3 to V5 |
-| P8a | The relay's join-plane frames *(added 2026-12-01, MADR Amendment J)* | new | W16, RL1; validation per RQ1 |
-| P9 | Negotiation | P7 | N1a, N2 to N8, N10 to N12 |
-| P10 | The keyed state, versions as `seq` | P8 | W4, W12, A1a, K2, K7a, K8, X17m, S8 |
-| P11 | `session_config` full-list replace | P9 | W7, SC1 to SC12, SC5a, S9 |
-| P12 | `session.state`, in-band keyframes, history `state` | P10 | K1a, K3a, K3b, K4a, K5, K9, X16, E1 |
+| P8a | The relay's join-plane frames *(added 2026-12-01, MADR Amendment J; merged into P9 2026-12-05, MADR AD94)* | new | W16, RL1; validation per RQ1 |
+| P9 | ~~Negotiation~~ Version match, `rev` and hash, the caps reader *(with P8a from 2026-12-05, MADR AD94; re-planned 2026-12-05, MADR Amendment AD)* | P7 | ~~N1a, N2 to N8, N10 to N12~~ NR1, ND1, CR1, case MM's rows; P8a's W16 to W19, RL1 to RL6 |
+| P9r | Retire the compatibility code already built *(added 2026-12-05, MADR Amendment AD)* | new | CX1 to CX6, S1s, S7, GV3 |
+| P10 | The keyed state, versions as `seq` | P8 | W4, W12, A1a, K2, K7a, K8, X17m, S8 *(K7a and S8 amended, case SD's rows added, 2026-12-05)* |
+| P11 | `session_config` full-list replace | P9 | W7, SC1 to SC6, ~~SC7 to SC10,~~ SC11, SC12, SC5a, S9 *(SC7 to SC10 retired, the rest amended, 2026-12-05)* |
+| P12 | `session.state`, in-band keyframes, history `state` | P10 | K1a, K3a, K3b, K4a, K5, K9, X16, E1 *(K4a amended: every page carries `state`, 2026-12-05)* |
 | P13 | The delta core | P11 | X3, X4, X4a, X5a, X5b, X12 |
-| P14 | Plan deltas: the daemon's encoding | P12, part 1 | X1, X2b, X7 to X11, X13a (Go), X15, X17 |
-| P15 | Plan deltas: the phone's apply and heal | P12, part 2 | X6a, X13a (Dart), X18, X19 |
+| P14 | Plan deltas: the daemon's encoding | P12, part 1 | X1, X2b, X7 to X9, ~~X10,~~ X11, X13a (Go), X15, X17, N10t *(X10 retired, X15 amended, 2026-12-05)* |
+| P15 | Plan deltas: the phone's apply and heal | P12, part 2 | X6a, X13a (Dart), X18, ~~X19~~ *(retired 2026-12-05)* |
 | P16 | The other keyed types, and re-measurement | P13 | X14, SC13 |
 | P17 | Go: the `Event` carrier generated | P14 | W10, GF1, GF2, GF3 |
 | P18 | Go: protocol payload structs generated | P15 | GF4 |
@@ -535,7 +537,7 @@ above names it, means both.
 | P21 | Go: `codex` moves | P17, part 1 | GF6 (this package) |
 | P22 | Go: `httpagent` and `kilo` move | P17, part 2 | GF6 (these packages) |
 | P23 | Go: `session`, `chunkbuf` and `sessionutil` move; no literal remains | P17, part 3 | GF6 (all) |
-| P24 | `plan_path` in the daemon | P18 | PP1 to PP10, PP8a, PP12, PP13, PP14 |
+| P24 | `plan_path` in the daemon | P18 | PP1 to PP9, ~~PP10,~~ PP8a, PP12, PP13, PP14 *(PP10 retired 2026-12-05)* |
 | P25 | `plan_path` on the phone, the row built fresh | P19 | PP11 |
 
 The literals per producer at this writing (`git grep -c 'event\.Event{'`, non-test files): `acpagent` 55 with
@@ -600,7 +602,8 @@ The rest change as follows.
 ### P11. `session_config`, amended
 
 * AD28's nil rule and both early returns (`session.go:2504`, `:2541`); `x-mcr-go-only` for `ConfigOptionsPartial`
-  (AD29); N1a's golden for `session_config` gains `config_options_full`.
+  (AD29); ~~N1a's golden for `session_config` gains `config_options_full`~~. *(2026-12-05: retired with N1a, MADR AD102; the
+  marker itself is retired, AD107.)*
 * Exit, added to Amendment B's P9 exit: `go test -count=1 -run 'TestNilConfigOptionsChangeNothing|TestWireSchemaMatchesGoTypes|TestNoWireOfferIsByteIdentical' ./internal/...`,
   exit 0; E-py (`wiregen_test.py`'s go-only case).
 
@@ -2946,3 +2949,590 @@ the Linux machine, with no new review, as the coordinator directed.
 * The coordinator directed that there be no new review, and none was run. Windows was not rerun.
 
 The follow-up in the P8 fixes entry is closed by AD93. **P8 state: built and gated.** Nothing is staged.
+
+#### P9 re-ground and missing-cases review, 2026-12-05: stopped before code on open cases
+
+Re-grounded at `d892f8a2` (P8) and read again at `e50f0566`. Since P8 the tree has changed only by 0254's records,
+its docs and one `live_opencode`-tagged test file (`git diff --stat d892f8a2 HEAD` over `internal`, `apps`, `schema`,
+`scripts`, `testdata` and `Makefile`). P9 is Negotiation: Amendment C's table, Amendment A's P7 body, and "P9.
+Negotiation, amended". Its rows are N1a, N2 to N8 and N10 to N12. N9 is superseded by X15 (P14), and N13 by N13a,
+built in P4. `TestRelayCarriesWireNegotiation` left the exit with N13. AD77 (Amendment X) gives P9 one more job: "A payload type moves when the feature that reads it does", and the
+P7 ruling's option text names "P9's auth". No code was written.
+
+**Re-ground.**
+
+* `internal/protocol/messages.go`: `AuthPayload` `:199-213`, `Caps` `:235-278`, `AuthOKPayload` `:281-307`,
+  `PairClaimPayload` `:318-325`, `PairOKPayload` `:328-340`. None has a `wire` field.
+* `internal/ws/server.go`:
+  * the `client` struct is at `:133`, with `negotiated` at `:180` and `codexSurfaceVersion` at `:183`;
+  * dispatch reports `auth` and `pair.claim` before the auth gate (`:765-772`; cases `:778`, `:780`);
+  * `handleAuth` is at `:1181`, ignores a decode error (`:1183`), sets the Codex surface (`:1208`) and the caps
+    (`:1221`);
+  * `handlePairClaim` is at `:1279`, negotiates at `:1390-1400` and sets the caps at `:1398`;
+  * `BroadcastEvent` is at `:348`.
+* `internal/ws/liveness.go`: `caps` `:143-155`, `capsFor` `:158-196`.
+* The phone:
+  * the offers sit beside `codex_surface_version`: `pair.claim` at `mcremote_client.dart:2052-2053` (was
+    `:2040-2041`) and `auth` at `:2278-2279` (was `:2266-2267`);
+  * `ServerCaps.tryParse` is in `models.dart`, with `codex_surface` read at `:113` (unchanged). It supplies
+    defaults for absent fields (`read_deadline_ms ?? 60000`, `history_ring ?? 800`, `max_frame_bytes ?? 1 << 20`);
+  * `kSupportedProtocols` is at `models.dart:11`;
+  * the generated `WireCaps` class (from `protocol.Caps`) is at `wire_gen.dart:2565`, read by no app code.
+* Tests already there: `internal/ws/negotiation_test.go` holds `TestV1AuthOKIsByteIdentical` (`:65`),
+  `TestV2NegotiationAndCaps` (`:114`) and `TestPairOKCarriesDisplayName` (`:306`). None asserts that `caps.wire` is
+  absent, so N1a's plant fails only N1a's test. Phone fake-daemon harnesses exist (`ws_compression_test.dart`,
+  `wire_validation_test.dart`).
+* Fixtures that change when fields are added: `testdata/wire-payloads/protocol.AuthPayload.json`,
+  `protocol.AuthOKPayload.json`, `protocol.PairClaimPayload.json` and `protocol.PairOKPayload.json`. PL3 requires
+  every field set, so they regenerate with `-update-corpus` (AGENTS.md).
+* The schema's revision is the `$id`'s last segment, `/1`. No Go or Dart constant carries a revision or a
+  `schema_sha256` today. `x-mcr-feature` is a reserved generator keyword (`wiregen.py:49`) that no def uses.
+* `internal/wire` already tells a test binary apart (`inTestBinary`, `testing.Testing`; P8).
+* Docs to change: `docs/guides/protocol-v2.md`, "Capability block" (`:49`) and "Compatibility matrix" (`:241`).
+* P8a is not built: the schema has no `relay.*` def, and `internal/relay` calls no validator.
+
+**Open, for the owner.** Each case has three options, with the recommended one first.
+
+1. **Phase order: P8a before P9.** Amendment C's table puts P8a after P8 and before P9, and it is unbuilt. Neither
+   phase uses the other: P8a touches `internal/relay` and `relay_transport.dart`, and P9 touches `auth`, `pair.claim`
+   and `caps`.
+   1. Build P9 now and P8a after it, recorded as an order change. Cost: none in code; the table's order changes.
+   2. Build P8a first. Cost: P9 waits a phase.
+   3. Build both in one phase. Cost: a phase with two subjects, against the plan's one-subject rule.
+2. **What the phone offers in P9.** `keyframe` arrives in P12 and `delta.keyed` in P14. A phone must never offer a
+   feature it cannot handle: an APK ships on a tag, and a later daemon would honour the offer.
+   1. Every v2 `auth` and `pair.claim` carries `wire: {"schema": "mcremote-wire", "rev": <n>, "features": []}`. The
+      offered list is a constant, empty until P12, which the client takes as a constructor argument so that tests can
+      offer the test-only ids. Cost: a new phone's `auth` gains one key, and a new daemon answers `caps.wire` with an
+      empty list.
+   2. Send no `wire` until P12. Cost: N2's, N3's and N8's phone halves have nothing to test in P9.
+   3. Send it in debug builds only. Cost: debug and release differ on the wire.
+3. **The test-only feature and N12.** AD8 says the test-only feature is "registered only under a test build tag". But
+   `go test` sets no tag. N11 needs a feature that requires another, and no real pair exists before P14.
+   1. A hand-written registry in `internal/wire`, where each feature has an id and the ids it requires. In a test binary
+      (`inTestBinary`) two features register: `test.base`, and `test.dependent`, which requires `test.base`. N11 is
+      tested on that pair; P14 adds `delta.keyed` requiring `keyframe` as a second N11 case. N12's test sets
+      `inTestBinary` false and finds neither id; its plant registers them always. Cost: AD8's and N12's "build tag"
+      become "test binary", amended in the MADR.
+   2. A real build tag, `wiretest`, passed by every gate that runs these tests (`make test`, `make preflight`,
+      `make ci-windows`, CI). Cost: four gates and CI change, and a plain `go test ./internal/ws/` skips the cases.
+   3. The test-only ids live in `internal/wire`'s `_test.go` files. Cost: `internal/ws` cannot reach them, so N3 to
+      N11 test a pure function, not the edge.
+4. **Where feature ids live.**
+   1. Hand-written on each side: Go's registry and Dart's offered list, each naming only what that side implements.
+      `protocol-v2.md` lists the ids. `x-mcr-feature` stays unused until a feature changes what a def means (P12). Cost:
+      two lists; N2's and N3's tests keep each honest.
+   2. A top-level schema keyword listing ids and dependencies, generated into both languages. Cost: generator work, and
+      a generated list says what exists, not what a side implements.
+   3. Go only; the phone reads `caps.wire`. Cost: the phone cannot offer.
+5. **`rev` and `schema_sha256`.** D8 needs both, and neither exists.
+   1. `wiregen.py` emits `SchemaRev` (the `$id`'s integer) and `SchemaSHA256` (the hex SHA-256 of the schema file, with
+      line endings read as LF) into `internal/wire/validate_gen.go` and `wire_gen.dart`. A Go test recomputes both from
+      the file. Cost: none new; every schema edit already changes both generated files.
+   2. Hand-kept constants. Cost: they drift.
+   3. `rev` only. Cost: D8's `schema_sha256` is dropped.
+6. **An offer with nothing in common.**
+   1. `caps.wire` is present with `"features": []`, never `null`. The field has no `omitempty` and is built as an empty,
+      non-nil slice (AD44: a nil slice encodes `null`). A test case pins `[]`. Cost: one constructor rule.
+   2. Omit `caps.wire`. Cost: the phone cannot see the host's `rev` (N8).
+   3. Omit `features` only. Cost: a third shape to read.
+7. **Where `rev` and `schema_sha256` show (N8, "diagnostics only").**
+   1. Every build: one line on the phone's Recent errors screen with the host's `rev`, the first 8 hex digits of its
+      `schema_sha256`, the phone's own two, and the negotiated features. The daemon keeps the peer's `rev` on the
+      connection and logs it at debug on auth. Cost: one UI line, one debug log, and a widget test.
+   2. The Settings host detail. Cost: a screen that is not otherwise about diagnostics.
+   3. Logs only. Cost: nothing on the device.
+8. **N10's tracking half is vacuous in P9.** "Per-key tracking starts empty", but tracking arrives in P14.
+   1. In P9, N10 tests renegotiation: a resume `auth` on a new connection with a different offer gets the new
+      intersection, and one with no offer gets none. The plant keeps the device's previous features. The tracking half
+      moves to P14 (X1 after a resume). Cost: N10 is split, amended in the MADR.
+   2. Build an empty tracking map in P9 that nothing writes. Cost: a test of a map nothing uses.
+   3. Move all of N10 to P14. Cost: renegotiation stays untested until then.
+9. **N2's `session.state` half is vacuous in P9.** `session.state` arrives in P12.
+   1. In P9, N2 checks that the phone turns no feature on when `caps.wire` is absent, whatever it offered. The
+      `session.state` half moves to P12's K rows. Cost: N2 is split.
+   2. Keep all of N2 for P12. Cost: the phone's fallback stays untested in P9.
+   3. A stub `session.state` sender in P9. Cost: code for a feature not built.
+10. **N6 cannot be seen on the wire.** A v1 `auth_ok` has no `caps`, so a feature set enabled on v1 shows in no frame.
+    1. An internal test in `package ws` (an `export_test.go` accessor for the connection's features) checks that the
+       set is empty on v1. Plant: set it on v1. Cost: one test-file accessor.
+    2. Wait for a feature with visible behaviour (P12). Cost: N6 stays untested until then.
+    3. Make the test-only feature change a frame. Cost: production behaviour for a test feature.
+11. **N1a's goldens.** "One golden per feature". P11 and P24 change the `session_config` and `identified_plan`
+    goldens, so the goldens include event frames.
+    1. `TestNoWireOfferIsByteIdentical` (`internal/ws`): a v2 `auth_ok` and `pair_ok` with no offer have no `wire`
+       key, and their key sets equal today's. One corpus frame per event type, sent by `BroadcastEvent` to a no-offer
+       v2 connection, is byte-equal to its corpus line. The corpus is the golden; no new files. Cost: a corpus loop in
+       a ws test.
+    2. `auth_ok` and `pair_ok` only; events wait for P12. Cost: P11's golden has no test to land in.
+    3. New files under `testdata/wire-goldens/`. Cost: a second copy of the corpus.
+12. **The phone's auth readers (AD77).**
+    1. Only `caps.wire` goes through generated code, the new def's class. `ServerCaps.tryParse` and the rest of
+       `auth_ok` keep their hand-written readers and defaults. A later record moves them, beside RT1. Cost: AD77's
+       "moves with the feature" read narrowly, and recorded so.
+    2. Move `ServerCaps` onto `WireCaps`, with the defaults in a wrapper. Cost: a reader with no corpus behind its
+       defaults changes.
+    3. Hand-parse `caps.wire`. Cost: against AD77.
+13. **The plant that overlaps: N3's "answer the daemon's whole list".** N11's case offers `test.dependent` without
+    `test.base`, so any break of the intersection fails N11 too. N4's and N8's cases offer every registered id, so the
+    whole list equals their answers and they pass.
+    1. List N3's plant as caught by N3 and N11, by design (AD67), with both failure lines. Cost: none.
+    2. Replace N3's plant with "drop the last common id". Cost: N4's and N8's cases then fail too, which is worse.
+    3. Give N11 its own negotiation path. Cost: two code paths for one rule.
+14. **Host and version-skew assumptions.**
+    1. As in P8: the Flutter runs go on this Mac through `run-heavy` under `timeout -k 30 1800`; the Linux preflight
+       runs through `run-on-host --need linux --race`; the laptop runs `make ci-windows` (it calls `flutter.bat`). A
+       phone built at P9 paired with a daemon built at P8 makes the daemon count the unknown `wire` key and warn at most
+       once a minute (AD89). No released daemon validates (v0.27.0 predates P8), so this is accepted. Cost: none; the
+       heavy queue is shared and can run late (the P3 preflight of 0254 waited 10 minutes).
+    2. Ship P8 and P9 in one release, as a stated rule. Cost: a release constraint.
+    3. Have P8's daemon tolerate `wire` early. Cost: a change to a committed phase.
+
+**Not open.**
+
+* The offer is `json.RawMessage` on `AuthPayload` and `PairClaimPayload` (Amendment A's P7 body, "decoded from raw
+  JSON"). It is extracted as `x-mcr-raw`, so a malformed offer is no schema violation. N5's test needs no
+  `ExpectViolations`. D8's limits (an object, string ids, at most 32 ids, each at most 64 bytes, `schema` equal to
+  `mcremote-wire`) are applied by the decoder. Any failure means no offer, and auth goes on.
+* `caps.wire` is a typed def. Outbound validation (V2a) and the phone's check (V4) cover it.
+* Every new test that builds a `ws.Server` calls `wiretest.Track(t)` (AD84). No test runs in parallel.
+* Docs: `protocol-v2.md` gains a "Wire features" section and compatibility rows; `CHANGELOG.md` gets an entry.
+
+**P9 state: not started.** No source, test, schema or generated file has changed.
+
+#### Deviation entry, 2026-12-05: P9's cases ruled (MADR Amendment AC); P8a joins P9; P8a's re-ground stopped before code
+
+The rulings are quoted in Amendment AC (AD94 to AD104). Eleven cases take the recommended option. Case 1 is "Both in
+one phase", case 11 retires N1a in the owner's words, and case 12 is "Move the whole caps reader to generated types".
+
+**P9, amended.** P9 is now negotiation and the relay's join plane together (AD94).
+
+* **Rows.** P9's rows are W34, N2, N3 to N8, N10, N11, N12, NO1, NR1, NE1, ND1 and CR1. P8a's are W16 to W19 and RL1
+  to RL6. N1a is retired (AD102). N2s moves to P12 and N10t to P14.
+* **Falls with N1a.** `TestNoWireOfferIsByteIdentical` leaves the exits of Amendment C's P11 and P24, and so do "N1a's
+  golden … gains" in their bodies.
+* **Files added.** `internal/wire` (the registry, `SchemaRev`, `SchemaSHA256`); `scripts/wiregen.py` and its test;
+  `internal/protocol/messages.go` (`AuthPayload.Wire`, `PairClaimPayload.Wire`, `Caps.Wire`); `internal/ws`
+  (`server.go`, `liveness.go`, an `export_test.go`); the four auth and pair payload fixtures, regenerated. On the
+  phone: `models.dart` (`ServerCaps` from `WireCaps`), `mcremote_client.dart` (the offer), and the Recent errors line.
+  P8a's files are as Amendment K's deviation entry lists them.
+
+*(2026-12-05, MADR Amendment AD: the rows above, this step table and the exit below are superseded by the next
+entry's P9.)*
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | NR1 | `wiregen.py` emits `SchemaRev` and `SchemaSHA256` in Go and Dart; `TestSchemaRevisionAndHash` |
+| 2 | N3 to N8, N11, N12, NE1 | the registry and its test-only pair; `wire` decoded from raw JSON with D8's limits; `caps.wire` on `auth_ok` and `pair_ok`; the daemon's debug log of the peer's `rev` |
+| 3 | N6, N10 | the connection's feature set, renegotiated on every `auth`; the `export_test.go` accessor |
+| 4 | NO1, N2, ND1, CR1 | the phone's offer; `ServerCaps` from `WireCaps`; the negotiated set; the Recent errors line |
+| 5 | RL1 to RL6 | P8a, once its cases below are ruled |
+| 6 | docs | `protocol-v2.md` ("Wire features", the capability block, the compatibility matrix); `ops-mcrelay.md` (the refusal); `CHANGELOG.md` |
+
+Exit:
+
+* `go test -count=1 -run 'TestWireFeaturesIntersect|TestMalformedWireOfferIsAbsent|TestWireOfferIgnoredOnV1|TestPairClaimNegotiatesWire|TestResumeRenegotiatesFeatures|TestTestFeatureAbsentInRelease|TestSchemaRevisionAndHash' ./internal/...`,
+  exit 0.
+* P8a's `TestWireSchemaCoversRelayFrames`, `TestRelayRefusesInvalidJoinPlaneFrames` and
+  `TestRelayAcceptsTodaysJoinPlaneFrames`, exit 0.
+* From `apps/mobile`, under `timeout -k 30 1800`: `flutter test test/wire_negotiation_test.dart
+  test/server_caps_test.dart test/relay_join_refusal_test.dart test/relay_join_parity_test.dart`, exit 0.
+* E-gen-go, E-gen-dart, E-pre, E-vet, E-test, E-race, E-dart, E-py and E-rec.
+* E-plant for each row. N3's plant is caught by N3 and N11, by design (AD104).
+* A branch audit of the new branches.
+* `make preflight` on this Mac and, through `run-on-host --need linux --race`, on the Linux machine; `make ci-windows`
+  on the laptop; non-race Linux runs through `run-on-host --need linux`.
+* One `code-reviewer` pass.
+
+**P8a re-ground, at `e50f0566`.**
+
+* `internal/relay/protocol.go`:
+  * the `Type…` constants are at `:18-30` (cited as `:19-29`);
+  * `Envelope` is at `:33-38`, with `Payload json.RawMessage`;
+  * the payloads are at `:41-81`: `RegisterPayload`, `JoinPayload`, `SessionPayload`, `TunnelPayload` (whose `Secret`
+    is a "legacy fallback", `:67-68`) and `ErrorPayload`.
+* `internal/relay/server.go`: the refusals at `:581-582`, `:700-701` and `:832-833` hold. Each handler already refuses
+  a wrong first type (`:575`, `:694`, `:826`) and an invalid `host_id` (`:588`, `:707`).
+* The host builds `register` and `tunnel` from these structs (`internal/relayhost/client.go:176`, `:257`).
+* The phone:
+  * the hand-built `join` frame is at `relay_transport.dart:133-140` (cited as `:134-139`);
+  * its error mapping is at `:152-171`, with `permanent:` at `:168`;
+  * a handshake failure goes through `_failHandshake` (`mcremote_client.dart:2421-2439`, cited as `:2409-2426`), which
+    counts `_handshakeFailures` and stops auto-reconnect when the failure is permanent.
+* `internal/wire` imports no other package of this module (`go list -deps`), so mcrelay can link it. Its validator,
+  `wire.Validate(def, v, dir)`, is pure; the tracker and the count are separate calls.
+* The schema has no `relay.*` def. The wire corpus and `testdata/wire-payloads/` hold no join-plane frame or payload.
+* `internal/relay`'s `server_test.go` and `server_lifecycle_test.go` send `bad_payload` frames on purpose.
+
+**Open, for the owner: P8a's cases.** No code is written until these are ruled. Recommended first.
+
+1. **How mcrelay validates.**
+   1. It calls `internal/wire`'s pure `Decode` and `Validate` on the `relay.*` defs, then refuses. It never reports to
+      the tracker or the count, so relay tests need neither `wiretest.Track` nor `ExpectViolations`. Cost: mcrelay
+      links `internal/wire`.
+   2. As option 1, and it also counts each refusal by type and path (AD89's shape) and warns at most once a minute.
+      Cost: a second count surface, at the relay.
+   3. A separate generated validator inside `internal/relay`. Cost: a second Go emitter.
+2. **Join-plane frames outside the relay's inbound check.** That is the relay's own sends (`register_ok`, `join_ok`,
+   `dial`, `tunnel_ok`, the errors), the host's `register` and `tunnel`, and what the phone receives.
+   1. Tests only: the relay's and `relayhost`'s tests validate every frame they send, as V2a does for events. The
+      phone checks nothing on the join plane. Cost: a test hook in two packages.
+   2. Nothing beyond RL1 to RL6. Cost: outbound join-plane frames go unchecked.
+   3. As option 1, plus V4's debug-build check of what the phone receives on the join plane. Cost: a second phone
+      check path.
+3. **Corpus and fixtures for `relay.*`.** RL1 says "corpus frames use placeholders for `secret` and `tunnel_token`".
+   AD78's fixtures cover only `protocol.*Payload`.
+   1. Today's three join-plane frames are RL4's goldens, under `internal/relay/testdata/`, with placeholders. The relay
+      payloads join `testdata/wire-payloads/` (the filler, PL1 to PL3, and D5's Dart round trip). The wire corpus stays
+      session events, so RL4's plant fails RL4 alone. Cost: RL1's "corpus frames" read as "goldens".
+   2. A join-plane case under `testdata/wire-corpus/`, validated by S6. Cost: RL4's plant also fails S6, an overlap to
+      rule by design, and the corpus coverage tests must skip relay types.
+   3. Goldens only, no payload fixtures. Cost: the generated Dart relay classes are round-tripped only through
+      `join`'s encoder (RL5).
+4. **RL6's one retry: what it counts per.**
+   1. Per dial episode: reset by `join_ok` and by a connect the user starts, and held in `mcremote_client` beside
+      `_handshakeFailures`. Cost: one counter.
+   2. Per host, for the app's life. Cost: a later transient refusal never retries.
+   3. Per relay transport. Cost: the transport is rebuilt on every dial, so the second refusal never turns permanent,
+      and RL6's test would be vacuous.
+5. **The refusal's message (RL2, "naming the type and the field").**
+   1. `invalid <type> payload: <path>: <rule>`, for the first violation only, and never a value: `register` carries
+      `secret`, and `tunnel` carries `token`. The close reason stays `bad_payload`. Cost: the message text changes.
+   2. Keep today's message, and log the path. Cost: RL2's message does not name the field.
+   3. Every violation in the message. Cost: an unbounded message, which needs a cut.
+
+**For the owner, unchanged: rows and decisions of 0251 whose only purpose is compatibility (case 11).** One line each.
+*(Ruled 2026-12-05, MADR Amendment AD; verified in the next entry.)*
+
+* The driver "absent means today" (Amendment C), and the version-skew table: both exist for an older peer.
+* D8, AD1 and K4a: "without `keyframe`, today's bytes". Features are negotiated, not always on, so that an old phone
+  keeps working. This is the largest item.
+* N2 and N2s (a new phone and an old daemon): ruled today as case 9, but they serve only an older daemon.
+* N6: a v1 client. The phone speaks v2; v1 serves older clients.
+* AD18 to AD21 and SC7 to SC10, with `x-mcr-op-when`'s unmarked branch:
+  * `session_config`'s marker is sent unnegotiated on the legacy wire;
+  * the phone merges unmarked frames for old bridges;
+  * a saved session can mix marked and unmarked frames;
+  * an older daemon can read a newer `history.json`.
+* PP10: an old phone ignores the `plan_path` keys (a golden test).
+* K7a and AD10's additive `state` and `schema_rev`, which an older daemon ignores; and X19, a rollback then an upgrade.
+* D3 and S6i-b: v0.26 `history.json` `file` plans kept as open values, and validated with their known violations.
+* V5 (with AD91): a `history.json` event that fails validation is kept and warned, for data an older daemon wrote.
+* AD36's `x-mcr-legacy`, for `QuestionRespondPayload.answers`' pre-0109 array; and AD66 and AD77's "legacy names
+  accepted on receipt".
+* AD7, and C1 with AD79: the phone cache's format is frozen, and its golden fixtures re-save byte-identical.
+* AD103's `ServerCaps` values for absent fields, which serve older daemons.
+* RL4: today's phone and host frames are accepted at the enforcing relay, "so an old phone or host is not refused".
+  Beside it is `TunnelPayload.Secret` (`protocol.go:67-68`), the legacy fallback, which is not a 0251 row.
+* Mixed purpose, so not compatibility only:
+  * GF1 and GF4 (generated Go structs byte-identical on the wire) also guard the refactor;
+  * the open enums (AD2's `x-mcr-open`, S7, AD66's "a new value never breaks an old phone") also cover values an
+    agent relays;
+  * Amendment V (a field of an unexpected type is left empty) also absorbs a producer's bug.
+
+**P9 state: not started.** P9's rows are decided, and P8a's five cases wait on the owner. No source, test, schema or
+generated file has changed.
+
+#### Deviation entry, 2026-12-05: compatibility retired (MADR Amendment AD); P9 collapses; P9r retires built compatibility code
+
+The owner's two rulings are quoted in MADR Amendment AD (row W35): no design for backwards compatibility, and "Retire
+all of them, negotiation included; phone and daemon are expected to match versions (Recommended)". This entry verifies
+the list above, re-plans P9 to P25 and adds P9r. It puts two new cases (MM and SD) and P8a's five to the owner. No
+code was written. Where an earlier phase body or exit names a test of a row struck here, this entry wins.
+
+**The list, verified at `e50f0566`.** One line each. "Retired" means struck in the MADR, citing W35.
+
+| Item | Verdict | Why |
+| --- | --- | --- |
+| The driver "absent means today", and the version-skew table | retired | they exist only for a peer of another version |
+| D8, AD1, K4a | D8 retired; AD1 and K4a amended (always sent) | "Without `keyframe`, today's bytes" is negotiation |
+| N2, N2s | retired | an older daemon |
+| N6 | retired | a v1 client. Protocol v1 itself is older than 0251 (F1) |
+| AD18 to AD21, SC7 to SC10, `x-mcr-op-when`'s `session_config` branch | AD18's marker, AD20's unmarked merge, AD21, SC7 to SC10 and the branch retired; AD19's partial merge and AD20's replace kept (AD107) | old bridges, old phones, mixed saved sessions and old daemons; the marker only told those frames apart |
+| PP10 | retired | an old phone |
+| K7a, AD10's additive `state` and `schema_rev`, X19 | X19 retired; K7a and AD10 kept in part | `state` and `schema_rev` stay (W4); the older-daemon reading and the rebuild from `events` go |
+| D3, S6i-b | retired | a v0.26 file |
+| V5 with AD91 | retired | data that another version wrote |
+| AD36's `x-mcr-legacy`; AD66's and AD77's "legacy names accepted on receipt" | retired | one mechanism, the pre-0109 ordered `answers` array; the phone sends only the keyed form (`mcremote_client.dart:4238-4247`) |
+| AD7, C1, AD79 | retired; AD7's fact (the cache holds `ChatItem`s) stands | an older cache on upgrade |
+| AD103's `ServerCaps` defaults | the four numeric defaults retired; the omitted-field meanings kept | the daemon always sends `read_deadline_ms`, `ping_interval_ms`, `history_ring` and `max_frame_bytes` (no omit tag; `liveness.go:143-155`) |
+| RL4 | kept, reason restated | the frames the current phone and host send must validate: a check of the schema, not of age |
+| `TunnelPayload.Secret` fallback (`protocol.go:61-68`) | retired | an older host (the relay's opt-in, MADR 0017 D13) and an older mcrelay (the host's fallback, `relayhost/client.go:251-260`) |
+| Added: N3, N4, N5, N7, N8, N10, N11, N12, NO1, NE1, X10 | retired | "negotiation included" |
+| Added: D4, and the open event `type` and `plan_kind` | D4 retired; both enums close | daemon-defined (`acpagent/plans.go:35-41` maps two kinds and declines the rest); their openness served only skew |
+| Added: `x-mcr-feature` | leaves the vocabulary | negotiation |
+| Added: D12's "an older daemon ignores it", the driver "no backward-compatibility engineering beyond negotiation", AD33, the rollout's "in any order" | retired | skew |
+| Mixed: GF1, GF4 | kept | the guard that the generated Go structs reproduce the hand-written ones |
+| Mixed: the open enums (AD2, S7, AD66) | the agent-relayed enums stay open; `type` and `plan_kind` close | an agent may send an unlisted value |
+| Mixed: Amendment V (AD71) | kept | a producer's bug, as well as skew |
+| Not compatibility: AV1, FB1, `SessionEvent.fromJson` as oracle (RT1), NS1, N10t, N13a, X13a | kept | each serves a current case |
+| 0254, 0255 | nothing to retire | 0254's option C, with its older-daemon row C5, was not chosen; 0255 is a version pin |
+| Older than 0251: F1 to F5 (MADR AD116) | listed, not ruled | the question named 0251's rows |
+
+**Re-plan, P9 onward.**
+
+| Phase | Vanishes | Changes | Exit changes |
+| --- | --- | --- | --- |
+| P9 | the feature registry and its test-only pair; the offer's D8 limits; `features`; the `export_test.go` accessor; rows N2 to N8, N10 to N12, NO1 and NE1 | NR1 kept; ND1 (no features) and CR1 (no defaults) amended; RL4 restated; case MM's rows added | drops `TestWireFeaturesIntersect`, `TestMalformedWireOfferIsAbsent`, `TestWireOfferIgnoredOnV1`, `TestPairClaimNegotiatesWire`, `TestResumeRenegotiatesFeatures` and `TestTestFeatureAbsentInRelease`; `wire_negotiation_test.dart` becomes `wire_version_test.dart` (ND1, and case MM's phone half) |
+| P9r | new | CX1 to CX6; S1s, S7 and GV3 amended | below |
+| P10 | K7a's older-daemon and rebuild-from-`events` cases | K7a (`events`, `state`, `schema_rev`); S8 (no `session_config` branch); case SD's rows | `TestHistoryFileCarriesKeyedState`'s cases change; case SD's tests added |
+| P11 | SC7 to SC10; the marker; the unmarked merge | SC1, SC4 to SC6, SC11 and SC12 amended; `session_config`'s op is `replace` | drops `TestSessionConfigMarkerIsAdditive`, `TestUnmarkedReadOfMarkedHistory`, `TestNoWireOfferIsByteIdentical`, `session_config_legacy_merge_test.dart`, `unknown_key_tolerance_test.dart` and `transcript_cache_fixture_test.dart`; `TestSessionConfigAlwaysFullWithMarker` becomes `TestSessionConfigAlwaysFull` |
+| P12 | the `keyframe` registration; N2s | K4a (every page carries `state`); `key` on every keyed event to every connection (AD1); the phone sends `session.state` with no feature check | test names unchanged |
+| P13 | nothing | nothing | unchanged |
+| P14 | the `delta.keyed` registration; X10; N11's second case | X15 (two encodings); N10t stays | drops `TestNoDeltaWithoutFeature` |
+| P15 | X19 | nothing | drops `TestRollbackUpgradeKeepsVersions` and `rollback_keyframe_test.dart` |
+| P16 to P23 | nothing | GF1's and GF4's reason only | unchanged |
+| P24 | PP10 | nothing | drops `TestPlanPathIsAdditive` and `TestNoWireOfferIsByteIdentical` |
+| P25 | nothing | nothing | unchanged |
+
+Rollout, amended: from P9, the daemon, mcrelay and the APK ship together from one tag, and a rollback reverts all
+three. A reverted phase is not a skew path.
+
+**P9, amended again.** Version match, `rev` and hash, the caps reader, and P8a. The registry, the feature lists and
+the offer's limits are gone.
+
+| Step | Rows | Work |
+| --- | --- | --- |
+| 1 | NR1 | `wiregen.py` emits `SchemaRev` and `SchemaSHA256` in Go and Dart; `TestSchemaRevisionAndHash` |
+| 2 | case MM's rows | the mismatch check and what each side shows, per the ruling |
+| 3 | CR1, ND1 | `ServerCaps` from `WireCaps`, with no default for the four always-sent fields; the Recent errors line |
+| 4 | RL1 to RL6 | P8a, once its cases below are ruled |
+| 5 | docs | `protocol-v2.md`: the capability block (`caps.wire` as case MM rules), and "Compatibility matrix" (`:241`) replaced by "phone and daemon match versions"; `ops-mcrelay.md` (the refusal); `CHANGELOG.md` |
+
+Files: `internal/wire` (`SchemaRev`, `SchemaSHA256`, no registry); `scripts/wiregen.py` and its test;
+`internal/protocol/messages.go` and `internal/ws` as case MM needs, with no `export_test.go`; the payload fixtures of
+any changed def, regenerated. On the phone: `models.dart` (`ServerCaps` from `WireCaps`), `mcremote_client.dart` (as
+case MM needs), and the Recent errors line. P8a's files are as Amendment K's deviation entry lists them.
+
+Exit:
+
+* `go test -count=1 -run 'TestSchemaRevisionAndHash' ./internal/wire/`, plus case MM's Go tests, exit 0.
+* P8a's `TestWireSchemaCoversRelayFrames`, `TestRelayRefusesInvalidJoinPlaneFrames` and
+  `TestRelayAcceptsTodaysJoinPlaneFrames`, exit 0.
+* From `apps/mobile`, under `timeout -k 30 1800` through `run-heavy`: `flutter test test/wire_version_test.dart
+  test/server_caps_test.dart test/relay_join_refusal_test.dart test/relay_join_parity_test.dart`, exit 0.
+* E-gen-go, E-gen-dart, E-pre, E-vet, E-test, E-race, E-dart, E-py and E-rec; E-plant for each row; a branch audit.
+* `make preflight` on this Mac and, through `run-on-host --need linux --race`, on the Linux machine; `make ci-windows`
+  on the laptop. One `code-reviewer` pass.
+
+**P9r. Retire the compatibility code already built (new).**
+
+* **Why after P9.** CX4's refusal of a `tunnel` carrying `secret` rests on P9's closed `relay.*` variants (RL2). CX5
+  drops the phone's tolerance of an unknown type, which is safe only once case MM's check stops a peer of another
+  schema.
+* **Why before P10.** So that P10 to P25 build on a tree with no skew path.
+* **Rows.** CX1 to CX6; S1s, S7 and GV3, as amended.
+
+What it removes, at `e50f0566`:
+
+| Row | Where |
+| --- | --- |
+| CX1 | `internal/protocol/messages.go:1333-1364` (`QuestionRespondPayload.UnmarshalJSON`); `internal/protocol/question_test.go:10-28` (the legacy case; the test renamed); `schema/mcremote-wire.schema.json:3209-3219`; `internal/wire/schema_test.go:50`, `:69-71` (`customJSON`'s `legacy` entry), `:490` and `:556-576` (`checkLegacy`); `internal/wire/validate.go:229-244` (`either`) and its one generated call, `validate_gen.go:2693`; `scripts/wiregen.py:48`, `:241-247`, `:425-427`, `:649`, `:818-821`, `:1377`, `:1460-1537` (`legacy_ordered`), `:1712` and `:1891`; `scripts/wiregen_test.py:69`, `:435-436`, `:672` and `:746`; the generated `wire_gen.dart:365`, `:4162`, `:10277-10286` and `:13216`; `docs/guides/protocol-v1.md:1258` and `docs/guides/protocol-v2.md:173` |
+| CX2 | `internal/session/history_validation.go` (the whole file); `internal/session/store.go:77-80` and `:353`; `internal/session/history_validation_test.go` (the whole file, replaced by CX2's test) |
+| CX3 | `apps/mobile/test/transcript_cache_fixture_test.dart:1-165` and `:192-203` (C1's cases; NS1's, `:166-190`, stay, and the file is renamed); `apps/mobile/test/fixtures/transcript_cache/` (nine files); `AGENTS.md:55` (the cache-fixture sentence) |
+| CX4 | `internal/relay/protocol.go:61` and `:66-68`; `internal/relayhost/client.go:251-260`; `internal/relay/hub.go:33-34`, `:71`, `:86`, `:257-259` and `:282-290`; `internal/relay/server.go:118` and `:848-849`; `internal/relay/config.go:177-180`; `internal/relay/cli.go:181` and `:324`; `internal/relay/fileconfig.go:28-30`, `:264`, `:513`, `:538` and `:806`; `internal/cli/service/defaults_mcrelay.yaml:59-61`; the tests `internal/relay/hub_test.go:177-197`, `internal/relay/fileconfig_test.go:254-261` and `:435-457`, and `internal/relay/e2e_test.go:275-279`; the docs `docs/guides/config-mcrelay.md:73`, `:168`, `:199` and `:356`, `docs/guides/ops-mcrelay.md:45` and `:59`, and `README.md:1383` |
+| CX5 | `schema/mcremote-wire.schema.json:120` (the union's `x-mcr-open`) and `:6052` (`plan_kind`'s); `internal/wire/validate.go:221-226` (`unknownType`, now both directions) and Dart's (`wire_gen.dart:10270-10275`); `scripts/wiregen.py:1825-1860` and the generated `wire_gen.dart:403-487` (`WireUnknown`); `apps/mobile/lib/data/protocol/wire_frames.dart:50-65` (the facade's unknown-type route); the tests `internal/wire/validate_test.go:80-99` (GV3), `internal/wire/semantics_test.go:281-290` (S7), `apps/mobile/test/wire_gen_parity_test.dart:145-160` (D3: its `plan_kind` half goes, its entry `status` half stays) and `:177-199` (D4), `apps/mobile/test/identified_plans_test.dart:58-66` and `:245-262` (the v0.26 case), and `internal/session/historylog_test.go:154-215` (`TestAV026FilePlanInHistoryStillLoads`, 0249's AR5b, with S6i-b's step) |
+| CX6 | `scripts/wiregen.py:48-49` |
+
+Steps, in the frame's order:
+
+1. Re-ground every line above at P9r's base. For CX5, confirm that every `Type` set in non-test Go is an `event.Type…`
+   constant, and that `plans.go` still declines an unknown plan shape.
+2. Red: each new or renamed test fails at the base on its assertion.
+3. Remove. Run `make wiregen`. Regenerate the payload fixtures only if a payload def changed
+   (`go test ./internal/wire/ -run TestPayloadFixtures -update-corpus`), and review the result.
+4. Plants: one per row, as the MADR's rows give them. CX3's deletion has none.
+5. Docs: as the table above; `AGENTS.md` (the cache fixtures go); `CHANGELOG.md` (`question.respond` refuses the
+   ordered array; mcrelay drops `allow_legacy_tunnel_secret`; the host needs a dial token).
+6. Gates.
+
+Exit:
+
+* `go test -count=1 -run TestQuestionRespondPayloadRefusesOrderedArray ./internal/protocol/`;
+  `-run TestLoadHistoryRunsNoSchemaCheck ./internal/session/`; `-run TestTunnelClaimNeedsDialToken ./internal/relay/`;
+  `-run TestHostRefusesDialWithoutToken ./internal/relayhost/`;
+  `-run 'TestValidatorDirections|TestOpenEnumsAreAgentRelayed|TestWireSchemaMatchesGoTypes' ./internal/wire/`; each
+  exit 0.
+* From `apps/mobile`, under `timeout -k 30 1800` through `run-heavy`: `flutter test test/wire_gen_parity_test.dart
+  test/wire_frames_test.dart test/transcript_cache_seq_test.dart test/identified_plans_test.dart`, exit 0.
+* `git grep -n -e x-mcr-legacy -e x-mcr-feature -e AllowLegacyTunnelSecret -e WireUnknown -- . ':!docs/decisions'
+  ':!CHANGELOG.md'`, exit 1.
+* E-py, E-gen-go, E-gen-dart, E-pre, E-vet, E-test, E-race, E-dart and E-rec; E-plant for each row; a branch audit.
+* `make preflight` on this Mac and, through `run-on-host --need linux --race`, on the Linux machine; `make ci-windows`
+  on the laptop. One `code-reviewer` pass.
+
+**Open, for the owner.** No code is written until these are ruled. Three options each, the recommended one first.
+
+* **Case MM. How a mismatch is detected and shown.** Today nothing compares versions. The schema's `rev` is the
+  `$id`'s integer (`/1`), and `SchemaSHA256` arrives in P9 (NR1).
+  1. **The daemon refuses on the schema hash.** Every v2 `auth` and `pair.claim` the phone sends carries
+     `wire: {"rev": SchemaRev, "schema_sha256": SchemaSHA256}`. The daemon compares the hash. When it differs, or
+     `wire` is absent, the daemon answers `error` with a new code, `version_mismatch`, whose message names both `rev`s
+     and 8-digit hash prefixes, then closes as a failed `auth` closes today. `pair.claim` is checked before the
+     pairing code is spent. On a match, `auth_ok` and `pair_ok` carry `caps.wire: {"rev", "schema_sha256"}` for ND1's
+     line. The phone treats `version_mismatch` as permanent: auto-reconnect stops, and the connection shows "Phone and
+     host run different versions", with both revisions and which side to update (the lower `rev`; both, when the
+     `rev`s are equal). An APK built before P9 sends no `wire`, so it is refused too, and shows the message as its
+     generic auth error. Cost: a new error code (`protocol.ErrorCodes()`, the docs, `TestErrorCodesAreDocumented`) and
+     its permanent mapping on the phone. It is the strictest option: any edit of the schema file, a `description`
+     included, changes the hash. A daemon and an APK built from commits with different schema files refuse each
+     other, dev builds included.
+  2. **The daemon refuses on `rev`, and a gate forces the bump.** The refusal and the display are as option 1, but the
+     daemon compares `rev`, and the hash is shown only. `wiregen.py --check` fails when the schema's shape hash (the
+     canonical schema without `description` keys) differs from the one committed beside its `rev` in a lock file,
+     unless `rev` was bumped. Cost: a lock file, a canonical form in the generator, and a bump on every shape change.
+     A description-only edit refuses nothing.
+  3. **The phone checks; the daemon refuses nothing.** The daemon sends `caps.wire: {"rev", "schema_sha256"}` on
+     every v2 `auth_ok` and `pair_ok`. The phone compares the hash, and on a difference or an absent `caps.wire` it
+     closes, stops reconnecting, and shows option 1's message. Cost: an APK built before P9 ignores `caps.wire`, so it
+     runs mismatched and degrades, which is the case the ruling names. There is no new error code. The daemon accepts
+     any client and logs nothing.
+* **Case SD. Saved data written under another schema.** Retiring K7a's older-daemon reading, X19, V5, D3 and C1 leaves
+  this open. Every `history.json` on disk today has no `schema_rev`, and no cache entry has a schema stamp. The
+  comparison is the one case MM picks (the hash, or `rev`).
+  1. **Set it aside.** `history.json` carries the schema stamp beside `schema_rev`. On load, a file whose stamp differs
+     or is missing is renamed to `history.<rev>-<hash8>.json.bak` in the session's directory and never read again. One
+     warning names both stamps, and the session starts with an empty transcript and keyed state. Cache entries gain the
+     stamp; the phone drops an entry of another stamp and refills it from `session.history`. Cost: the first daemon at
+     P10 sets aside every existing transcript, since none carries a stamp. The old files stay on disk for recovery by
+     hand.
+  2. **Delete it.** As option 1, but the file of another stamp is deleted. Cost: transcripts are lost on every
+     schema change, with no way back.
+  3. **Keep loading it, best effort.** A file of another schema loads as today, and V5's keep-and-warn and `plan_kind`'s
+     openness stay, for saved data only. Cost: the saved-data compatibility code stays, against the ruling's "saved
+     data"; CX2 and the `plan_kind` half of CX5 do not land.
+* **P8a's five cases, re-examined.** None of them was created by compatibility alone, so none is dropped. Case 3's
+  wording changes with RL4's restatement. The cases, restated:
+  1. **How mcrelay validates.**
+     1. It calls `internal/wire`'s pure `Decode` and `Validate` on the `relay.*` defs, then refuses. It never reports
+        to the tracker or the count, so relay tests need neither `wiretest.Track` nor `ExpectViolations`. Cost:
+        mcrelay links `internal/wire`.
+     2. As option 1, and it also counts each refusal by type and path (AD89's shape) and warns at most once a minute.
+        Cost: a second count surface, at the relay.
+     3. A separate generated validator inside `internal/relay`. Cost: a second Go emitter.
+  2. **Join-plane frames outside the relay's inbound check** (the relay's own sends, the host's `register` and
+     `tunnel`, and what the phone receives).
+     1. Tests only: the relay's and `relayhost`'s tests validate every frame they send, as V2a does for events. The
+        phone checks nothing on the join plane. Cost: a test hook in two packages.
+     2. Nothing beyond RL1 to RL6. Cost: outbound join-plane frames go unchecked.
+     3. As option 1, plus V4's debug-build check of what the phone receives on the join plane. Cost: a second phone
+        check path.
+  3. **Corpus and fixtures for `relay.*`.**
+     1. The three frames the current phone and host send are RL4's goldens, under `internal/relay/testdata/`, with
+        placeholders for `register`'s `secret` and `tunnel`'s `token`. The relay payloads join `testdata/wire-payloads/`
+        (the filler, PL1 to PL3, and D5's Dart round trip). The wire corpus stays session events, so RL4's plant fails
+        RL4 alone. Cost: RL1's "corpus frames" read as "goldens".
+     2. A join-plane case under `testdata/wire-corpus/`, validated by S6. Cost: RL4's plant also fails S6, an overlap
+        to rule by design, and the corpus coverage tests must skip relay types.
+     3. Goldens only, no payload fixtures. Cost: the generated Dart relay classes are round-tripped only through
+        `join`'s encoder (RL5).
+  4. **What RL6's one retry counts per.**
+     1. Per dial episode: reset by `join_ok` and by a connect the user starts, and held in `mcremote_client` beside
+        `_handshakeFailures`. Cost: one counter.
+     2. Per host, for the app's life. Cost: a later transient refusal never retries.
+     3. Per relay transport. Cost: the transport is rebuilt on every dial, so the second refusal never turns
+        permanent, and RL6's test would be vacuous.
+  5. **The refusal's message** (RL2, "naming the type and the field").
+     1. `invalid <type> payload: <path>: <rule>`, for the first violation only, and never a value: `register` carries
+        `secret`, and `tunnel` carries `token`. The close reason stays `bad_payload`. Cost: the message text changes.
+     2. Keep today's message, and log the path. Cost: RL2's message does not name the field.
+     3. Every violation in the message. Cost: an unbounded message, which needs a cut.
+
+**Readings taken, not ruled** (the owner may overrule): CX5 drops a frame of an unknown type before the reducer, where
+today the reducer ignores it; AD106's "every connection" includes protocol v1 until F1 is ruled; AD107 retires the
+marker that W7's option text named; CR1 gives a `caps` missing an always-sent field null, as for a missing `protocol`.
+
+**P9 state: not started.** P9's code waits on case MM and P8a's five cases. P9r is planned, and its rows are decided.
+P10's case SD rows wait on case SD. No source, test, schema or generated file has changed.
+
+#### Deviation entry, 2026-12-05: cases MM and SD, P8a's five, the readings and the older paths ruled (MADR Amendment AE)
+
+The rulings are quoted in MADR Amendment AE (row W36). Cases MM and SD, P8a's cases 2 to 5, and the four readings take
+the recommended option. P8a's case 1 takes option 2, with AV2's shape and cap rule. F1, F4 and F5 are ruled for
+retirement in a separate record after P9r (row FO1), so they stay out of every 0251 phase. F2 and F3 were examined
+read-only; their options are below. No code was written.
+
+**P9, rows.** NR1, ND1, CR1, VM1 to VM5; P8a's W16 to W19, RL1, RL2 (amended), RL3 to RL5, RL6 (amended) and RL7 to
+RL9. The steps of the Amendment AD entry stand, with step 2 as VM1 to VM5 (AD117) and step 4 as RL1 to RL9 (AD119,
+AD120). Files added: `internal/protocol` (the `wire` def on `AuthPayload` and `PairClaimPayload`, `caps.wire`, and
+`version_mismatch` in `ErrorCodes()`); `internal/relay` (the validator call, the bounded count, the send hook in its
+tests, and `testdata/` goldens); `internal/relayhost` (the send hook in its tests); the `relay.*` payload fixtures;
+`docs/guides/protocol-v1.md` (`version_mismatch`).
+
+P9's exit, as the Amendment AD entry gives it, with:
+
+* the Go run: `go test -count=1 -run 'TestSchemaRevisionAndHash|TestVersionMismatchRefused|TestVersionMatchCaps|TestErrorCodesAreDocumented|TestPayloadFixtures' ./internal/...`,
+  exit 0;
+* P8a's: `go test -count=1 -run 'TestWireSchemaCoversRelayFrames' ./internal/wire/` and
+  `go test -count=1 -run 'TestRelayRefusesInvalidJoinPlaneFrames|TestRelayAcceptsTodaysJoinPlaneFrames|TestRelayRefusalCountIsBounded' ./internal/relay/`,
+  exit 0;
+* the Flutter list, plus `test/wire_payloads_test.dart`.
+
+**P10, rows added.** SD1, SD2, K7a (amended). Files added: `internal/session` (the stamp, the rename aside, the
+warning); `apps/mobile/lib/data/chat/transcript_cache.dart` (the entry stamp). Exit, added:
+`go test -count=1 -run 'TestHistoryOfAnotherSchemaSetAside|TestHistoryFileCarriesKeyedState' ./internal/session/`,
+exit 0; from `apps/mobile`, `flutter test test/transcript_cache_stamp_test.dart` through `run-heavy` under
+`timeout -k 30 1800`, exit 0; E-plant for SD1 and SD2.
+
+**F2, the Codex surface negotiation: verdict, mixed.**
+
+* The opt-in is compatibility only. The phone always sends `codex_surface_version: 1` (`mcremote_client.dart:2053`,
+  `:2279`), so none of these refuses the current phone:
+  * the daemon's gates: `server.go:1208-1209` and `:1393-1394` (set), `liveness.go:174` (the caps block),
+    `codex_handlers.go:116-124` (seven operations, `:43-85`, refused with `permission_denied`) and
+    `codex_execution.go:371` (terminal output);
+  * the phone's fallbacks for a null `codex_surface`: `models.dart:137` (an unknown version), `chat_screen.dart:2641-2644`
+    and `provider_detail_screen.dart:210-220`.
+* The block's content is current. `operations` and `experimental` come from the running Codex engine's own negotiation
+  (`liveness.go:175-185`, MADR 0163 D16), so the phone learns what that engine supports.
+* History: the opt-in came with `2ca5f5a9` (2026-08-25, "add protocol v2 codex surface").
+
+Options, the recommended one first:
+
+1. Retire the opt-in only, in F1's separate record. The daemon always sends `codex_surface` on v2, with the engine's
+   operations. The phone stops sending `codex_surface_version`. The seven gates and the terminal-output gate go, and
+   so do the phone's null fallbacks. Cost: about nine call sites and their tests, in a record already touching auth.
+2. Retire the opt-in in 0251's P9, which already moves the caps reader (CR1). Cost: widens P9, a phase with two
+   subjects already.
+3. Keep it. Cost: a negotiated path stays, against the ruling.
+
+**F3, the empty-owner fan-out: verdict, not only old data.**
+
+* An open release (MADR 0078 D2) is current. `Manager.Release` with no target persists the session with an empty owner
+  (`manager.go:2160-2196`), and any device may claim it (`visibleTo`, `:2044-2052`).
+* Both fan-outs send an unowned session's events to every authed device: `BroadcastEvent` (`server.go:342`, `:375`)
+  and the Codex terminal output (`codex_execution.go:369-374`). The empty-owner path serves that state.
+* Finding, not compatibility: during a directed release (`PendingHandoffTo` set), `visibleTo` shows the session to the
+  target only, yet both fan-outs send its events to every device.
+* The old-data half is a record written before ownership (`55c5a7ec`, 2026-07-20): no owner and no `handoff_nonce`.
+  Every release persists a nonce (`store.go:53`; `manager.go:2186`), so the two can be told apart.
+* No session created today gets an empty owner. `Create` takes the requesting device's id (`server.go:1608`;
+  `commands.go:1525`), and an authed connection always has one (`server.go:1510`, or `dev` with no token, `:639`).
+
+Options, the recommended one first:
+
+1. In F1's separate record: keep the empty-owner fan-out for open releases; send a directed release's events to its
+   target only, as `visibleTo` does; and set aside a pre-ownership record (no owner, no nonce) on load, with a warning.
+   Cost: one fan-out change with its test, and sessions older than 2026-07-20 leave every list.
+2. Fix only the directed-release fan-out, and leave pre-ownership records claimable. Cost: the old-data path stays.
+3. Change nothing. Cost: a directed release's events still reach every device.
+
+**Readings recorded with the rulings** (AD117; the owner may overrule): `version_mismatch` is answered as `bad_version`
+is (before the token check, no failed-auth strike), and on `pair.claim` before the code is spent.
+
+**State.** P9 and P9r are decided and ready to build, P9 first. P10's case SD rows are decided. F2 and F3 wait on the
+owner and change no 0251 phase. No source, test, schema or generated file has changed.
+
+#### Deviation entry, 2026-12-05: F2, F3 and the leak's timing ruled (MADR Amendment AF); 0256 before P9
+
+The rulings are quoted in MADR Amendment AF (row W37).
+
+* F2's opt-in and F3's pre-ownership set-aside join F1, F4 and F5 in the separate retirement record after P9r (FO1).
+  No 0251 phase changes.
+* The directed-release leak is its own record,
+  [0256-PLAN-send-a-directed-release-only-to-its-target.md](0256-PLAN-send-a-directed-release-only-to-its-target.md).
+  It is built before P9, once the owner approves it. P9 does not wait on its OD1.
+* AD117's placement of `version_mismatch` is confirmed (AD124). VM2 stands as written.
+
+**State.** P9, P9r and P10's case SD rows are decided. The next build is 0256's P1, then 0251's P9. No source, test,
+schema or generated file has changed.
