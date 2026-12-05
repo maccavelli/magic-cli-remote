@@ -1816,34 +1816,48 @@ or UI built on it; OpenCode v2 reads it from `/api/vcs/status`.
 
 ### Artifacts
 
-An `artifact` event carries a file the agent produced — an assistant `FilePart`,
-or an attachment on a **completed** tool. No provider emits it today: OpenCode
-1.x was the only one, and the v2 provider emits none. On OpenCode 1.18.21
-`attachments` existed only on `ToolStateCompleted`; a failed tool state had no
-attachment field, so a failure never produced an artifact.
+An `artifact` event carries an image an agent's tool returned. Every ACP
+(`acpagent`) agent produces one for each image block in a `tool_call` or
+`tool_call_update`'s content, whatever the tool's status. OpenCode
+v2's `read` tool returns an image file this way, and so do its MCP tools. The
+event follows the tool event it rides with, one per image block, in content
+order. The tool card's own text keeps its `[image]` placeholder. A tool call
+with no id produces no artifact. Audio, resources and images anywhere else
+(assistant, thought or user messages) produce none. See
+[0254-MADR-restore-or-retire-the-artifact-event.md](../decisions/0254-MADR-restore-or-retire-the-artifact-event.md).
 
 ```json
 {"v": 1, "type": "event", "payload": {
   "type": "artifact", "session_id": "s1",
-  "native_message_id": "msg_01H…", "native_part_id": "prt_01H…#0",
-  "artifact": {"filename": "chart.png", "mime": "image/png",
-               "bytes": 20480, "data": "<base64>"}}}
+  "native_message_id": "call_01H…", "native_part_id": "call_01H…#0",
+  "artifact": {"mime": "image/png", "bytes": 69, "data": "<base64>"}}}
 ```
 
 At most one of `url` and `data` is present, and both may be absent:
 
-- `url` is **https only**, with no userinfo. `http:`, `file:` and every other
-  scheme are refused. **The daemon never fetches it** — it validates and
-  forwards, so a hostile link cannot turn the daemon into a fetcher.
-- `data` is inline base64 whose decoded size is at most 524,288 bytes.
-- `truncated: true` means the payload was withheld (too large, malformed, or an
-  unusable scheme). The metadata is still accurate; only the content is missing,
-  and clients must not render a truncated artifact as tappable.
+- `data` is the block's base64, decoded strictly, whose decoded size is at most
+  524,288 bytes. When a block has both `data` and a `uri`, `data` wins.
+- `url` is the block's `uri` when it has no `data`. It is **https only**, with
+  a host, no userinfo, no whitespace, and at most 2,048 bytes as forwarded.
+  `http:`, `file:`, `data:` and every other scheme are refused. **The daemon
+  never fetches it** — it validates and forwards, so a hostile link cannot turn
+  the daemon into a fetcher.
+- `truncated: true` means the payload was withheld: too large, malformed or
+  empty `data`, a `uri` the daemon will not forward, or a block with neither.
+  The metadata is still accurate; only the content is missing, and clients must
+  not render a truncated artifact as tappable.
+
+`mime` is the block's `mimeType`, at most 128 bytes. `filename` is the base
+name of the `uri`'s path, cut at the last `/` or `\`, without control or
+bidirectional control characters, at most 256 bytes; with no `uri`, or a
+`data:` one, it is absent. A `file:` URI's directories never reach the wire.
 
 Artifacts carry the same `native_message_id` / `native_part_id` as any other
-row, so replay deduplicates them and `transcript_remove` deletes them. A tool
-attachment's part id is the tool part's id suffixed with `#<index>`, which keeps
-identity deterministic across live streaming and replay.
+row, so replay deduplicates them and `transcript_remove` deletes them. The
+message id is the tool call's id, and the part id is that id suffixed with
+`#<n>`, the block's ordinal among the image blocks of that content list. So a
+re-sent update or a `session/load` replay names the same row, and text blocks
+that come and go do not renumber the images.
 
 Clients persist artifact **metadata** only; inline bytes are never written to a
 transcript cache.

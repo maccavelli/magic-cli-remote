@@ -1158,7 +1158,9 @@ always adds one and makes it active, and removing the active one makes the next 
   * **rename:** no v2 ACP method, and Magic does not call the control plane's
     `PATCH /api/session/{id}`, so the phone is told the session does not support it;
   * **artifacts:** the v2 provider emits no `artifact` event. 1.x read them from `FilePart`s and
-    completed tools' attachments, and nothing reads them from ACP;
+    completed tools' attachments, and nothing reads them from ACP; *(2026-12-05: restored by
+    [0254-MADR-restore-or-retire-the-artifact-event.md](0254-MADR-restore-or-retire-the-artifact-event.md):
+    `acpagent` makes an `artifact` event of each image block in an ACP tool call's content.)*
   * **fork:** ACP's `session/fork` is not called, and the command table says "Magic does not fork
     OpenCode v2 sessions yet".
 

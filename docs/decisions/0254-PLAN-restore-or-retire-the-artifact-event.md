@@ -1,6 +1,6 @@
 ---
-status: in-progress
-date: 2026-12-03
+status: complete
+date: 2026-12-05
 associated-madr: "0254-MADR-restore-or-retire-the-artifact-event.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -443,3 +443,61 @@ the entry in P3 step 3, after the live pin, so the record's code reached master 
 `protocol-v1.md` Artifacts section, the D11 annotation in
 [0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md](0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md))
 has not run, and this plan stays `in-progress`.
+
+### P3, pass 1, 2026-12-05, from master `b6fa9ae3`
+
+* **Step 1, the live pin (A21).** `internal/provider/opencode/live_v2_artifact_test.go`,
+  `TestLiveV2ReadImageEmitsArtifact`. Two readings of the step's wording, neither a change of intent:
+  * The build tag is `live_opencode`, the tag of every other OpenCode live test and the one
+    `make live-opencode` runs. No `//go:build live` exists in the repository; "`live` tag" in this
+    step and in MADR row A21 is read as "live-tagged".
+  * The committed 1×1 PNG is the existing `internal/provider/opencode/testdata/capture/pixel.png`
+    (69 bytes), which 0255's capture used. No second copy was added.
+
+  The test runs Magic's own provider through `startLiveV2Session` (`live_acp_revert_test.go`) and
+  sends the capture's image prompt. It fails if the turn made no tool event, so a model that skips its
+  read tool does not pass. It then wants exactly one artifact, `image/png`, not truncated, whose data
+  decodes to the fixture's bytes.
+  * This Mac, `opencode --version`: `opencode v2.4.4`. The free model (`MCREMOTE_LIVE_OPENCODE_MODEL`
+    and `MCREMOTE_LIVE_OPENCODE_CREDENTIAL` unset), no sign-in and no saved session.
+    `go test -tags live_opencode ./internal/provider/opencode/ -run 'TestLiveV2ReadImageEmitsArtifact$' -count=1 -v`:
+    exit 0, `--- PASS: TestLiveV2ReadImageEmitsArtifact (9.64s)`. The provider logged
+    `engine version … version=2.4.4`.
+  * Red, from its plant, as for any test of behaviour already built. go-shared `plant.py` at
+    `e4deec5`, a command plant `a21-no-emit` (`s.emit(ev)` in `emitToolArtifacts` replaced by
+    `_ = ev`) on a scratch clone: `plants: 1 run, 1 caught, 0 not caught`. The failure line was
+    `CAUGHT a21-no-emit [A21]: live_v2_artifact_test.go:63: [A21] 0 artifact(s), want 1: []`. The
+    unplanted baseline in its own clone passed first: two more free-model turns, three in all.
+* **Step 2, `docs/guides/protocol-v1.md` (A24).** The Artifacts section now says what produces the
+  event: each image block in an ACP tool call's content, from any `acpagent` agent, whatever the
+  tool's status, after its tool event, with no artifact for a tool call with no id (A30). It also gives
+  AD2's identity, AD3's payload rules and AD4's metadata rules. "No provider emits it today" and the
+  OpenCode 1.18.21 `ToolStateCompleted` sentence are gone.
+* **Step 3.** The D11 artifacts bullet of
+  [0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md](0214-MADR-run-opencode-v2-over-acp-with-a-lease-bound-http-control-plane.md)
+  carries a dated annotation, "restored by" this record's MADR; its words are unchanged. The
+  CHANGELOG entry is the note above.
+* **Checks.** `make pre-add-check FILES=internal/provider/opencode/live_v2_artifact_test.go`: clean.
+  `TestEventTypesAreDocumented` (`internal/protocol`): ok. `make check-records`,
+  `make markdownlint-docs` and `make markdownlint-records`: exit 0. The identifier guards
+  `TestTrackedFilesUseOnlyPlaceholderHomes` (`internal`) and `TestCommittedFixturesCarryNoIdentifiers`
+  (`internal/wirecap`) passed on a scratch clone with the P3 files staged: exit 0 each.
+* **Code review (P3's exit, over P3; P1 and P2 were reviewed above).** `code-reviewer`: APPROVE, no
+  Critical or Important findings. Its three guide minors are fixed: "whatever the tool's status" for
+  "on a completed or a failed tool alike"; `truncated`'s reasons now include empty `data` and a block
+  with neither `data` nor `uri`, and the URL rule names the host and whitespace checks; "bidirectional
+  control characters" for "bidirectional-override characters". Its fourth minor, the `live` tag
+  wording, is recorded in step 1 above. Not taken, as its open questions: asserting 2.4.4 in the test
+  (the provider logs the version, quoted above, and `newV2Home` requires v2), and checking that the
+  tool event was a `read` (diagnostics only; a pass stays valid).
+* **Gate.** This Mac, `run-heavy -- timeout -k 60 5400 make preflight`, started after the last code change:
+  exit 0, "preflight passed" (320 s once its turn came). Its `go test -race ./...` passed, and so did
+  `flutter test` ("All tests passed!", 2,161 tests with `artifact_render_test.dart` among them: A22).
+  Linux and Windows were not rerun: P3 adds one `live_opencode`-tagged test file, which no default
+  build compiles, and docs.
+
+**Acceptance.** Every row has its evidence: A1 to A20 and A30 in P1 and P2 above, with their plants;
+A21 here, live and planted; A22 by `make wiregen-check-dart` (P1) and the `flutter test` above; A23 by
+A1; A24 by this pass's docs, `TestEventTypesAreDocumented`, `make check-records` and
+`make markdownlint-docs`; A25 by 0251's MADR Amendment U (P2). The whole: `make preflight` on this
+Mac, with `-race`. This plan is `complete`.
