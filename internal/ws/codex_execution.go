@@ -339,8 +339,10 @@ func environmentSelectionFromPhone(payload protocol.CodexExecutionWritePayload) 
 	}
 }
 
-// BroadcastCodexTerminalOutput pushes one live terminal chunk to the session
-// owner's Codex-surface connections.
+// BroadcastCodexTerminalOutput pushes one live terminal chunk to the
+// Codex-surface connections of the devices session.VisibleTo admits (MADR
+// 0256 D1): the owner, a directed release's target, or every device for an
+// open release.
 //
 // Terminal bytes deliberately do not travel as event.Event: every event type
 // enters session history and the retained ring, and a build's worth of
@@ -352,8 +354,8 @@ func (s *Server) BroadcastCodexTerminalOutput(sessionID string, chunk provider.T
 	if sessionID == "" || s.sessions == nil {
 		return
 	}
-	owner, ownerKnown := s.sessions.OwnerOf(sessionID)
-	if !ownerKnown {
+	owner, pending, state := s.sessions.Audience(sessionID)
+	if state != session.OwnerKnown {
 		return
 	}
 	env, err := protocol.NewEnvelope(protocol.TypeCodexTerminalOutput, "",
@@ -371,7 +373,7 @@ func (s *Server) BroadcastCodexTerminalOutput(sessionID string, chunk provider.T
 		if !cl.authed || cl.negotiated < protocol.V2 || cl.codexSurfaceVersion < 1 {
 			continue
 		}
-		if owner != "" && cl.deviceID != owner {
+		if !session.VisibleTo(owner, pending, cl.deviceID) {
 			continue
 		}
 		targets = append(targets, cl)

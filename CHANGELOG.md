@@ -35,6 +35,22 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- A session released to one device no longer reaches other paired devices. Before, its live output, terminal output,
+  pending questions and resume state went to every device, and any device could read its history or take it over by
+  sending it a prompt or resuming it by its id. Now only the device it was released to sees it; any other device is
+  refused with `session_forbidden`. A session released to no device in particular still reaches every device. The
+  first request that takes over a released session now counts as a claim, as `session.claim` does. Revoking the device
+  a session was released to opens the release to every device. A daemon that was stopped at the time does this when it
+  next starts. A daemon that cannot read its device list, or cannot list its stored sessions, leaves the releases it
+  cannot check as they are, logs a warning, and tries again at its next start. See
+  [0256-MADR-send-a-directed-release-only-to-its-target.md](docs/decisions/0256-MADR-send-a-directed-release-only-to-its-target.md).
+- The list of resumable agent sessions (`agent_sessions.list`) now shows a device only the sessions it may see. Before,
+  every device saw every agent session's title, preview and folder, including sessions owned by another device and
+  sessions released to another device. Sessions owned by another device, and sessions released to a different device,
+  no longer appear in the list. A daemon that cannot list its stored sessions now refuses the request with
+  `agent_sessions_list_failed` instead of showing them all. See
+  [0256-MADR-send-a-directed-release-only-to-its-target.md](docs/decisions/0256-MADR-send-a-directed-release-only-to-its-target.md),
+  Amendment C.
 - On OpenCode 2.4.4 the phone's model picker shows each model by its own name. 2.4.4 names a model
   "provider / model", and the daemon removed only the older "provider/" form, so labels read like
   "OpenCode Zen / DeepSeek V4.1 Flash Free" under the vendor's own heading. See

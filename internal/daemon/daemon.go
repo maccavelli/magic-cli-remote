@@ -296,6 +296,7 @@ func Run(ctx context.Context, opts Options) error {
 	mgr := session.NewManagerWithLimits(reg, sessStore, log, hub.Broadcast, limits.MaxLiveSessions)
 	// Flush debounced session meta on process exit.
 	defer mgr.FlushPersist()
+	openReleasesToUnpaired(store.List, mgr, log)
 	// Shutdown order is deliberate and is the mirror of startup: CloseClients
 	// cancels and drains device flows before sockets close, then watchers stop,
 	// then session state flushes, then providers shut down. Reversing any of
@@ -608,6 +609,25 @@ func Run(ctx context.Context, opts Options) error {
 // eventHub decouples session manager construction from the WS server.
 type eventHub struct {
 	server *ws.Server
+}
+
+// openReleasesToUnpaired opens every directed release whose target is not a
+// paired device (MADR 0256 D7). A revocation made while the daemon was down
+// removed only the device row, and a revoked target can never claim. Without
+// the device list it cannot tell a revoked target from a paired one, so it
+// opens nothing.
+func openReleasesToUnpaired(listDevices func() ([]auth.Device, error), mgr *session.Manager, log *slog.Logger) {
+	devices, err := listDevices()
+	if err != nil {
+		log.Warn("could not list paired devices; directed releases stay directed",
+			slog.String("err", err.Error()))
+		return
+	}
+	paired := make([]string, 0, len(devices))
+	for _, d := range devices {
+		paired = append(paired, d.ID)
+	}
+	mgr.OpenReleasesNotNaming(paired)
 }
 
 func (h *eventHub) Broadcast(ev event.Event) {

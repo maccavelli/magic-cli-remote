@@ -1173,6 +1173,10 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 	var priorCost *event.SessionCost
 	var priorTotals sessionTotals
 	havePrior := false
+	// releaseNonce is the nonce of the release this create resumes, if any:
+	// resuming a released session is a claim, and fires its receipt (MADR 0256
+	// D8). The new record carries no target and no nonce.
+	var releaseNonce string
 	m.mu.Lock()
 	if m.shuttingDown {
 		m.mu.Unlock()
@@ -1183,7 +1187,12 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 		priorName, priorSource, havePrior = e.meta.Name, e.meta.NameSource, true
 		priorCost = e.meta.SessionCost
 		priorTotals = totalsOfMeta(e.meta)
-		if e.meta.OwnerDeviceID != "" && ownerDeviceID != "" && e.meta.OwnerDeviceID != ownerDeviceID {
+		// A live entry with an owner carries no nonce: Claim and a first touch
+		// clear it, and live entries do not outlive the daemon.
+		releaseNonce = e.meta.HandoffNonce
+		// The audience rule (MADR 0256 D8): an owned session's owner, a
+		// directed release's target, any device for an open release.
+		if ownerDeviceID != "" && !VisibleTo(e.meta.OwnerDeviceID, e.meta.PendingHandoffTo, ownerDeviceID) {
 			m.mu.Unlock()
 			return Meta{}, fmt.Errorf("%w: %q", ErrForbidden, opts.LocalSessionID)
 		}
@@ -1218,13 +1227,18 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 	// the record's owner.
 	if m.store != nil && opts.LocalSessionID != "" {
 		if rec, err := m.store.Get(opts.LocalSessionID); err == nil {
-			if !replacing && ownerDeviceID != "" && rec.OwnerDeviceID != "" && rec.OwnerDeviceID != ownerDeviceID {
+			if !replacing && ownerDeviceID != "" && !VisibleTo(rec.OwnerDeviceID, rec.PendingHandoffTo, ownerDeviceID) {
 				return Meta{}, fmt.Errorf("%w: %q", ErrForbidden, opts.LocalSessionID)
 			}
 			if !havePrior {
 				priorName, priorSource, havePrior = rec.Name, rec.NameSource, true
 				priorCost = rec.SessionCost
 				priorTotals = totalsOfRecord(rec)
+				// A record a first touch before MADR 0256 stamped keeps its
+				// nonce; it is owned, not released, so it claims nothing.
+				if rec.OwnerDeviceID == "" {
+					releaseNonce = rec.HandoffNonce
+				}
 			}
 			if opts.ModeID == "" {
 				opts.ModeID = rec.ModeID
@@ -1443,6 +1457,9 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 	}
 
 	m.flushWithheldReplays(meta.ID)
+	if ownerDeviceID != "" {
+		m.claimReceipt(meta.ID, ownerDeviceID, releaseNonce)
+	}
 	m.log.Info("session created",
 		slog.String("session_id", meta.ID),
 		slog.String("provider", string(providerID)),
@@ -1903,14 +1920,20 @@ func (m *Manager) lockPumpDelivery(sess provider.Session) *entry {
 	return e
 }
 
-// PendingAsks returns a deterministic, owner-scoped copy of every unresolved
-// live permission/question request. Entries disappear naturally on close or
-// replacement because they live with the session entry.
+// PendingAsks returns a deterministic copy of every unresolved live
+// permission/question request on a session deviceID may see (VisibleTo, MADR
+// 0256 D1); an empty deviceID gets every unowned session's, as before (D5).
+// Entries disappear naturally on close or replacement because they live with
+// the session entry.
 func (m *Manager) PendingAsks(deviceID string) []event.Event {
 	m.mu.RLock()
 	out := make([]event.Event, 0)
 	for id, e := range m.sessions {
-		if e.dead || (e.meta.OwnerDeviceID != "" && e.meta.OwnerDeviceID != deviceID) {
+		visible := e.meta.OwnerDeviceID == ""
+		if deviceID != "" {
+			visible = VisibleTo(e.meta.OwnerDeviceID, e.meta.PendingHandoffTo, deviceID)
+		}
+		if e.dead || !visible {
 			continue
 		}
 		for _, ev := range e.pendingPermissions {
@@ -1942,9 +1965,18 @@ func askID(ev event.Event) string {
 	return ev.QuestionID
 }
 
+// beforeAutoCloseHook, when set by a test, runs in autoClose before
+// closeMatching, while the entry is dying but still registered and its meta is
+// persisted, so a test can act in that window (MADR 0256 D10). Nil in
+// production.
+var beforeAutoCloseHook atomic.Pointer[func(id string)]
+
 func (m *Manager) autoClose(id string, sess provider.Session, reason string) {
 	ctx, cancel := context.WithTimeout(m.runCtx, 15*time.Second)
 	defer cancel()
+	if hook := beforeAutoCloseHook.Load(); hook != nil {
+		(*hook)(id)
+	}
 	// closeMatching removes the entry only while it still holds this exact
 	// session — a check-then-close by id alone could tear down a replacement
 	// created in between.
@@ -1991,21 +2023,94 @@ func (m *Manager) Get(id string) (Meta, error) {
 // OwnerOf returns the owner device id for a live session, or a persisted
 // record if not live. found is false if the session is unknown.
 func (m *Manager) OwnerOf(sessionID string) (owner string, found bool) {
+	owner, _, state := m.Audience(sessionID)
+	return owner, state == OwnerKnown
+}
+
+// Audience returns what decides who may see a session: its owner and its
+// pending handoff target, from the live entry or else the stored record, with
+// the reason for a miss, so the transport can tell an expected drop (a purged
+// session's stragglers) from an unexplained one (MADR 0201 D3, 0073 F-T1).
+// Every fan-out passes owner and pending to [VisibleTo] (MADR 0256 D1).
+func (m *Manager) Audience(sessionID string) (owner, pending string, state OwnerState) {
 	m.mu.RLock()
 	if e, ok := m.sessions[sessionID]; ok {
-		owner = e.meta.OwnerDeviceID
+		owner, pending = e.meta.OwnerDeviceID, e.meta.PendingHandoffTo
 		m.mu.RUnlock()
-		return owner, true
+		return owner, pending, OwnerKnown
 	}
 	m.mu.RUnlock()
-	if m.store == nil {
-		return "", false
+	if m.store != nil {
+		if rec, err := m.store.Get(sessionID); err == nil {
+			return rec.OwnerDeviceID, rec.PendingHandoffTo, OwnerKnown
+		}
 	}
-	rec, err := m.store.Get(sessionID)
-	if err != nil {
-		return "", false
+	if m.isPurged(sessionID) {
+		return "", "", OwnerPurged
 	}
-	return rec.OwnerDeviceID, true
+	return "", "", OwnerUnknown
+}
+
+// VisibleAgentSessions keeps the provider-native sessions deviceID may see
+// (MADR 0256 D11). Each is matched to a daemon session as adoption matches
+// one: a live entry of the same provider by agent session id, then a stored
+// record of that provider by its agent session id, then by an alias. A matched
+// session is kept when [VisibleTo] lets deviceID see it, as [Manager.Audience]
+// reads it; a native session no daemon session represents is kept. A caller
+// with no device id gets the whole list (D5). When the records cannot be
+// listed it returns an error, since no native session could then be told
+// apart from a directed release.
+func (m *Manager) VisibleAgentSessions(providerID provider.ID, deviceID string, sessions []provider.AgentSessionMeta) ([]provider.AgentSessionMeta, error) {
+	if deviceID == "" {
+		return sessions, nil
+	}
+	live := map[string]string{} // agent session id -> live daemon session id
+	m.mu.RLock()
+	for id, e := range m.sessions {
+		if e.meta.Provider == providerID {
+			live[e.meta.AgentSessionID] = id
+		}
+	}
+	m.mu.RUnlock()
+	stored := map[string]string{}      // agent session id -> stored daemon session id
+	storedAlias := map[string]string{} // alias -> stored daemon session id
+	if m.store != nil {
+		recs, _, err := m.store.List()
+		if err != nil {
+			m.log.Warn("could not list session records; agent_sessions.list refused",
+				slog.String("err", err.Error()),
+			)
+			return nil, fmt.Errorf("list session records: %w", err)
+		}
+		// Backwards, so the first record in the listing wins, as in
+		// Store.ResolveAgentSession.
+		for i := len(recs) - 1; i >= 0; i-- {
+			if rec := recs[i]; rec.Provider == providerID {
+				stored[rec.AgentSessionID] = rec.ID
+				for _, alias := range rec.AgentSessionAliases {
+					storedAlias[alias] = rec.ID
+				}
+			}
+		}
+	}
+	out := make([]provider.AgentSessionMeta, 0, len(sessions))
+	for _, s := range sessions {
+		id, matched := live[s.ID]
+		if !matched {
+			id, matched = stored[s.ID]
+		}
+		if !matched {
+			id, matched = storedAlias[s.ID]
+		}
+		if matched {
+			owner, pending, _ := m.Audience(id)
+			if !VisibleTo(owner, pending, deviceID) {
+				continue
+			}
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // OwnerState says whether a session's owner is known, and if not, why.
@@ -2023,25 +2128,15 @@ const (
 	OwnerUnknown
 )
 
-// OwnerState is [Manager.OwnerOf] with the reason for a miss, so the
-// transport can tell an expected drop (a purged session's stragglers) from an
-// unexplained one (MADR 0201 D3, 0073 F-T1).
-func (m *Manager) OwnerState(sessionID string) (string, OwnerState) {
-	if owner, ok := m.OwnerOf(sessionID); ok {
-		return owner, OwnerKnown
-	}
-	if m.isPurged(sessionID) {
-		return "", OwnerPurged
-	}
-	return "", OwnerUnknown
-}
-
-// visibleTo reports whether deviceID may see a session with the given owner
+// VisibleTo reports whether deviceID may see a session with the given owner
 // and pending-handoff target. An owned session is visible only to its owner.
 // An unowned session is visible to every device (legacy / open release),
 // UNLESS a handoff target is named (MADR 0078 D2), in which case only that
 // target sees it — narrowing the open-release default to a directed one.
-func visibleTo(ownerDeviceID, pendingHandoffTo, deviceID string) bool {
+//
+// It is the one audience rule (MADR 0256 D1): listing, every event fan-out,
+// the resume window, pending asks and [Manager.Authorize] all read it.
+func VisibleTo(ownerDeviceID, pendingHandoffTo, deviceID string) bool {
 	if ownerDeviceID != "" {
 		return ownerDeviceID == deviceID
 	}
@@ -2058,6 +2153,13 @@ var errClaimNeedsLock = errors.New("claim needs the per-session lock")
 // Authorize checks that deviceID may access sessionID.
 // When claim is true and the session has an empty (legacy) owner, the device
 // is stamped as owner (first-touch claim).
+//
+// A device that [VisibleTo] refuses is refused as an owned session's non-owner
+// is (MADR 0256 D2), so only a directed release's target may read or touch it.
+// A first touch of a released session is a claim: it clears the release and
+// fires the claim receipt, as [Manager.Claim] does (D3). An empty deviceID, a
+// daemon-internal caller, keeps its access to an unowned session and claims
+// nothing (D5).
 //
 // A claim runs under the per-session lock Create, Release and Claim hold, so
 // the owner check, the persist and the stamp cannot interleave with another
@@ -2085,6 +2187,12 @@ func (m *Manager) authorize(sessionID, deviceID string, claim, locked bool) erro
 	if e, ok := m.sessions[sessionID]; ok && !e.dead {
 		if e.meta.OwnerDeviceID == "" {
 			if claim && deviceID != "" {
+				// The target check Claim makes: only a directed release's
+				// target may take it by first touch.
+				if !VisibleTo(e.meta.OwnerDeviceID, e.meta.PendingHandoffTo, deviceID) {
+					m.mu.Unlock()
+					return fmt.Errorf("%w: %q", ErrForbidden, sessionID)
+				}
 				if !locked {
 					m.mu.Unlock()
 					return errClaimNeedsLock
@@ -2092,8 +2200,11 @@ func (m *Manager) authorize(sessionID, deviceID string, claim, locked bool) erro
 				// Persist first; only stamp in-memory owner after Save succeeds
 				// so a disk failure cannot leave a live claim that restart loses
 				// (MADR 0056 H-4).
+				nonce := e.meta.HandoffNonce
 				claimMeta := e.meta
 				claimMeta.OwnerDeviceID = deviceID
+				claimMeta.PendingHandoffTo = ""
+				claimMeta.HandoffNonce = ""
 				m.mu.Unlock()
 				if err := m.persistNow(claimMeta); err != nil {
 					return fmt.Errorf("%w: %v", ErrPersist, err)
@@ -2101,9 +2212,17 @@ func (m *Manager) authorize(sessionID, deviceID string, claim, locked bool) erro
 				m.mu.Lock()
 				if e2, ok := m.sessions[sessionID]; ok && !e2.dead && e2.meta.OwnerDeviceID == "" {
 					e2.meta.OwnerDeviceID = deviceID
+					e2.meta.PendingHandoffTo = ""
+					e2.meta.HandoffNonce = ""
 				}
 				m.mu.Unlock()
+				m.claimReceipt(sessionID, deviceID, nonce)
 				return nil
+			}
+			// A read, or a caller with no device id (D5).
+			if deviceID != "" && !VisibleTo(e.meta.OwnerDeviceID, e.meta.PendingHandoffTo, deviceID) {
+				m.mu.Unlock()
+				return fmt.Errorf("%w: %q", ErrForbidden, sessionID)
 			}
 			m.mu.Unlock()
 			return nil
@@ -2127,10 +2246,16 @@ func (m *Manager) authorize(sessionID, deviceID string, claim, locked bool) erro
 	}
 	if rec.OwnerDeviceID == "" {
 		if claim && deviceID != "" {
+			if !VisibleTo(rec.OwnerDeviceID, rec.PendingHandoffTo, deviceID) {
+				return fmt.Errorf("%w: %q", ErrForbidden, sessionID)
+			}
 			if !locked {
 				return errClaimNeedsLock
 			}
+			nonce := rec.HandoffNonce
 			rec.OwnerDeviceID = deviceID
+			rec.PendingHandoffTo = ""
+			rec.HandoffNonce = ""
 			if err := m.store.Save(rec); err != nil {
 				m.log.Warn("persist session claim failed",
 					slog.String("session_id", sessionID),
@@ -2138,6 +2263,11 @@ func (m *Manager) authorize(sessionID, deviceID string, claim, locked bool) erro
 				)
 				return fmt.Errorf("%w: %v", ErrPersist, err)
 			}
+			m.claimReceipt(sessionID, deviceID, nonce)
+			return nil
+		}
+		if deviceID != "" && !VisibleTo(rec.OwnerDeviceID, rec.PendingHandoffTo, deviceID) {
+			return fmt.Errorf("%w: %q", ErrForbidden, sessionID)
 		}
 		return nil
 	}
@@ -2259,14 +2389,165 @@ func (m *Manager) Claim(sessionID, deviceID string) (Meta, error) {
 	out := e2.meta
 	m.mu.Unlock()
 
-	// The claiming device signs "I took S" into its own chain (D4), sharing
-	// the release's nonce so the two halves link. fromDeviceID is left empty:
-	// the released Meta no longer names the releaser, and the shared nonce
-	// subject already links to the release Statement, which does record it.
+	m.claimReceipt(sessionID, deviceID, nonce)
+	return out, nil
+}
+
+// claimReceipt has the claiming device sign "I took S" into its own chain
+// (MADR 0078 D4), sharing the release's nonce so the two halves link. A
+// session that was never released has no nonce and gets no receipt (MADR 0256
+// D3). fromDeviceID is left empty: the released Meta no longer names the
+// releaser, and the shared nonce subject already links to the release
+// Statement, which does record it.
+func (m *Manager) claimReceipt(sessionID, deviceID, nonce string) {
 	if nonce != "" {
 		m.maybeCreateHandoffReceipt(sessionID, deviceID, "", "", nonce, false)
 	}
-	return out, nil
+}
+
+// OpenReleasesNaming turns every directed release whose target is one of
+// deviceIDs into an open release (MADR 0256 D7). The daemon calls it whenever
+// it hears those devices were revoked: a revoked target can never claim, so
+// the release would otherwise be reachable by no paired device. It returns
+// how many releases it opened.
+func (m *Manager) OpenReleasesNaming(deviceIDs []string) int {
+	named := make(map[string]bool, len(deviceIDs))
+	for _, id := range deviceIDs {
+		named[id] = true
+	}
+	return m.openReleases(func(target string) bool { return named[target] }, "target revoked")
+}
+
+// OpenReleasesNotNaming opens every directed release whose target is not one
+// of deviceIDs, the devices still paired. A revocation made while the daemon
+// was down removed only the device row, so the daemon runs this at start
+// (MADR 0256 D7). It returns how many releases it opened.
+func (m *Manager) OpenReleasesNotNaming(deviceIDs []string) int {
+	paired := make(map[string]bool, len(deviceIDs))
+	for _, id := range deviceIDs {
+		paired[id] = true
+	}
+	return m.openReleases(func(target string) bool { return !paired[target] }, "target not paired")
+}
+
+// opensRelease reports whether a session is a directed release whose target
+// opens accepts. A session with an owner is not a release, whatever its
+// target field says.
+func opensRelease(owner, target string, opens func(target string) bool) bool {
+	return owner == "" && target != "" && opens(target)
+}
+
+// releaseCandidatesHook, when set by a test, runs in openReleases after the
+// candidates are chosen and before any per-session lock is taken, so a test
+// can change a candidate in that window (MADR 0256 D10). Nil in production.
+var releaseCandidatesHook atomic.Pointer[func()]
+
+// openReleases opens the directed releases opens accepts among the live
+// sessions and stored records. Candidates are chosen before any per-session
+// lock is taken, so a session that is not such a release never waits on a
+// Create that holds its lock; openRelease checks each again under the lock.
+func (m *Manager) openReleases(opens func(target string) bool, reason string) int {
+	m.mu.RLock()
+	ids := make(map[string]struct{})
+	for id, e := range m.sessions {
+		if opensRelease(e.meta.OwnerDeviceID, e.meta.PendingHandoffTo, opens) {
+			ids[id] = struct{}{}
+		}
+	}
+	m.mu.RUnlock()
+	if m.store != nil {
+		recs, _, err := m.store.List()
+		if err != nil {
+			m.log.Warn("could not list session records; their directed releases stay directed",
+				slog.String("reason", reason),
+				slog.String("err", err.Error()),
+			)
+		}
+		for _, rec := range recs {
+			if opensRelease(rec.OwnerDeviceID, rec.PendingHandoffTo, opens) {
+				ids[rec.ID] = struct{}{}
+			}
+		}
+	}
+	if hook := releaseCandidatesHook.Load(); hook != nil {
+		(*hook)()
+	}
+	opened := 0
+	for id := range ids {
+		if m.openRelease(id, opens, reason) {
+			opened++
+		}
+	}
+	return opened
+}
+
+// openRelease opens one session's directed release when opens accepts its
+// target. Like Release it holds the per-session lock, which also keeps Claim,
+// a first-touch claim and a resuming Create out, and it persists the record
+// before it changes the live entry, so a disk failure leaves the release as it
+// was. The nonce stays, so a later claim's receipt still links to the
+// release's (MADR 0078 D4).
+func (m *Manager) openRelease(sessionID string, opens func(target string) bool, reason string) bool {
+	unlock, _ := m.lockCreate(context.Background(), sessionID) // a wait without a deadline cannot fail
+	defer unlock()
+	m.mu.RLock()
+	e, ok := m.sessions[sessionID]
+	// A dying entry counts as live: its auto-close writes its meta to disk
+	// last, so the opening must be in that meta too or the close undoes it.
+	live := ok
+	var meta Meta
+	if live {
+		meta = e.meta
+	}
+	m.mu.RUnlock()
+
+	var target string
+	var err error
+	switch {
+	case live:
+		if !opensRelease(meta.OwnerDeviceID, meta.PendingHandoffTo, opens) {
+			return false
+		}
+		target, meta.PendingHandoffTo = meta.PendingHandoffTo, ""
+		if err = m.persistNow(meta); err == nil {
+			// Look the entry up again: a close removes it under m.mu and then
+			// reads it unlocked, so only an entry still registered, dying or
+			// not, may be written. cur == e is defence in depth that no path
+			// reaches (MADR 0256 Amendment C, b51): lockCreate(sessionID) is
+			// held from the snapshot above to here, and the only registration
+			// of an entry, in create, runs under that same lock for the same
+			// id (create refuses a provider session whose id differs), so no
+			// other entry can take this id in between.
+			m.mu.Lock()
+			if cur, ok := m.sessions[sessionID]; ok && cur == e {
+				cur.meta.PendingHandoffTo = ""
+			}
+			m.mu.Unlock()
+		}
+	case m.store != nil:
+		// Not live: the stored record is the truth, as in authorize.
+		rec, getErr := m.store.Get(sessionID)
+		if getErr != nil || !opensRelease(rec.OwnerDeviceID, rec.PendingHandoffTo, opens) {
+			return false
+		}
+		target, rec.PendingHandoffTo = rec.PendingHandoffTo, ""
+		err = m.store.Save(rec)
+	default:
+		return false
+	}
+	if err != nil {
+		m.log.Warn("could not persist the opening of a directed release; it stays directed",
+			slog.String("session_id", sessionID),
+			slog.String("err", err.Error()),
+		)
+		return false
+	}
+	m.log.Info("directed release opened",
+		slog.String("session_id", sessionID),
+		slog.String("target_device_id", target),
+		slog.String("reason", reason),
+	)
+	return true
 }
 
 // History returns a copy of the full buffered event replay for a session,
@@ -2617,7 +2898,7 @@ func (m *Manager) ListSnapshot(deviceID string) (ListSnapshot, error) {
 		if ts, ok := e.sess.(provider.ThinkingSession); ok {
 			meta.ThinkingMutability = ts.ThinkingMutability()
 		}
-		if deviceID != "" && !visibleTo(meta.OwnerDeviceID, meta.PendingHandoffTo, deviceID) {
+		if deviceID != "" && !VisibleTo(meta.OwnerDeviceID, meta.PendingHandoffTo, deviceID) {
 			continue
 		}
 		live[meta.ID] = meta
@@ -2641,7 +2922,7 @@ func (m *Manager) ListSnapshot(deviceID string) (ListSnapshot, error) {
 		if _, ok := live[rec.ID]; ok {
 			continue
 		}
-		if deviceID != "" && !visibleTo(rec.OwnerDeviceID, rec.PendingHandoffTo, deviceID) {
+		if deviceID != "" && !VisibleTo(rec.OwnerDeviceID, rec.PendingHandoffTo, deviceID) {
 			continue
 		}
 		out = append(out, Meta{

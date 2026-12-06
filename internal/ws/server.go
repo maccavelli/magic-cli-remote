@@ -339,8 +339,12 @@ const (
 )
 
 // BroadcastEvent sends an event to authenticated clients that may see it.
-// Session-scoped events go only to the owning device (R4=B); legacy empty
-// owner still fans out to all authed clients. Unknown owner fails closed: an
+// Session-scoped events go to the devices session.VisibleTo admits (MADR 0256
+// D1): an owned session's owner (R4=B), a directed release's target, and
+// every authed client for an open release or a session written before
+// ownership. The audience is read per event, so nothing broadcast after a
+// release returns reaches a device the release excludes (D4). Unknown owner
+// fails closed: an
 // event whose session cannot be attributed (e.g. racing a delete) reaches
 // nobody rather than everybody. Clients are snapshotted under s.mu; delivery
 // is a non-blocking enqueue, so a slow peer can never stall the calling event
@@ -355,10 +359,10 @@ func (s *Server) BroadcastEvent(ev event.Event) {
 		return
 	}
 
-	var owner string
+	var owner, pending string
 	if ev.SessionID != "" && s.sessions != nil {
 		var state session.OwnerState
-		owner, state = s.sessions.OwnerState(ev.SessionID)
+		owner, pending, state = s.sessions.Audience(ev.SessionID)
 		if state != session.OwnerKnown {
 			s.unowned.note(s.log, ev.SessionID, string(ev.Type), state == session.OwnerPurged)
 			return
@@ -371,11 +375,8 @@ func (s *Server) BroadcastEvent(ev event.Event) {
 		if !c.authed {
 			continue
 		}
-		if ev.SessionID != "" {
-			// Empty owner (legacy) → all devices; else only the owner.
-			if owner != "" && c.deviceID != owner {
-				continue
-			}
+		if ev.SessionID != "" && !session.VisibleTo(owner, pending, c.deviceID) {
+			continue
 		}
 		targets = append(targets, c)
 	}
@@ -441,6 +442,11 @@ func (s *Server) CloseClients() int {
 
 // DisconnectDevices closes connections whose deviceID is in the list.
 // Snapshot under lock, close outside to avoid holding s.mu during I/O.
+//
+// The daemon hears of every revocation here (`pair revoke` and `pair prune`
+// over the admin socket, a re-pair's twin rows directly), so this is also
+// where a directed release naming a revoked device becomes an open release
+// (MADR 0256 D7): its target can never claim it.
 func (s *Server) DisconnectDevices(deviceIDs []string) int {
 	if len(deviceIDs) == 0 {
 		return 0
@@ -471,6 +477,15 @@ func (s *Server) DisconnectDevices(deviceIDs []string) int {
 		s.logDisconnect(c, "revoked")
 		c.shutdown()
 		_ = c.conn.CloseNow()
+	}
+	// After the sockets close: the sweep may wait on a session's lock, and a
+	// revoked device must not keep receiving broadcasts meanwhile.
+	if s.sessions != nil {
+		revoked := make([]string, 0, len(want))
+		for id := range want {
+			revoked = append(revoked, id)
+		}
+		s.sessions.OpenReleasesNaming(revoked)
 	}
 	return len(victims)
 }
@@ -1255,16 +1270,16 @@ func (s *Server) handleAuth(ctx context.Context, c *client, env protocol.Envelop
 // resumedFor builds the per-session retained-seq windows for a successful
 // resume (MADR 0068 D4). Only sessions the daemon knows about and this
 // device may access appear; the client must reconcile anything absent the
-// ordinary way. Ownership mirrors the event fan-out rule: empty owner
-// (legacy) is visible to all devices.
+// ordinary way. Access is the event fan-out's rule, session.VisibleTo (MADR
+// 0256 D1).
 func (s *Server) resumedFor(deviceID string, sessions map[string]uint64) *protocol.ResumedPayload {
 	out := &protocol.ResumedPayload{Sessions: map[string]protocol.SeqBoundsPayload{}}
 	if s.sessions == nil {
 		return out
 	}
 	for id := range sessions {
-		owner, known := s.sessions.OwnerOf(id)
-		if !known || (owner != "" && owner != deviceID) {
+		owner, pending, state := s.sessions.Audience(id)
+		if state != session.OwnerKnown || !session.VisibleTo(owner, pending, deviceID) {
 			continue
 		}
 		first, latest := s.sessions.SeqBounds(id)
@@ -3109,9 +3124,9 @@ func (s *Server) handleAgentsList(ctx context.Context, c *client, env protocol.E
 
 // handleAgentSessionsList discovers provider-native sessions for the
 // requesting device. This is a direct request/response only: results are never
-// broadcast and no daemon session/ownership record is created by listing.
+// broadcast and no daemon session/ownership record is created by listing. The
+// device is shown only the native sessions it may see (MADR 0256 D11).
 func (s *Server) handleAgentSessionsList(ctx context.Context, c *client, env protocol.Envelope, deviceID string) error {
-	_ = deviceID
 	var req protocol.AgentSessionsListPayload
 	if err := protocol.DecodePayload(env, &req); err != nil {
 		return s.writeError(ctx, c, env.ID, "bad_payload", "invalid agent_sessions.list payload")
@@ -3133,6 +3148,13 @@ func (s *Server) handleAgentSessionsList(ctx context.Context, c *client, env pro
 	sessions, err := lister.ListAgentSessions(ctx)
 	if err != nil {
 		return s.writeError(ctx, c, env.ID, "agent_sessions_list_failed", err.Error())
+	}
+	// A server with no session manager has no daemon session to represent any
+	// native one, so its list is the provider's.
+	if s.sessions != nil {
+		if sessions, err = s.sessions.VisibleAgentSessions(provider.ID(req.Provider), deviceID, sessions); err != nil {
+			return s.writeError(ctx, c, env.ID, protocol.ErrAgentSessionsListFailed, "could not list session records")
+		}
 	}
 	out, _ := protocol.NewEnvelope(protocol.TypeAgentSessionsResult, env.ID,
 		protocol.AgentSessionsResultPayload{Provider: req.Provider, Sessions: sessions})

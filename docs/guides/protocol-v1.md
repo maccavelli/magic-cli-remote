@@ -558,6 +558,16 @@ The result is sent only to the authenticated requesting socket, never pushed
 or broadcast. `id`, `cwd`, `title`, and `updated_at` are provider-controlled
 metadata and clients must not treat their presence as a successful load.
 
+The list holds only the sessions the requesting device may see
+([0256-MADR-send-a-directed-release-only-to-its-target.md](../decisions/0256-MADR-send-a-directed-release-only-to-its-target.md),
+D11). An entry that a daemon session of the same provider represents, matched
+by its agent session id or a former one, follows that session's audience: its
+owner sees it, a session released to one device is listed for that device
+only, and a session released to no device in particular is listed for every
+device. Another device's session is left out. An entry that no daemon session
+represents is listed for every device. When the daemon cannot list its stored
+sessions it cannot tell these apart, so it answers `agent_sessions_list_failed`.
+
 Since MADR 0112 A1 each entry may additionally carry `model_id` (the full
 `provider/model`), `thinking_level` (the reasoning-effort rung — OpenCode 1.x
 called this a model "variant", but every 1.18.21 variant was a reasoning
@@ -994,9 +1004,8 @@ claim** — both additive verbs; a client that never sends them is unaffected.
   claimable state. With `to_device_id`, the release is **targeted**: only
   that device sees and may claim it. Without it, the release is **open**: any
   paired device may claim it, exactly like a legacy unowned session. The
-  releasing device drops the session from its own view on receiving `ok` (it
-  is no longer the owner, so no broadcast reaches it). Errors:
-  `session_forbidden` (not the owner), `session_not_live`.
+  releasing device drops the session from its own view on receiving `ok`.
+  Errors: `session_forbidden` (not the owner), `session_not_live`.
 - **`session.claim`** `{ "session_id" }` → `session.created`-shaped `Meta`
   (the claimer now owns it). Errors: `session_not_released` (the session
   still has an owner), `session_forbidden` (a targeted release named a
@@ -1009,6 +1018,37 @@ A permission pending at handoff stays pending and is answered by the new
 owner. A released session appears in the target's (or, for an open release,
 every device's) `session.list`, with `owner_device_id` empty and (for a
 targeted release) `pending_handoff_to` naming the target.
+
+**Who receives a released session's broadcasts**
+([0256-MADR-send-a-directed-release-only-to-its-target.md](../decisions/0256-MADR-send-a-directed-release-only-to-its-target.md)).
+The rule that decides `session.list` decides everything else too: live
+`event` frames, `codex.terminal.output`, the windows in a resume's `resumed`
+block, and `session.pending_asks`.
+
+- A **targeted** release reaches its target only. Nothing sent after the
+  `ok` reaches the releasing device or any other device. A frame sent while
+  the release was being made may still reach the releasing device.
+- An **open** release reaches every paired device, the releasing device
+  included.
+- Any other device that asks about a targeted release (`session.history`,
+  `session.tool_output`, `models.list`, `codex.execution.*`, a prompt, a
+  `session.create` naming its id or its `agent_session_id`, or any other
+  request that names the session) gets `session_forbidden`, as for a session
+  another device owns. It cannot take the session by sending it a request.
+- The first request that acts on a released session, sent by the target or,
+  for an open release, by any device, is a claim: a prompt, a cancel, a mode
+  change, a close, a `session.create` that resumes it, and the like. It
+  clears `pending_handoff_to` and, when handoff receipts are on, writes the
+  claim receipt, just as `session.claim` does. A read (`session.history`,
+  `session.tool_output`, `models.list`, a `codex.execution.*` read) claims
+  nothing.
+- Revoking the target (`mcremote pair revoke`, `pair prune`, or a re-pair
+  with the same client key) turns the targeted release into an open one, so
+  no session is stranded with a target that can never claim it. A daemon
+  that was stopped when the device was revoked does this when it next
+  starts. If the daemon cannot read the paired devices at start, it opens
+  nothing; if it cannot list the stored sessions, it opens only the live
+  ones. Either way it logs a warning, and the next start tries again.
 
 To pick a handoff target, a device reads the fleet roster with
 **`devices.list`** `{}` → `devices.list_result` `{ "devices": [{ "device_id",
@@ -1076,7 +1116,7 @@ runs the request again (MADR 0201 D5). Only a success frame is replayed.
 | `unknown_provider` | Provider id the daemon has not registered. |
 | `provider_unavailable` | Registered provider whose engine is not ready (binary missing, failed to boot). |
 | `unsupported` | The provider cannot serve this request — e.g. native session discovery on a provider without it. |
-| `agent_sessions_list_failed` | The provider-native session listing itself failed. |
+| `agent_sessions_list_failed` | The provider-native session listing itself failed, or the daemon could not list its stored sessions to filter it. |
 | `projects_list_failed` | The engine project listing itself failed. |
 
 **Session ownership and lifecycle** — these **override** the per-operation code

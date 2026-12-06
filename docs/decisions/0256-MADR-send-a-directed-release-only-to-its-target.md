@@ -12,7 +12,9 @@ informed: "the cross-repository coordinator, which relayed the owner's ruling"
 Plan: [0256-PLAN-send-a-directed-release-only-to-its-target.md](0256-PLAN-send-a-directed-release-only-to-its-target.md).
 
 **Accepted 2026-12-05 (Amendment A).** The owner ruled OD1 and approved the plan. DR16 is decided; Amendment A, at
-the end, records both rulings.
+the end, records both rulings. **Amendment B (2026-12-05)** adds D8 (`session.create` follows the predicate) and D9
+(the release sweeps fail closed), rows W2 and DR19 to DR24. **Amendment C (2026-12-05)** adds D10 (test-only seams
+for the concurrency guards) and D11 (`agent_sessions.list` follows the predicate), rows W3 and DR25 to DR38.
 
 ## Context and Problem Statement
 
@@ -203,3 +205,132 @@ This record is `accepted`.
 | DR18 | The daemon starts with a directed release whose target is not in the auth store | The release becomes open, as DR16 | `TestStartOpensReleasesToMissingDevices` (new, `internal/daemon` or `internal/session`, whichever holds the start-up wiring) | skip the start-up sweep | decided |
 
 Rows now: 19 (DR1 to DR18 and W1; DR16 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment B, 2026-12-05: `session.create` on a released session, and two error paths
+
+P1's review found a path the survey above left out. `create` checks only the owner: the live check
+(`internal/session/manager.go:1186`) and the stored check (`:1221`) both pass a session whose owner is empty. A
+device that is not a directed release's target can send `session.create` with the session's id
+(`internal/ws/server.go:1630`, `LocalSessionID: p.SessionID`). It can also send an `agent_session_id` that the
+adoption step resolves to that session (`manager.go:1135-1150`). Either way the device becomes the owner, and the
+transcript is reloaded for it (`:1355`). When the target resumes this way, the new record has no target and no
+nonce, but no claim receipt fires. P1 also built two error paths that no row decided.
+
+The owner's rulings, as the coordinator relayed them on 2026-12-05, quoted exactly with their option text:
+
+* **"Refuse any device the visibility rule refuses, in both create checks and agent-session adoption; the target's
+  resume counts as a claim (Recommended)"**. Option text: "Closes the hole consistently; small amendment, new rows,
+  tests and breaks."
+* **"Record them as rows, fail-closed as built (Recommended)"**. Option text: "Nothing opens on bad data; warnings
+  say why."
+
+* **D8. `create` follows the predicate.**
+  * Both of `create`'s checks refuse a caller with a device id that `VisibleTo` refuses, live and stored, with
+    `ErrForbidden` (`session_forbidden` on the wire), as an owned session's non-owner is refused today. Nothing
+    changes: a live session is not closed, and no record is written.
+  * The adoption step only resolves an id, so the same two checks cover a session found by `agent_session_id`.
+  * A caller let in to a released session (the target of a directed release, or any device for an open release)
+    claims it, as D3 does. The new record names the caller as owner and carries no target and no nonce, and the
+    claim receipt fires with the release's nonce when receipts and handoffs are on.
+  * A caller with no device id keeps today's behaviour (D5): it is let in, and no receipt fires.
+* **D9. The release sweeps fail closed.**
+  * At start, a device list that cannot be read opens nothing, and one warning says so.
+  * A session store that cannot be listed still opens the live releases the sweep finds. The stored records it could
+    not list stay directed, and one warning says so.
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| --- | --- | --- | --- | --- | --- |
+| W2 | The two rulings above, quoted | D8 and D9 | DR19 to DR24 | theirs | decided |
+| DR19 | A non-target's `session.create` naming a live directed release | `ErrForbidden`; the session stays live, and its owner, target and nonce are unchanged | `TestCreateRefusesNonTargetOfLiveRelease` (new, `internal/session`) | the live check reads the owner only again | decided |
+| DR20 | A non-target's `session.create` naming a stored directed release | `ErrForbidden`; the record is unchanged | `TestCreateRefusesNonTargetOfStoredRelease` (new) | the stored check reads the owner only again | decided |
+| DR21 | A non-target's `session.create` with an `agent_session_id` that resolves to a directed release, live or stored | `ErrForbidden`, as DR19 and DR20 | `TestAdoptionRefusesNonTarget` (new) | skip the checks for an adopted id | decided |
+| DR22 | `session.create` naming a released session, from its target (a directed release, live or stored) or any device (an open release) | A claim: the caller owns it, the target and nonce are cleared and persisted, and the claim receipt fires when enabled (receipts on and off) | `TestResumeOfAReleaseIsAClaim` (new) | `create` fires no claim receipt | decided |
+| DR23 | The daemon starts and cannot read the device list | No release is opened; one warning | `TestStartOpensReleasesToMissingDevices` ("without the device list") | go on with an empty device list | decided |
+| DR24 | The session store cannot be listed when releases are opened | The live releases are opened; the unlisted stored records stay directed; one warning | `TestRevokeOpensDirectedReleases` ("records not listable") | open nothing when the listing fails | decided |
+
+Rows now: 26 (DR1 to DR24, W1 and W2), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment C, 2026-12-05: race seams for the concurrency guards, and `agent_sessions.list`
+
+P1's pass-2 branch audit left ten breaks uncaught (the PLAN's pass-2 entry). Six were concurrency guards that only a
+concurrent change can tell apart. A read-only check in the same pass found that `agent_sessions.list`
+(`handleAgentSessionsList`, `internal/ws/server.go:3128`) ignores the device id. It returns every provider-native
+session's id, cwd, title and preview to every device, directed releases included.
+
+The owner's rulings, as the coordinator relayed them on 2026-12-05, quoted exactly with their option text where it
+was relayed:
+
+* On the ten uncaught breaks: **"Build a race-injection hook for the six concurrency guards"**. Option text: "A larger
+  change."
+* On the list: **"Fix it now as a 0256 amendment before committing (Recommended)"**. Option text: "Same rule (only
+  visible sessions listed); one more small pass and gate round."
+* On b51, which no seam can reach (below): **"Keep the guard as defence in depth; record b51 as reachable by no path,
+  citing the lock invariant (Recommended)"**. No option text was relayed.
+* On the list's rule: **"Show only sessions this device may see, as you ruled; add a CHANGELOG line
+  (Recommended)"**. No option text was relayed.
+
+* **D10. Test-only seams for the concurrency guards.**
+  * Two package-level hooks in `internal/session`, each an `atomic.Pointer` to a function, as `afterHistorySnapshotHook`
+    already is.
+    * `beforeAutoCloseHook(id)` runs in `autoClose` just before `closeMatching`. At that point the entry is dying but
+      still registered, and the pump has persisted its meta.
+    * `releaseCandidatesHook()` runs in `openReleases` after the candidates are chosen and before any per-session lock
+      is taken.
+  * Both are nil in production, so each costs one atomic load. They add no exported API and are set only from
+    internal test files.
+  * b50's test needs no hook: it holds the per-session lock itself.
+* **D11. `agent_sessions.list` follows the predicate.**
+  * The handler passes the provider's list through a session-manager method, `VisibleAgentSessions`.
+  * Each native session is matched to a daemon session the way adoption matches one: a live entry by agent session
+    id, then a stored record by its agent session id, then by its aliases (`internal/session/store.go:153`).
+  * A matched session is listed only when `VisibleTo` lets the device see it, read from the live entry or else the
+    stored record, as `Audience` reads it.
+  * A native session that no daemon session represents is listed, as today.
+  * A caller with no device id gets the provider's whole list (D5, DR13).
+  * When the session store cannot be listed, the request is answered `agent_sessions_list_failed`, and one warning
+    says why. A stored record whose meta cannot be read is skipped by the listing, as adoption skips it; that is the
+    pre-existing follow-up in the PLAN.
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| --- | --- | --- | --- | --- | --- |
+| W3 | The four rulings above, quoted, and the re-check below | D10 and D11; DR25 to DR38; b51 recorded below | DR25 to DR38 | theirs | decided |
+| DR25 | A directed release's target is revoked while its session is dying: the provider disconnected, and the auto-close has not run | The release opens in the dying entry's meta as well as on disk, so the close's final write keeps it open: the record ends with no target and the nonce kept | `TestOpenReleaseOfADyingSession` (new, `internal/session`, through `beforeAutoCloseHook`) | `openRelease` treats a dying entry as not live (b29) | decided |
+| DR26 | Between the sweep's choice of candidates and its per-session lock, the target claims a live candidate and releases it to another device | Not opened: the sweep checks again under the lock. The release stays directed to the other device, live and stored, and the sweep opens 0 | `TestOpenReleaseRechecksALiveSessionUnderItsLock` (new, through `releaseCandidatesHook`) | drop the live check under the lock (b30) | decided |
+| DR27 | In that window, the target claims a stored candidate by first touch | Not opened: the record stays the target's, and the sweep opens 0 | `TestOpenReleaseRechecksAStoredRecordUnderItsLock` (new, through `releaseCandidatesHook`) | drop the stored check under the lock (b34) | decided |
+| DR28 | With no session store, a live candidate is closed in that window | Skipped: nothing is read from a store that is not there, and the sweep opens 0 | `TestOpenReleaseOfAClosedSessionWithNoStore` (new, through `releaseCandidatesHook`) | fall through to the store when there is none (b37) | decided |
+| DR29 | A sweep runs while a create holds the per-session lock of a stored session that is not a directed release | The sweep does not wait on that lock, and still opens the release that qualifies | `TestOpenReleasesDoNotWaitOnUnrelatedLocks` (new; holds the lock itself) | every stored record is a candidate (b50) | decided |
+| DR30 | `agent_sessions.list` from a device that is not a directed release's target, the releasing device included, with the release's native session in the provider's list: live, stored, or matched by an alias | Not listed. When two stored records carry the agent session id, the first in the store's listing decides, as adoption resolves it | `TestAgentSessionsListFollowsAudience` (new, `internal/ws`); `TestAgentSessionsListResolvesAsAdoptionDoes` (new, `internal/session`) | the filter ignores the pending target | decided |
+| DR31 | The list from a directed release's target; from any device, for an open release; from the owner, for its own session; and a native session that no daemon session of its own provider represents, including one whose agent session id another provider's session also carries, and every native session on a server built with no session manager | Listed, as today | `TestAgentSessionsListFollowsAudience`; `TestAgentSessionsListMatchesWithinTheProvider` (new, `internal/session`); `TestWSAgentSessionsListIsDirectAndMetadataOnly` (existing, no session manager) | a native session with no daemon session is dropped | decided |
+| DR32 | The list from a device that does not own a session another device owns | Not listed (`VisibleTo`) | `TestAgentSessionsListFollowsAudience` | only directed releases are filtered | decided |
+| DR33 | `VisibleAgentSessions` with no device id | The provider's whole list (D5, DR13) | `TestAgentSessionsListEmptyDeviceUnfiltered` (new, `internal/session`) | filter an empty device id too | decided |
+| DR34 | The list when the session store cannot be listed | `agent_sessions_list_failed`, no sessions, one warning | `TestAgentSessionsListFailsClosed` (new, `internal/ws`) | go on with the live sessions only | decided |
+| DR35 | A resume naming a session whose transcript is on disk with no readable record (`meta.json` missing or corrupt) | No window for it: its owner is unknown, so it is not a session the device may see | `TestResumeSkipsAnOrphanTranscript` (new, `internal/ws`) | `resumedFor` drops its state check (b42) | decided |
+| DR36 | `PendingAsks` asked while a session is dying (its provider disconnected, its auto-close not yet run), with an ask open | Its asks are not listed | `TestPendingAsksSkipADyingSession` (new, `internal/session`) | `PendingAsks` lists a dying entry's asks (b06) | decided |
+| DR37 | The target's `session.create` naming a live directed release whose stored record is stale and still names the releasing owner, as a late debounced flush can leave it | Let in: the live entry decides, and the target owns the session | `TestCreateOfALiveReleaseIgnoresAStaleRecord` (new, `internal/ws`) | the stored check also runs when a live session is replaced (b54) | decided |
+| DR38 | A revocation reaches `DisconnectDevices` on a server built with no session manager (`ws.New` sets none by default) | The devices are disconnected and no release sweep runs; no panic | `TestDisconnectDevicesWithoutSessionManager` (new, `internal/ws`) | the sweep runs with no session manager (b44) | decided |
+
+Rows now: 41 (DR1 to DR38, W1 to W3), by `scripts/count_record_rows.py`. Open: none.
+
+**The audit breaks that no test catches.**
+
+* **b51**, `cur == e` on `openRelease`'s re-lookup (`internal/session/manager.go`), is reached by no path. It is kept
+  as defence in depth, per the ruling above.
+  * `openRelease` holds `lockCreate(id)` from its snapshot of the entry to its re-lookup.
+  * The only line that registers an entry is in `create`. It runs under `lockCreate(opts.LocalSessionID)`, and
+    `create` refuses a provider session whose id differs (`ErrSessionIDMismatch`).
+  * So no other entry can take the id between the snapshot and the re-lookup. A seam that ran a real create there
+    would deadlock on the lock, and a seam that wrote an entry would build a state no path produces.
+  * A code comment at the re-check cites this invariant.
+* **b06, b42, b44 and b54** were recorded in pass 2 as guards no test path reaches (b06, b44) or as equivalent
+  mutants (b42, b54). The owner had an independent reviewer on another model re-check them (2026-12-05), and the
+  re-check refuted all four:
+  * b42: an orphan transcript has an unknown owner and a retained seq above 0, so without the state check a resume
+    carries its window.
+  * b06: the pump marks the entry dead and broadcasts the disconnect before the auto-close, so `PendingAsks` can run
+    against a dying entry.
+  * b54: the stale-write class in the follow-ups can leave the record naming the releasing owner while the live entry
+    names the target.
+  * b44: `ws.New` sets no session manager by default, and a revocation reaches `DisconnectDevices` through the admin
+    socket or a re-pair on such a server.
+
+  Each is now a row with its test: DR35, DR36, DR37 and DR38. b51 alone is reached by no path.
