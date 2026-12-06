@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http/httptest"
@@ -108,6 +109,7 @@ func newAudienceHarnessWith(t *testing.T, prov provider.Provider) *audienceHarne
 		Version:            "test",
 		ListenAddr:         "127.0.0.1:0",
 		ResumeWindow:       120 * time.Second,
+		Log:                slog.New(slog.NewTextHandler(h.log, nil)),
 	})
 	ts := httptest.NewServer(h.srv.Handler())
 	t.Cleanup(ts.Close)
@@ -490,6 +492,7 @@ func TestRevokeOpensDirectedReleases(t *testing.T) {
 			t.Fatal(err)
 		}
 		h.srv.DisconnectDevices([]string{h.ids["b"]})
+		h.srv.WaitSweeps() // the sweep runs after the reply (D12)
 		delete(conns, "b")
 
 		live, err := h.mgr.Get(id)
@@ -559,6 +562,7 @@ func TestRevokeOpensDirectedReleases(t *testing.T) {
 		if again := pairWithCert(ctx, t, ts, codes, "phone-b", &certB); again == devB {
 			t.Fatal("precondition: a re-pair makes a new device row")
 		}
+		srv.WaitSweeps() // the sweep runs after the reply (D12)
 		got, err := mgr.Get(meta.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -578,6 +582,7 @@ func TestRevokeOpensDirectedReleases(t *testing.T) {
 		root := filepath.Join(h.dir, "sessions")
 		freeze(t, 0o555, filepath.Join(root, id), filepath.Join(root, "stored-1"), root)
 		h.srv.DisconnectDevices([]string{h.ids["b"]})
+		h.srv.WaitSweeps() // the sweep runs after the reply (D12)
 		got, err := h.mgr.Get(id)
 		if err != nil {
 			t.Fatal(err)
@@ -696,12 +701,203 @@ func TestCreateOfALiveReleaseIgnoresAStaleRecord(t *testing.T) {
 	}
 }
 
+// blockingFake is the fake provider whose Start, for one session id, holds the
+// per-session lock as a slow provider start does, until the test releases it,
+// and then fails, so the stored record is left as it was.
+type blockingFake struct {
+	*fake.Provider
+	block   string
+	started chan struct{}
+	release chan struct{}
+}
+
+func newBlockingFake(block string) *blockingFake {
+	return &blockingFake{Provider: fake.New(), block: block, started: make(chan struct{}), release: make(chan struct{})}
+}
+
+func (p *blockingFake) Start(ctx context.Context, opts provider.StartOptions) (provider.Session, error) {
+	if opts.LocalSessionID != p.block {
+		return p.Provider.Start(ctx, opts)
+	}
+	close(p.started)
+	<-p.release
+	return nil, errors.New("start refused by the test")
+}
+
+// sweepBlocked builds a harness whose stored release "stored-1", directed to
+// b, has its per-session lock held by b's resume inside a provider start. It
+// returns the harness, the provider, and the resume's result.
+func sweepBlocked(t *testing.T) (*audienceHarness, *blockingFake, chan error) {
+	t.Helper()
+	bf := newBlockingFake("stored-1")
+	h := newAudienceHarnessWith(t, bf)
+	h.saveStoredRelease(t, "stored-1", "b")
+	resumed := make(chan error, 1)
+	go func() {
+		_, err := h.mgr.Create(context.Background(), provider.IDFake, provider.StartOptions{LocalSessionID: "stored-1"}, h.ids["b"])
+		resumed <- err
+	}()
+	select {
+	case <-bf.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("precondition: the resume never reached the provider's start")
+	}
+	return h, bf, resumed
+}
+
+// unblock lets the held start fail and waits for the resume to return.
+func unblock(t *testing.T, bf *blockingFake, resumed chan error) {
+	t.Helper()
+	close(bf.release)
+	select {
+	case err := <-resumed:
+		if err == nil {
+			t.Fatal("precondition: the held resume succeeded")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("precondition: the held resume never returned")
+	}
+}
+
+// revokeB revokes device b on a goroutine. It reports whether
+// DisconnectDevices returned within the admin socket's 2 s deadline; replied
+// is closed when it returns.
+func revokeB(h *audienceHarness) (replied chan struct{}, inTime bool) {
+	replied = make(chan struct{})
+	go func() {
+		h.srv.DisconnectDevices([]string{h.ids["b"]})
+		close(replied)
+	}()
+	select {
+	case <-replied:
+		return replied, true
+	case <-time.After(2 * time.Second):
+		return replied, false
+	}
+}
+
+// TestRevokeRepliesBeforeTheSweep: DisconnectDevices returns the count while
+// the release sweep is still waiting on a session's lock, so the admin
+// socket's 2 s reply and a re-pair's reply never wait on it; the release opens
+// once the lock is free, and a panic in the sweep is logged and contained
+// (DR41, D12).
+func TestRevokeRepliesBeforeTheSweep(t *testing.T) {
+	t.Run("replies first", func(t *testing.T) {
+		h, bf, resumed := sweepBlocked(t)
+		replied, inTime := revokeB(h)
+		if !inTime {
+			t.Error("[DR41] DisconnectDevices waited on the release sweep past the admin socket's 2 s deadline")
+		}
+		unblock(t, bf, resumed)
+		<-replied
+		h.srv.WaitSweeps()
+		// That the sweep opens the release at all is DR16's rule, so this
+		// failure names both rows, by design (0251 AD67); so do the two below.
+		if rec, err := h.store.Get("stored-1"); err != nil || rec.PendingHandoffTo != "" {
+			t.Errorf("[DR41,DR16] the release once its lock was free: pending %q, %v; want opened", rec.PendingHandoffTo, err)
+		}
+	})
+
+	t.Run("a panic is contained", func(t *testing.T) {
+		restore := ws.SetOpenReleasesNamingForTest(func(*session.Manager, []string) int { panic("sweep panic for the test") })
+		defer restore()
+		h := newAudienceHarness(t)
+		h.srv.DisconnectDevices([]string{h.ids["b"]})
+		h.srv.WaitSweeps()
+		if !strings.Contains(h.log.String(), "revocation sweep panic") {
+			t.Errorf("[DR41,DR16] no log line for a panic in the release sweep; log %q", h.log.String())
+		}
+	})
+}
+
+// TestShutdownWaitsForTheRevocationSweep: CloseClients waits for a release
+// sweep in flight, up to its bound, and a revocation heard after shutdown
+// began starts none; DR18 opens what is left at the next start (DR42, D12).
+func TestShutdownWaitsForTheRevocationSweep(t *testing.T) {
+	// Without D12's reply-first sweep there is no sweep in flight to wait for,
+	// so that failure names DR41 as well, by design (0251 AD67).
+	t.Run("waits", func(t *testing.T) {
+		h, bf, resumed := sweepBlocked(t)
+		if replied, inTime := revokeB(h); !inTime {
+			t.Error("[DR42,DR41] DisconnectDevices waited on the release sweep")
+			unblock(t, bf, resumed)
+			<-replied
+			return
+		}
+		closed := make(chan struct{})
+		go func() {
+			h.srv.CloseClients()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+			// Without DR16's sweep nothing is in flight; both rows, by design.
+			t.Error("[DR42,DR16] CloseClients returned while a release sweep was in flight")
+		case <-time.After(300 * time.Millisecond):
+		}
+		unblock(t, bf, resumed)
+		select {
+		case <-closed:
+		case <-time.After(5 * time.Second):
+			t.Fatal("[DR42] CloseClients never returned after the sweep could finish")
+		}
+		if rec, err := h.store.Get("stored-1"); err != nil || rec.PendingHandoffTo != "" {
+			t.Errorf("[DR42,DR16] the release when CloseClients returned: pending %q, %v; want opened", rec.PendingHandoffTo, err)
+		}
+	})
+
+	t.Run("bounded", func(t *testing.T) {
+		restore := ws.SetSweepDrainTimeoutForTest(100 * time.Millisecond)
+		defer restore()
+		h, bf, resumed := sweepBlocked(t)
+		if replied, inTime := revokeB(h); !inTime {
+			t.Error("[DR42,DR41] DisconnectDevices waited on the release sweep")
+			unblock(t, bf, resumed)
+			<-replied
+			return
+		}
+		closed := make(chan struct{})
+		go func() {
+			h.srv.CloseClients()
+			close(closed)
+		}()
+		select {
+		case <-closed:
+		case <-time.After(5 * time.Second):
+			t.Error("[DR42] CloseClients did not give up on a sweep stuck past its bound")
+		}
+		if !strings.Contains(h.log.String(), "revocation sweep still running at shutdown") {
+			// Without DR16's sweep nothing is left behind; both rows, by design.
+			t.Errorf("[DR42,DR16] no warning that a sweep was left at shutdown; log %q", h.log.String())
+		}
+		unblock(t, bf, resumed)
+		<-closed
+		h.srv.WaitSweeps()
+	})
+
+	t.Run("after shutdown", func(t *testing.T) {
+		h := newAudienceHarness(t)
+		h.saveStoredRelease(t, "stored-1", "b")
+		h.srv.CloseClients()
+		h.srv.DisconnectDevices([]string{h.ids["b"]})
+		h.srv.WaitSweeps()
+		if rec, err := h.store.Get("stored-1"); err != nil || rec.PendingHandoffTo != h.ids["b"] {
+			t.Errorf("[DR42] a revocation heard after shutdown began: pending %q, %v; want still directed to b (DR18 opens it at the next start)",
+				rec.PendingHandoffTo, err)
+		}
+		if !strings.Contains(h.log.String(), "revocation heard during shutdown") {
+			t.Errorf("[DR42] no warning that a revocation's sweep was skipped at shutdown; log %q", h.log.String())
+		}
+	})
+}
+
 // TestDisconnectDevicesWithoutSessionManager: a server built with no session
 // manager, as ws.New allows, disconnects revoked devices without sweeping any
 // release (DR38).
 func TestDisconnectDevicesWithoutSessionManager(t *testing.T) {
 	wiretest.Track(t)
-	srv := ws.New(ws.Options{Version: "test"})
+	log := &syncBuffer{}
+	srv := ws.New(ws.Options{Version: "test", Log: slog.New(slog.NewTextHandler(log, nil))})
 	n, err := func() (n int, err error) {
 		defer func() {
 			if r := recover(); r != nil {
@@ -712,6 +908,11 @@ func TestDisconnectDevicesWithoutSessionManager(t *testing.T) {
 	}()
 	if err != nil || n != 0 {
 		t.Errorf("[DR38] DisconnectDevices on a server with no session manager: %d, %v; want 0 and no panic", n, err)
+	}
+	// The sweep runs on its own goroutine (D12), whose panic is logged.
+	srv.WaitSweeps()
+	if strings.Contains(log.String(), "revocation sweep panic") {
+		t.Errorf("[DR38] a release sweep ran on a server with no session manager and panicked; log %q", log.String())
 	}
 }
 
@@ -835,7 +1036,8 @@ func TestAgentSessionsListFailsClosed(t *testing.T) {
 		t.Errorf("[DR34] agent_sessions.list with the records unlistable answered %s %s, want error %s",
 			env.Type, env.Payload, protocol.ErrAgentSessionsListFailed)
 	}
-	if n := strings.Count(h.log.String(), "could not list session records"); n != 1 {
+	// The manager's warning; the server's log of the error reply says less.
+	if n := strings.Count(h.log.String(), "could not list session records; agent_sessions.list refused"); n != 1 {
 		t.Errorf("[DR34] %d warnings that the session records could not be listed, want 1", n)
 	}
 }

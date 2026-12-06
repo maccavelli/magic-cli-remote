@@ -15,6 +15,9 @@ Plan: [0256-PLAN-send-a-directed-release-only-to-its-target.md](0256-PLAN-send-a
 the end, records both rulings. **Amendment B (2026-12-05)** adds D8 (`session.create` follows the predicate) and D9
 (the release sweeps fail closed), rows W2 and DR19 to DR24. **Amendment C (2026-12-05)** adds D10 (test-only seams
 for the concurrency guards) and D11 (`agent_sessions.list` follows the predicate), rows W3 and DR25 to DR38.
+**Amendment D (2026-12-05)** records three review findings on pass 3 as rows W4 and DR39 to DR41. DR41 is open (OD2),
+so the record is `proposed` again until it is ruled. Every decision above it stands as built. *(2026-12-05: OD2 ruled;
+D12, rows W5 and DR42; the record is `accepted` again.)*
 
 ## Context and Problem Statement
 
@@ -334,3 +337,121 @@ Rows now: 41 (DR1 to DR38, W1 to W3), by `scripts/count_record_rows.py`. Open: n
     socket or a re-pair on such a server.
 
   Each is now a row with its test: DR35, DR36, DR37 and DR38. b51 alone is reached by no path.
+
+### Amendment D, 2026-12-05: three review findings on pass 3
+
+Pass 3 was committed as `b0f72699`. Its `code-reviewer` pass approved it with three minor findings inside this record.
+The lines below are cited at `b0f72699`.
+
+The owner's choice, as the coordinator relayed it on 2026-12-05, quoted exactly: **"Commit pass 3 now; fix 1-3 right
+after in a short 0256 amendment (delta review, re-gate) (Recommended)"**. No separate option text was relayed.
+
+* **Finding 1: the list filter fails open on a second read.**
+  * `VisibleAgentSessions` resolves a match to a daemon session id, then reads its audience again through `Audience`
+    (`internal/session/manager.go:2106`), and it discards the state.
+  * Suppose `store.List` (`:2078`) returned a stored-only directed release, and `Audience`'s `store.Get` then fails
+    (the record is removed or becomes unreadable in between). The state is then `OwnerUnknown`, and
+    `VisibleTo("", "", device)` is true, so a non-target is shown the release's title and preview. D11 says the list
+    fails closed.
+  * Decided here: the filter decides from what it already read. A live match uses the live entry's owner and target,
+    read under `m.mu` with the match. A stored match uses the record that `List` returned. Nothing is read twice, so
+    no second read can open a match.
+  * A test-only hook, as D10's hooks are, runs between the listing and the filter, so the test can make the record
+    unreadable in that window.
+* **Finding 2: D11's match order is untested.** No test makes the three match sources disagree. Swapping the exact and
+  alias lookups (`manager.go:2098-2104`) passes every test, and so would checking the stored records before the live
+  entries.
+* **Finding 3: the revocation sweep can outlast the admin socket's deadline.**
+  * `DisconnectDevices` closes the revoked sockets and then runs `OpenReleasesNaming` before it returns
+    (`internal/ws/server.go:488`). `openRelease` waits on `lockCreate(context.Background(), …)` (`manager.go:2491`).
+    A create that holds a session's lock, inside a provider's start, can hold it for seconds.
+  * The admin socket's connection has a 2 s deadline (`internal/admin/admin.go:177`, `:251`). When the sweep waits
+    past it, the reply never reaches the CLI. `pair revoke` and `pair prune` then print "Warning: could not kick live
+    sockets" (`internal/cli/pair.go:361`), although the sockets were closed and the sweep finishes.
+  * A re-pair's twin revocation (`server.go:1380`) calls the same method inside `handlePairClaim`, so the pairing
+    reply waits on the sweep too.
+  * Which behaviour replaces this is the owner's choice: OD2, below.
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| --- | --- | --- | --- | --- | --- |
+| W4 | The owner's choice above, quoted | DR39 to DR41 are built in a short pass after `b0f72699`, with a delta review and the three gates again | DR39 to DR41 | theirs | decided |
+| DR39 | `agent_sessions.list` from a non-target, with a stored directed release that `List` returned but whose record cannot be read again afterwards | Not listed: the filter decides from the record `List` returned and never reads it again. The target is still shown it | `TestAgentSessionsListDecidesFromWhatItListed` (new, `internal/session`, through a hook between the listing and the filter) | the filter reads the audience again through `Audience` and ignores its state | decided |
+| DR40 | The match sources disagree. A live entry carries agent session id X, and a stored record of another session also carries X. Or one record has X as its agent session id (released to B) while another has X as an alias (owned by C) | The live entry decides over any stored record, and an exact id over an alias. So C is shown X in the first case and not in the second | `TestAgentSessionsListMatchOrder` (new, `internal/session`) | the alias lookup runs before the exact one (and, as an audit break, the stored lookups before the live one) | decided |
+| DR41 | A revocation's sweep waits on a session's per-session lock for longer than the admin socket's 2 s deadline (`pair revoke`, `pair prune`), or while a re-pair waits for its reply | **open: OD2** | per OD2 | per OD2 | open |
+
+Rows now: 45 (DR1 to DR41, W1 to W4), by `scripts/count_record_rows.py`. Open: DR41 (OD2). This record is `proposed`
+until OD2 is ruled. *(2026-12-05: ruled; DR41 is decided below, and the record is `accepted` again.)*
+
+**OD2 ruled, 2026-12-05.** The owner's ruling, as the coordinator relayed it, quoted exactly: **"Reply first, then
+sweep in the background; the server waits for it at shutdown (Recommended)"**. No separate option text was relayed.
+
+* **D12. The revocation sweep runs after the reply.**
+  * `DisconnectDevices` closes the revoked sockets first, as before. It then starts `OpenReleasesNaming` on a goroutine
+    the server tracks, and returns the count without waiting for it.
+  * A panic in that goroutine is logged and goes no further. Before, the sweep ran inside the admin connection's
+    handler and the request dispatcher, which recover one.
+  * At shutdown, `CloseClients` waits for any sweep in flight, for up to 5 s, before it returns. Every shutdown path
+    calls `mgr.CloseAll` after `CloseClients`, so a sweep's writes land before the sessions close.
+  * When the 5 s pass, the sweep is left behind with one warning. A revocation heard after shutdown began starts no
+    sweep. Either way, those releases stay directed until DR18's start-up sweep opens them at the next start, which
+    `TestStartOpensReleasesToMissingDevices` already pins.
+  * **The drain can use up the shutdown's deadline, and nothing is lost when it does** (checked 2026-12-05, after the
+    pass-4 review asked).
+    * The drain can spend its 5 s inside the shutdown's own deadline: 5 s on the admin-error path
+      (`internal/daemon/daemon.go:597-601`), 10 s on the graceful path, which the device-flow drain shares. If it does,
+      `mgr.CloseAll` runs with an expired context.
+    * What `CloseAll` skips: only its wait for creates that hold a per-session lock (`internal/session/manager.go:4026`).
+      Such a create still meets the `shuttingDown` check after its provider starts, and closes its own process
+      (`:1392`), with its own context.
+    * Each `m.close` still cancels the session (`:3895`) and calls the provider's `Close` (`:3903`, `:3906`). It still
+      saves the transcript and the meta, neither of which takes the context (`:3934`, `:3941`). The epoch is marked
+      clean last (`:4052`).
+    * What each provider's `Close` skips with an expired context. In each case only a wait or a courtesy request is
+      skipped:
+      * ACP: the bounded `session/close` request (`internal/provider/acpagent/session.go:1443`) and the wait of up to
+        2 s for the killed process to exit (`:1566`). The kill itself, `killProc` (`:1541`), still runs.
+      * Codex: the `thread/unsubscribe` request (`internal/provider/codex/session.go:986`). The engine itself is shut
+        down by the provider's `Shutdown`, deferred at `daemon.go:270-276`.
+      * The HTTP agent ignores the context (`internal/provider/httpagent/session.go:1342`).
+    * Nothing is left unpersisted, and no process is left running.
+  * DR16's tests, and DR24's subtest, used to read the result when `DisconnectDevices` returned. Now they wait for the
+    sweep through a test-only `WaitSweeps` in `internal/ws/export_test.go`.
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| --- | --- | --- | --- | --- | --- |
+| W5 | OD2's ruling above, quoted | D12; DR41 decided, DR42 added | DR41, DR42 | theirs | decided |
+| DR41 | *(decided, D12)* A revocation's sweep waits on a session's per-session lock for longer than the admin socket's 2 s deadline (`pair revoke`, `pair prune`), or while a re-pair waits for its reply | `DisconnectDevices` returns the count at once. The CLI prints "Kicked N live connection(s)." with no false warning, and the re-pair's reply does not wait. The release opens once the lock is free. A panic in the sweep is logged and does not end the daemon | `TestRevokeRepliesBeforeTheSweep` (new, `internal/ws`) | the sweep runs before `DisconnectDevices` returns | decided |
+| DR42 | The daemon stops while a revocation sweep is in flight, or hears a revocation after its shutdown began | `CloseClients` waits for the sweep, up to 5 s. A sweep still waiting then is left, with one warning, and a revocation heard after shutdown began starts no sweep; DR18 opens those releases at the next start | `TestShutdownWaitsForTheRevocationSweep` (new, `internal/ws`; cases "waits", "bounded", "after shutdown") | `CloseClients` does not wait for the sweep | decided |
+
+Rows now: 47 (DR1 to DR42, W1 to W5), by `scripts/count_record_rows.py`. Open: none.
+
+**OD2. When the revocation sweep runs, relative to the reply.** Three options, the recommended one first:
+
+1. **Reply first, then sweep in the background.**
+   * How it works: `DisconnectDevices` closes the revoked sockets, starts the sweep on a goroutine the server tracks
+     (waited for at shutdown), and returns the count at once.
+   * What the CLI shows: `pair revoke` and `pair prune` always print "Kicked N live connection(s)." promptly, and the
+     re-pair reply no longer waits. Each release opens moments later, with its log line, once its lock is free.
+   * Cost:
+     * The sweep becomes asynchronous, so DR16's tests wait for it (a test-only hook or wait) instead of reading the
+       result on return.
+     * A daemon stopped before the sweep finishes leaves those releases directed until its next start, when DR18's
+       start-up sweep opens them.
+     * One new row for the shutdown case.
+2. **Bound the sweep's wait.**
+   * How it works: the sweep takes each lock with a deadline (for example 1 s for the whole sweep). A release whose
+     lock it cannot get in time stays directed, and one warning names it.
+   * What the CLI shows: always a prompt "Kicked N live connection(s).", with no false warning.
+   * Cost:
+     * A release that misses the deadline stays directed until the next start-up sweep or the next revocation. That is
+       the stranded state D7 exists to end, unless a retry is added, which is more machinery.
+     * One new fail-closed row.
+3. **Report the sweep separately, and wait for it.**
+   * How it works: the disconnect ops get a longer admin deadline (for example 30 s), and the reply gains a
+     `releases_opened` count.
+   * What the CLI shows: "Kicked N live connection(s); opened M release(s).", or a distinct "still opening releases"
+     note when even the longer deadline passes.
+   * Cost:
+     * An admin protocol field, plus CLI and guide changes.
+     * `pair revoke` can block for up to the longer deadline while a provider starts.
+     * The re-pair reply still waits on the sweep.

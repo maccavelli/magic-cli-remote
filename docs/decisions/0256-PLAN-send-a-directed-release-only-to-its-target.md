@@ -349,3 +349,137 @@ test checks it, as DR9's plant did in pass 1.
   results came in, and the record checks were run again afterwards.
 
 **Review.** The coordinator runs the `code-reviewer` pass over the final diff before the commit.
+
+**Committed** as `b0f72699`, after the review approved with three minor findings (MADR Amendment D).
+
+#### Deviation, 2026-12-05: pass overrun, three review findings after the commit
+
+**Found.** Pass 3's review approved with three minor findings inside this record:
+
+1. The list filter fails open on a second read.
+2. D11's match order is untested.
+3. The revocation sweep can outlast the admin socket's 2 s deadline.
+
+MADR Amendment D gives the evidence.
+
+**The owner's choice**, quoted exactly: **"Commit pass 3 now; fix 1-3 right after in a short 0256 amendment (delta
+review, re-gate) (Recommended)"**. The phase overran its three passes; the fourth exists by this choice.
+
+**Decided:** DR39 (finding 1) and DR40 (finding 2). **Waiting on the owner:** DR41 (finding 3), whose behaviour is OD2
+in the MADR. No code is written until OD2 is ruled.
+
+**Out of scope, on the coordinator's ledger:**
+
+* the review's nit: DR6's Codex-reads case calls `Authorize` directly, not through the `codex.execution` handlers;
+* its two follow-ups.
+
+**Pass 4, once OD2 is ruled.**
+
+1. Re-ground the lines Amendment D cites at the base.
+2. Add OD2's ruling to DR41 as a row.
+3. Red first. DR39 fails at `b0f72699` through its hook. DR40's two cases pass at the base (the order is right), so
+   their red comes from their plants. DR41's red is per the ruling.
+4. Build.
+5. Run DR39 to DR41's plants, each caught by its own row, then the whole plant set and the branch audit, with a break
+   for the live-first order.
+6. Docs, if OD2 changes what the CLI prints.
+7. A delta `code-reviewer` pass.
+8. The three gates again: this Mac, the Linux machine with `--race`, and the Windows laptop.
+
+Files: `internal/session/manager.go` and its tests (DR39, DR40); for DR41, the files OD2's option names
+(`internal/ws/server.go`, and `internal/admin` and `internal/cli` for option 3).
+
+**OD2 ruled 2026-12-05** (MADR, after Amendment D): **"Reply first, then sweep in the background; the server waits for it
+at shutdown (Recommended)"**. D12, rows W5, DR41 (decided) and DR42. Files: `internal/ws/server.go`,
+`internal/ws/export_test.go`, and their tests; `internal/admin` and `internal/cli` are unchanged.
+
+### P1, pass 4 (2026-12-05)
+
+**Rows first.** W5, DR41 decided, and DR42 were written before any code. `count_record_rows.py`: 47 row ids, 47 live,
+none open. The MADR is `accepted` again.
+
+**Red** (`<scratch>/0256-p1/p4-red-*.txt`):
+
+* DR39, with only its hook added at the base: `[DR39] dev-c is shown a directed release whose record went away after
+  the listing: true, want false`.
+* DR41 at the base (the sweep still ran inside `DisconnectDevices`): `[DR41] DisconnectDevices waited on the release
+  sweep past the admin socket's 2 s deadline`. Its panic case crashed the test binary (`panic: sweep panic for the
+  test`), uncontained.
+* DR42 at the base:
+  * `[DR42,DR41] DisconnectDevices waited on the release sweep`, in the "waits" and "bounded" cases;
+  * `[DR42] a revocation heard after shutdown began: pending "", …; want still directed to b`, and no warning.
+* DR40's two cases pass at the base, because the order was already right, so its red is its plant.
+
+**Build.**
+
+* DR39: `VisibleAgentSessions` keeps, with each match, the owner and target it read: from the live entry under `m.mu`,
+  or from the record `List` returned. It no longer calls `Audience`. `afterAgentSessionsListedHook`, nil in
+  production, runs between the listing and the filter.
+* D12:
+  * `DisconnectDevices` calls `startSweep`, which runs `openReleasesNaming` on a goroutine tracked by `s.sweeps`, with
+    a recover that logs "revocation sweep panic". Under `sweepMu`, once `sweepsClosed` is set, it starts no sweep and
+    logs a warning.
+  * `CloseClients` ends with `drainSweeps`, which sets `sweepsClosed` and waits up to `sweepDrainTimeout` (5 s); when
+    that passes it logs "revocation sweep still running at shutdown".
+  * The test seams `openReleasesNaming` and `sweepDrainTimeout` are package variables, set only through
+    `export_test.go`, which also adds `WaitSweeps`.
+* DR16's three revocation subtests now call `WaitSweeps` before reading. The harness gives the server the same log
+  sink, so DR34's warning count now matches the manager's own text, since the server also logs the error reply.
+
+**Plants** (go-shared `plant.py` at `e4deec5`, through `run-heavy`; `<scratch>/0256-p1/p4-plants-*.txt`):
+
+* DR39: `[DR39] dev-c is shown a directed release whose record went away after the listing: true, want false`.
+* DR40: `[DR40] device-c is shown agent-x: another record's alias decided over the record whose own id it is`.
+* DR41: `[DR41] DisconnectDevices waited on the release sweep past the admin socket's 2 s deadline`.
+* DR42: `[DR42,DR16] CloseClients returned while a release sweep was in flight`, with `[DR42]` lines in the other two
+  cases.
+* Re-anchored to pass 4's code and caught again: DR16, DR30, DR31 and DR32.
+  * DR16's plant first failed DR42's "bounded" warning check, because with no sweep nothing is left at shutdown.
+  * That check, DR42's "waits" checks, and DR41's two release-opening checks now name DR16 as well. That a sweep
+    opens the release at all is DR16's rule, so this is by design under 0251's AD67.
+  * Rerun, DR16's plant is caught: `[DR16] the live release after its target's revocation: … want open`.
+
+**The whole record, and the audit.**
+
+* Plants: 39 run, 38 caught on the full run. DR38's plant was not caught: with D12's recover, a sweep on a server
+  with no session manager panics on its goroutine and is contained. DR38's test now also checks that no sweep panic
+  is logged, and its plant is caught: `[DR38] a release sweep ran on a server with no session manager and panicked`.
+* Audit: 70 breaks, 67 caught on the full run.
+  * New breaks:
+    * b66: the stored lookups run before the live one;
+    * b67: a sweep starts after shutdown;
+    * b68: the sweep's panic escapes;
+    * b69: the drain has no bound;
+    * b70: the drain never closes the sweeps.
+  * b44 was missed for DR38's reason; it is caught after DR38's fix.
+  * b66 was missed because DR40's stale record sorted after the live session's own record, so the sources agreed.
+    The stale record now has an id that sorts first, and b66 is caught.
+  * b51 is the one break not caught, as ruled.
+* The two tests changed after the full runs, DR38's and DR40's, so the plants that touch them were rerun on the final
+  tree: DR38, DR40, b44 and b66, all caught. No other plant runs those two tests over a package where they could fail.
+* `<scratch>/0256-p1/p3-plants-final.txt` was cut short by a stopped run in this pass; pass 3's result (35 of 35) is
+  recorded above.
+
+**Other checks.** `make pre-add-check` over the pass's six Go files: clean. Docs: `protocol-v1.md`'s revocation
+paragraph says the reply does not wait for the opening, and gives the 5 s shutdown wait. `CHANGELOG.md`'s 0256 bullet
+says the same.
+
+**Stopped before the gates,** as briefed. The coordinator runs the delta `code-reviewer` pass, then the three gates.
+
+**Review** (delta `code-reviewer`, run by the coordinator): approved. Two items were left before the gates:
+
+* **Docs.** `protocol-v1.md` and `CHANGELOG.md` now say that a revocation heard after shutdown begins starts no sweep.
+  The CHANGELOG also says a re-pair's reply does not wait.
+* **The drain inside the shutdown's deadline.** Checked against the code, with no change to behaviour. With an expired
+  context, `CloseAll` and each provider's `Close` skip only waits and courtesy requests. Every session is still
+  cancelled and its provider closed, the transcript and meta are still persisted, and the ACP process is still killed.
+  The MADR records the evidence under D12, with file and line.
+
+**Gates, on the final tree.**
+
+* `run-heavy -- timeout -k 60 5400 make preflight` on this Mac: exit 0, "preflight passed".
+* `run-on-host --need linux --race -- make preflight`: exit 0 on the Linux machine, "preflight passed", with no
+  fallback line.
+* `run-on-host --need windows -- make ci-windows`: exit 0 on the Windows laptop, "ALL SELECTED CHECKS PASSED".
+
+This entry was written after all three gates finished.

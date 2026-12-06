@@ -5,8 +5,29 @@ import (
 	"time"
 
 	"github.com/maccavelli/magic-cli-remote/internal/protocol"
+	"github.com/maccavelli/magic-cli-remote/internal/session"
 	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
+
+// WaitSweeps waits for every release sweep a revocation has started so far;
+// they run after DisconnectDevices returns (MADR 0256 D12).
+func (s *Server) WaitSweeps() { s.sweeps.Wait() }
+
+// SetOpenReleasesNamingForTest replaces the release sweep a revocation starts
+// and returns a func that restores it (MADR 0256 DR41).
+func SetOpenReleasesNamingForTest(f func(*session.Manager, []string) int) func() {
+	prev := openReleasesNaming
+	openReleasesNaming = f
+	return func() { openReleasesNaming = prev }
+}
+
+// SetSweepDrainTimeoutForTest shortens how long CloseClients waits for a
+// release sweep and returns a func that restores it (MADR 0256 DR42).
+func SetSweepDrainTimeoutForTest(d time.Duration) func() {
+	prev := sweepDrainTimeout
+	sweepDrainTimeout = d
+	return func() { sweepDrainTimeout = prev }
+}
 
 // AuthErrCode exposes the provider-auth error mapping to the external test
 // package (MADR 0083 D5).

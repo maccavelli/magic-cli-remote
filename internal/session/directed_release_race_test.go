@@ -249,3 +249,38 @@ func TestOpenReleasesDoNotWaitOnUnrelatedLocks(t *testing.T) {
 		t.Errorf("[DR29] the stored release: pending %q, %v; want opened", rec.PendingHandoffTo, err)
 	}
 }
+
+// TestAgentSessionsListDecidesFromWhatItListed: a stored directed release
+// whose record cannot be read again after the listing is still judged by the
+// record the listing returned: hidden from a non-target, shown to its target
+// (DR39).
+func TestAgentSessionsListDecidesFromWhatItListed(t *testing.T) {
+	store, mgr, _, _ := persistFixture(t)
+	t.Cleanup(func() { afterAgentSessionsListedHook.Store(nil) })
+	for _, tc := range []struct {
+		device string
+		listed bool
+	}{{"dev-c", false}, {"dev-b", true}} {
+		if err := store.Save(Record{
+			ID: "rec-x", Provider: provider.IDFake, Name: "rec-x", Status: StatusDisconnected,
+			AgentSessionID: "agent-x", PendingHandoffTo: "dev-b", HandoffNonce: "nonce-x",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		hook := func() {
+			if err := store.Delete("rec-x"); err != nil {
+				t.Errorf("remove the record after the listing: %v", err)
+			}
+		}
+		afterAgentSessionsListedHook.Store(&hook)
+		got, err := mgr.VisibleAgentSessions(provider.IDFake, tc.device, []provider.AgentSessionMeta{{ID: "agent-x"}})
+		afterAgentSessionsListedHook.Store(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if listed := len(got) == 1; listed != tc.listed {
+			t.Errorf("[DR39] %s is shown a directed release whose record went away after the listing: %v, want %v",
+				tc.device, listed, tc.listed)
+		}
+	}
+}

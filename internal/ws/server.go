@@ -70,6 +70,12 @@ type Server struct {
 	maxClients     int
 	readDeadline   time.Duration
 	resume         *resumeStore
+	// sweeps tracks the release sweeps revocations start (MADR 0256 D12).
+	// sweepMu orders their Add against shutdown's Wait: once sweepsClosed is
+	// set, no new sweep starts.
+	sweepMu      sync.Mutex
+	sweepsClosed bool
+	sweeps       sync.WaitGroup
 
 	// TLS status, set once after the certificate is resolved (SetTLSStatus).
 	// Guarded by mu because the listener goroutine sets it while requests read.
@@ -437,6 +443,9 @@ func (s *Server) CloseClients() int {
 		c.shutdown()
 		_ = c.conn.CloseNow()
 	}
+	// Every shutdown path closes the sessions after this returns, so a
+	// revocation's release sweep finishes first (MADR 0256 D12).
+	s.drainSweeps()
 	return len(victims)
 }
 
@@ -478,17 +487,72 @@ func (s *Server) DisconnectDevices(deviceIDs []string) int {
 		c.shutdown()
 		_ = c.conn.CloseNow()
 	}
-	// After the sockets close: the sweep may wait on a session's lock, and a
-	// revoked device must not keep receiving broadcasts meanwhile.
+	// After the sockets close: a revoked device must not keep receiving
+	// broadcasts while the sweep runs.
 	if s.sessions != nil {
 		revoked := make([]string, 0, len(want))
 		for id := range want {
 			revoked = append(revoked, id)
 		}
-		s.sessions.OpenReleasesNaming(revoked)
+		s.startSweep(revoked)
 	}
 	return len(victims)
 }
+
+// startSweep opens the directed releases naming the revoked devices on a
+// goroutine the server tracks, so the caller's reply never waits on a
+// session's per-session lock (MADR 0256 D12): the admin socket gives
+// `pair revoke` 2 s, and a re-pair's reply waits on its caller. Once shutdown
+// has begun no sweep starts; the start-up sweep opens those releases at the
+// next start (DR18).
+func (s *Server) startSweep(revoked []string) {
+	s.sweepMu.Lock()
+	defer s.sweepMu.Unlock()
+	if s.sweepsClosed {
+		s.log.Warn("revocation heard during shutdown; its directed releases open at the next start",
+			slog.Int("devices", len(revoked)),
+		)
+		return
+	}
+	s.sweeps.Add(1)
+	go func() {
+		defer s.sweeps.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("revocation sweep panic", slog.Any("recover", r), slog.String("stack", string(debug.Stack())))
+			}
+		}()
+		openReleasesNaming(s.sessions, revoked)
+	}()
+}
+
+// drainSweeps stops new sweeps and waits for those in flight, up to
+// sweepDrainTimeout, so their writes land before the sessions close (MADR
+// 0256 D12). A sweep still waiting then is left; the start-up sweep opens its
+// releases at the next start (DR18).
+func (s *Server) drainSweeps() {
+	s.sweepMu.Lock()
+	s.sweepsClosed = true
+	s.sweepMu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		s.sweeps.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(sweepDrainTimeout):
+		s.log.Warn("revocation sweep still running at shutdown; its directed releases open at the next start")
+	}
+}
+
+// openReleasesNaming is the release sweep a revocation starts. A test
+// replaces it to make the sweep panic (MADR 0256 DR41).
+var openReleasesNaming = (*session.Manager).OpenReleasesNaming
+
+// sweepDrainTimeout bounds how long CloseClients waits for the release sweeps
+// in flight (MADR 0256 D12).
+var sweepDrainTimeout = 5 * time.Second
 
 // logDisconnect records why a client was dropped at Info so operators can
 // diagnose flapping without enabling debug (Phase 3.6 / 0009 B.3).

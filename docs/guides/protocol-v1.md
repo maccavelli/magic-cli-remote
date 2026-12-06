@@ -1044,9 +1044,14 @@ block, and `session.pending_asks`.
   nothing.
 - Revoking the target (`mcremote pair revoke`, `pair prune`, or a re-pair
   with the same client key) turns the targeted release into an open one, so
-  no session is stranded with a target that can never claim it. A daemon
-  that was stopped when the device was revoked does this when it next
-  starts. If the daemon cannot read the paired devices at start, it opens
+  no session is stranded with a target that can never claim it. The
+  revocation's reply does not wait for this: the release opens moments
+  later, once no other request holds the session. A daemon that stops in
+  the meantime waits up to 5 seconds for it, and a revocation it hears
+  after it has begun stopping opens nothing then. A daemon that was stopped
+  when the device was revoked, that could not finish before stopping, or
+  that heard the revocation while stopping, does this when it next starts.
+  If the daemon cannot read the paired devices at start, it opens
   nothing; if it cannot list the stored sessions, it opens only the live
   ones. Either way it logs a warning, and the next start tries again.
 

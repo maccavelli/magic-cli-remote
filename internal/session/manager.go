@@ -2051,12 +2051,19 @@ func (m *Manager) Audience(sessionID string) (owner, pending string, state Owner
 	return "", "", OwnerUnknown
 }
 
+// afterAgentSessionsListedHook, when set by a test, runs in
+// VisibleAgentSessions after the sessions and records are read and before the
+// filter, so a test can change a record in that window (MADR 0256 DR39). Nil
+// in production.
+var afterAgentSessionsListedHook atomic.Pointer[func()]
+
 // VisibleAgentSessions keeps the provider-native sessions deviceID may see
 // (MADR 0256 D11). Each is matched to a daemon session as adoption matches
 // one: a live entry of the same provider by agent session id, then a stored
 // record of that provider by its agent session id, then by an alias. A matched
-// session is kept when [VisibleTo] lets deviceID see it, as [Manager.Audience]
-// reads it; a native session no daemon session represents is kept. A caller
+// session is kept when [VisibleTo] lets deviceID see it, judged by the live
+// entry or the record as this call read it; a native session no daemon session
+// represents is kept. A caller
 // with no device id gets the whole list (D5). When the records cannot be
 // listed it returns an error, since no native session could then be told
 // apart from a directed release.
@@ -2064,16 +2071,19 @@ func (m *Manager) VisibleAgentSessions(providerID provider.ID, deviceID string, 
 	if deviceID == "" {
 		return sessions, nil
 	}
-	live := map[string]string{} // agent session id -> live daemon session id
+	// Each match keeps the audience read with it, so nothing is read twice and
+	// no second read can open a match (MADR 0256 DR39).
+	type audience struct{ id, owner, pending string }
+	live := map[string]audience{} // agent session id -> a live entry
 	m.mu.RLock()
 	for id, e := range m.sessions {
 		if e.meta.Provider == providerID {
-			live[e.meta.AgentSessionID] = id
+			live[e.meta.AgentSessionID] = audience{id, e.meta.OwnerDeviceID, e.meta.PendingHandoffTo}
 		}
 	}
 	m.mu.RUnlock()
-	stored := map[string]string{}      // agent session id -> stored daemon session id
-	storedAlias := map[string]string{} // alias -> stored daemon session id
+	stored := map[string]audience{}      // agent session id -> a stored record
+	storedAlias := map[string]audience{} // alias -> a stored record
 	if m.store != nil {
 		recs, _, err := m.store.List()
 		if err != nil {
@@ -2086,27 +2096,28 @@ func (m *Manager) VisibleAgentSessions(providerID provider.ID, deviceID string, 
 		// Store.ResolveAgentSession.
 		for i := len(recs) - 1; i >= 0; i-- {
 			if rec := recs[i]; rec.Provider == providerID {
-				stored[rec.AgentSessionID] = rec.ID
+				a := audience{rec.ID, rec.OwnerDeviceID, rec.PendingHandoffTo}
+				stored[rec.AgentSessionID] = a
 				for _, alias := range rec.AgentSessionAliases {
-					storedAlias[alias] = rec.ID
+					storedAlias[alias] = a
 				}
 			}
 		}
 	}
+	if hook := afterAgentSessionsListedHook.Load(); hook != nil {
+		(*hook)()
+	}
 	out := make([]provider.AgentSessionMeta, 0, len(sessions))
 	for _, s := range sessions {
-		id, matched := live[s.ID]
+		a, matched := live[s.ID]
 		if !matched {
-			id, matched = stored[s.ID]
+			a, matched = stored[s.ID]
 		}
 		if !matched {
-			id, matched = storedAlias[s.ID]
+			a, matched = storedAlias[s.ID]
 		}
-		if matched {
-			owner, pending, _ := m.Audience(id)
-			if !VisibleTo(owner, pending, deviceID) {
-				continue
-			}
+		if matched && !VisibleTo(a.owner, a.pending, deviceID) {
+			continue
 		}
 		out = append(out, s)
 	}

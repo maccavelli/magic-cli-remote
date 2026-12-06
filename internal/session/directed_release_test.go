@@ -837,3 +837,45 @@ func TestAgentSessionsListMatchesWithinTheProvider(t *testing.T) {
 		}
 	}
 }
+
+// TestAgentSessionsListMatchOrder: when the match sources disagree, a live
+// entry decides over a stored record of another session, and a record's own
+// agent session id over another record's alias, as adoption resolves them
+// (DR40).
+func TestAgentSessionsListMatchOrder(t *testing.T) {
+	f := newAudienceFixture(t)
+	live, err := f.mgr.Create(context.Background(), provider.IDFake, provider.StartOptions{Name: "s"}, relC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range []session.Record{
+		// Another session's record that also carries the live entry's id. Its
+		// id sorts before the live session's own record, so the stored match
+		// is this one and the two sources disagree.
+		{ID: "00000000-0000-0000-0000-000000000000", AgentSessionID: live.AgentSessionID, PendingHandoffTo: relB, HandoffNonce: "nonce-stale"},
+		// X as one record's own id, released to device-b ...
+		{ID: "rec-exact", AgentSessionID: "agent-x", PendingHandoffTo: relB, HandoffNonce: "nonce-exact"},
+		// ... and as another record's alias, owned by device-c.
+		{ID: "rec-alias", AgentSessionID: "agent-y", AgentSessionAliases: []string{"agent-x"}, OwnerDeviceID: relC},
+	} {
+		rec.Provider, rec.Name, rec.Status = provider.IDFake, rec.ID, "disconnected"
+		if err := f.store.Save(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := f.mgr.VisibleAgentSessions(provider.IDFake, relC,
+		[]provider.AgentSessionMeta{{ID: live.AgentSessionID}, {ID: "agent-x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, s := range got {
+		listed[s.ID] = true
+	}
+	if !listed[live.AgentSessionID] {
+		t.Errorf("[DR40] device-c is not shown its live session: another session's stored record decided over the live entry")
+	}
+	if listed["agent-x"] {
+		t.Errorf("[DR40] device-c is shown agent-x: another record's alias decided over the record whose own id it is")
+	}
+}

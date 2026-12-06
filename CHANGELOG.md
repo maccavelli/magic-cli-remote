@@ -40,8 +40,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   sending it a prompt or resuming it by its id. Now only the device it was released to sees it; any other device is
   refused with `session_forbidden`. A session released to no device in particular still reaches every device. The
   first request that takes over a released session now counts as a claim, as `session.claim` does. Revoking the device
-  a session was released to opens the release to every device. A daemon that was stopped at the time does this when it
-  next starts. A daemon that cannot read its device list, or cannot list its stored sessions, leaves the releases it
+  a session was released to opens the release to every device. `pair revoke` and `pair prune` still return at once, and
+  a re-pair's reply does not wait either; the release opens moments later, once nothing else holds the session. A
+  daemon that was stopped at the time does this when it next starts. So does one that is stopping and cannot finish
+  within 5 seconds, and one that hears the revocation after it has begun stopping. A daemon that cannot read its device list, or cannot list its stored sessions, leaves the releases it
   cannot check as they are, logs a warning, and tries again at its next start. See
   [0256-MADR-send-a-directed-release-only-to-its-target.md](docs/decisions/0256-MADR-send-a-directed-release-only-to-its-target.md).
 - The list of resumable agent sessions (`agent_sessions.list`) now shows a device only the sessions it may see. Before,
