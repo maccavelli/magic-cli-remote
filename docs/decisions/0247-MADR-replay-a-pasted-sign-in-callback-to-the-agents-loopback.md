@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-10
+status: accepted
+date: 2026-12-07
 decision-makers: Project Owner
 consulted: "this repository at 912b9aa1, read from code (first drafted at 995d442b; every file cited here is identical at both); two independent reviews of these drafts, 2026-11-10; docs/reports/0245-REPORT-non-api-key-auth-across-magic-gobble-and-the-sdk.md §5.6.4, F13 to F15, M19 and M23, U5, U6 and U13; the owner's answer of 2026-11-10 to its Q13; 0246-MADR (proposed, this repository); go-llmprovider-sdk v1.29.0's llmprovider/auth/oauth_loopback.go, read from the module cache; codex-cli 0.167.0's login help, from the audit's probe log"
 informed: "go-llmprovider-sdk and gobble-cli, whose own paste channels come first"
@@ -8,6 +8,11 @@ informed: "go-llmprovider-sdk and gobble-cli, whose own paste channels come firs
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
 
 # Replay a pasted sign-in callback to the agent's own loopback listener, only where the agent offers no paste of its own
+
+**Accepted 2026-12-07.** The owner's ruling, quoted exactly: "Accept; P1 before P9r (Recommended)", with
+`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`. The decision is the state table
+under Decision Outcome (R1 to R26, none open) with the owner's rulings of 2026-12-06; the PLAN is approved. Text below
+that reads "this record is `proposed`" is kept as written then.
 
 ## Context and Problem Statement
 
@@ -58,6 +63,15 @@ only the two gobble rows of the table below.)*
 pending. If xAI accepts the paste, the SDK sets Grok's `Paste` fact, and gobble offers Grok browser from the phone
 through `NoLoopback` and paste, not through this record's replay. If xAI refuses it, Grok's device code stays the
 phone path.
+
+*(2026-12-06, re-ground at `3d50e10a`: xAI accepted the paste. go-llmprovider-sdk's `TestLive_0074GrokPaste` passed on
+2026-11-13 (its `0074-PLAN-one-sign-in-handle-and-method-facts.md`, now `complete`), the SDK gives Grok's
+`browser_oauth` the `Paste` fact (`llmprovider/x/signin/methods_0074_test.go:46` at `v1.35.2`), and gobble `v0.12.0`
+advertises it with `completion` `browser_paste` and `paste` `url_or_code` (this repository's
+`internal/provider/gobble/testdata/wire/0.12.0/frames.jsonl`, frame 1). The gobble `browser_loopback` row above is
+therefore gobble's Grok browser sign-in by agent-native paste, D1's first branch, as the note above says; no replay is
+built for it, and no gobble method is `browser_loopback` at `v0.12.0`. The grok agent's own `grok login --oauth` row
+is unchanged. More Information, "Re-ground at `3d50e10a`, 2026-12-06".)*
 
 ### Facts that bound a replay
 
@@ -163,6 +177,7 @@ when the authorize URL's port is held by another replayable session, the new ses
 the agent's own route (opencode's attempt `DELETE`, `opencode/acp_auth.go:731-743`; the `codex login` child killed,
 its pending home discarded by the coordinator; kilo's attempt left to expire, as that record's D5 records kilo has no cancel
 route) and ends `failed` with `too_many_sign_ins`, naming the port. Nothing is replayed and no paste is asked for.
+*(2026-12-06, the owner's ruling "One table (Recommended)" (M4), with 0246's: the session ends `failed` with kind `unavailable`, `retryable` true, and 0246's fixed message naming the port, not `too_many_sign_ins`; row R15.)*
 
 ### D4. What it enables
 
@@ -186,6 +201,72 @@ route) and ends `failed` with `too_many_sign_ins`, naming the port. Nothing is r
   finds no pasteable fallback and grok's ACP `x.ai/auth/*` is gone, U7) and the owner wants that method on the phone;
 * a provider's callback is a form `POST` or carries a body;
 * a provider rejects a redirect the user completes on another device.
+
+### Owner rulings, 2026-12-06
+
+*Relayed by the cross-repository coordinator, with 0246's (that record's "Owner rulings, 2026-12-06"). Each label is
+quoted exactly; each ruling is a decided row of the state table below (its id in brackets), and the PLAN is amended by
+its entry "Owner rulings, 2026-12-06". The options as put are in this record's history.*
+
+* **OPEN-7:** "Host's codex, record version (Recommended)" [R20]: U13 runs the codex the daemon runs on that host and
+  records its version; if that is not `KnownGoodVersion`, the record says so, and P5 waits for codex's pin to move
+  under codex's own pin record.
+* **OPEN-16:** "Bad paste, counted (Recommended)" [R21]: its option (a).
+* **OPEN-17:** "Split by answer (Recommended)" [R22]: its option (a).
+* **M6, paste normalisation:** "Trim, strict, raw query (Recommended)" [R23 to R26].
+* **M4, the failures Magic makes itself** (0246's "One table (Recommended)"): R7's, R12's and R15's failures are
+  entries of 0246's table (its row S87), each `retryable` true; R15's failed step is kind `unavailable` with a fixed
+  message naming the busy port, in place of `too_many_sign_ins` (D3's note of this date); a re-asked `paste` step
+  carries its reason in `Step.error`.
+* **Standing rules, no ruling needed:** R12 is tested for every agent the replay serves, and the re-ask counter lives
+  in 0246's `internal/providerauth` session, which every answer passes through; R17's `GOOS=windows` case runs on the
+  Windows test host.
+
+No row of the state table is open after these rulings.
+
+### State table (2026-12-06)
+
+*Added on 2026-12-06 by the owner's ruling of that day, "State tables, review, then rule (Recommended)", relayed by
+the coordinator. Built from D1 to D5 as amended by their dated notes and the re-ground of `3d50e10a` (More
+Information), then put to the reviewer's question "which case is missing?". A row or test marked "review" was added by
+that question and joins the PLAN phase its column names. Each test is seen failing on its plant first.*
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| R1 | a browser method whose agent takes a paste itself (gobble; kilo by U5; opencode by U6) | the agent's paste, never the replay (D1) | `TestKiloBrowserSignInByPaste` (route case), `TestOpencodeCodeAttemptByPaste` | the paste handed to the replay |
+| R2 | an agent listening on a loopback redirect with no paste of its own | the replay (D1, D2) | `TestKiloBrowserSignInByPaste` (listener case), `TestOpencodeBrowserAttemptByReplay`, `TestCodexBrowserSignInByReplay` | the paste not delivered |
+| R3 | neither (grok's own browser; a callback that is not a plain `GET`) | `host_only`, or a session `failed` `unsupported` for an `at_start` method (D1) | `TestKiloOAuthDecidedAtStart`'s loopback case (0246 P3), until U5 | listed available |
+| R4 | gobble's Grok browser sign-in, `browser_paste` at `v0.12.0` | D1's first branch, by gobble's paste; no replay (the note of 2026-12-06) | 0246's row S42 | — (no replay code exists for it) |
+| R5 | the authorize URL's `redirect_uri` not `http`, not a loopback name, or with no port, or absent | not replayable; listed `host_only` (D2 check 1) | `TestParseAuthorizeNeedsALoopbackRedirect` | the scheme check removed |
+| R6 | a paste whose scheme, host, port or path differs, a non-loopback host, or a bare code | a bad paste, named, asked again, its reason in the re-asked step's `Step.error` (D2 check 2, check 6; M4) | `TestCheckRefusesEachMismatch`, bare-code case added (review) | the `state` compare removed |
+| R7 | a paste with this sign-in's `state` and `error=access_denied`; with another `error` | `failed` `denied`; `failed` `other`; neither replayed nor asked again (D2 check 3) | `TestCheckErrorParamIsDenied`, `TestCheckOtherErrorParamIsOther` | `access_denied` as `other`; a denial counted as a bad paste |
+| R8 | a paste with another `state`, or with no `code` | a bad paste (D2 check 3) | `TestCheckRefusesEachMismatch`, `TestCheckOtherErrorParamIsOther` | the compare skipped when `error` is present |
+| R9 | the replay request | to the `redirect_uri`'s port with the paste's query, dialling `127.0.0.1` then `::1`, no name lookup, no proxy (D2 check 4) | `TestSendUsesTheRedirectNotThePaste`, `TestSendUsesNoProxy` | the paste's host used; a forced proxy |
+| R10 | the listener answers a redirect, a large body, or nothing for 10 s | not followed; at most 64 KiB read; timed out at 10 s (D2 check 5) | `TestSendFollowsNoRedirect`, `TestSendReadsAtMost64KiB`, `TestSendTimesOutAt10s` (review, the bound shortened) | `CheckRedirect` default; the limit removed; no timeout |
+| R11 | a second `Send` | refused, nothing sent (D2 check 6) | `TestSendIsOneShot` | the spent flag removed |
+| R12 | a third bad paste, for each agent the replay serves (kilo, opencode, codex) | `failed` `invalid_request`, `retryable` true (D2 check 6; 0246's S87); the count is kept by 0246's `internal/providerauth` session, through which every answer passes | `TestSessionCountsBadPastes` (new, `internal/providerauth`); `TestKiloBrowserBadPasteAsksAgain`, `TestOpencodeBrowserBadPasteAsksAgain` (new), `TestCodexBrowserBadPasteAsksAgain` (new) | the counter removed; the counter kept per agent, so one agent's path skips it |
+| R13 | a paste for an ended session | `no_such_sign_in` (D2 check 7) | `TestPasteForEndedSessionIsNoSuchSignIn` (review) | the live check removed |
+| R14 | the paste anywhere in logs, errors or retained records; the `paste` step | never held; the step carries `secret: true` (D2 check 8) | `TestReplayNeverLogsThePaste` | an error wrapping the URL; the step without `secret` |
+| R15 | a second replayable session on a held loopback port | refused after start: the agent's attempt cancelled by its own route; the session ends `failed`, kind `unavailable`, `retryable` true, with 0246's S87 fixed message naming the port (M4, replacing `too_many_sign_ins`); another port admitted (D3) | `TestOneReplayablePerPort`, `TestPortHeldRefusedAfterStart` | the port map removed; the cancel skipped; the kind left `too_many_sign_ins` |
+| R16 | codex's browser login, after U13 | an owned flow in a pending `CODEX_HOME`, no host browser, LIVE untouched on cancel, bad paste or timeout; `browser_paste`, `slot` `openai` (D4) | `TestCodexBrowserSignInByReplay`, `TestCodexBrowserLeavesLiveUntouched`, `TestCodexBrowserOpensNoHostBrowser` | the replay skipped; LIVE written; the stubs off `PATH` |
+| R17 | codex's browser login before U13, or on Windows without a suppressed browser | listed `host_only` (D4; the PLAN's P5) | 0246's `TestMethodEntriesOnTheWire`, codex case added (review); its `GOOS=windows` case run on the Windows test host | listed available |
+| R18 | a reverse tunnel | not built; reopened only by D5's conditions | out of scope (D5) | — |
+| R19 | the probes | U5, U6, U13 recorded and D1's table matching them (Confirmation 5) | the PLAN's P1 step 4 | — (owner-run) |
+| R20 | which codex U13 runs (OPEN-7) | the codex the daemon runs on that host, its version recorded; if it is not `KnownGoodVersion` (`0.167.0` at `3d50e10a`), the record says so, and P5 waits for codex's pin to move under codex's own pin record | the PLAN's P1 step 3 record (version line) | — (owner-run probe) |
+| R21 | a paste whose query repeats `state`, `code` or `error`, or carries both `code` and `error` (OPEN-16) | a bad paste, named `replay: ambiguous`, counted under check 6, nothing replayed | `TestCheckRefusesAmbiguousQuery` (new) | the first value of each compared |
+| R22 | the replay sent and the sign-in not finished (OPEN-17; B2, 2026-12-06) | a refused connection or a timeout ends the session `failed` `other`, `retryable` true, unless `Wait` reports `done` within 0246's S86 10 s; any HTTP answer leaves it `waiting` until the agent's own success signal or 0246's D5 deadline, which ends it `failed` `expired` unless `Wait` reports `done` (S86) | `TestSendUsesTheRedirectNotThePaste`, two cases added; 0246's `TestCancelledSignInReportsWhatWaitSays` | a refused connection leaving the session `waiting` |
+| R23 | a paste with leading or trailing ASCII whitespace (M6) | trimmed before every check | `TestCheckTrimsWhitespace` (new) | no trim, so a pasted newline fails check 2 |
+| R24 | a paste with userinfo or a fragment (M6) | a bad paste, named, counted under check 6 | `TestCheckRefusesUserinfoAndFragment` (new) | userinfo ignored |
+| R25 | a paste whose scheme or host differs from the `redirect_uri`'s in case only (M6) | equal: scheme and host compared without regard to ASCII case; path and `state` compared exactly | `TestCheckFoldsSchemeAndHostCase` (new) | a case-sensitive host compare |
+| R26 | the forwarded query (M6) | the paste's `RawQuery`, byte for byte, never decoded and re-encoded | `TestSendForwardsRawQuery` (new; a query with `%2B`, `+` and a repeated non-checked key) | the query rebuilt from `url.Values` |
+
+**Other records this changes** (the review): `0074-MADR-remote-provider-auth-from-phone.md` D7 and W3, and
+`0086-MADR-phone-provider-auth-completion.md` D6's SuperGrok row, by the PLAN's P0 notes, unchanged;
+`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md` D7's kilo, opencode and codex rows,
+whose `failed` `unsupported` and `host_only` give way to R1 and R2 as each phase lands, by a note in 0246 at this
+record's P0 (review, added to P0); `0236-MADR-re-pin-codex-to-0-167-0-and-generate-more-of-its-contract.md` by OPEN-7's
+ruling only; go-llmprovider-sdk `0074-MADR-one-sign-in-handle-and-method-facts.md` and gobble-cli
+`0051-MADR-sign-in-through-acp-elicitation-on-the-sdk-auth-contract.md`: none, R4 consumes their result. *(2026-12-06, later, standing rule:* `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md`*: none; this record's methods and steps travel inside the contract types 0246's S74 imports into its schema, and add no message.* `0241-MADR-register-every-sent-error-code.md`*: none; `replay: ambiguous` and the other check names travel as a re-asked step's `Step.error` message, never as an error code, and R15's code is now a contract kind, `unavailable`.)*
 
 ### Consequences
 
@@ -212,6 +293,8 @@ route) and ends `failed` with `too_many_sign_ins`, naming the port. Nothing is r
    *(2026-11-13: gobble's `browser_loopback` row as amended on that date, read against go-llmprovider-sdk
    `0074-PLAN-one-sign-in-handle-and-method-facts.md` Phase 7's Grok paste probe once it is recorded. If xAI accepted
    the paste, the row moves to agent-native paste through `NoLoopback`, and no replay is built for it.)*
+   *(2026-12-06: the probe is recorded and xAI accepted the paste; the gobble row has moved, as the note under "What
+   each agent offers" of this date says. U5, U6 and U13 are still not run.)*
 6. The owner-run runs of the PLAN complete a codex browser sign-in, and each kilo or opencode method D1 assigns,
    from the phone.
 7. A session whose authorize URL names a port another replayable session holds is refused after start: the agent's
@@ -274,6 +357,54 @@ Each is owner-run, asks first, and runs in a scratch home; none is run by this r
   *Owner-run; asks first; scratch home; quota: none; one new grant at OpenAI, revoked afterwards with `codex logout`
   in the scratch home.*
 * **Whether `codex login` opens a browser through `open` or `xdg-open`,** so that stubs suppress it: U13 records it.
+
+### Re-ground at `3d50e10a`, 2026-12-06
+
+*Records only, by the owner's ruling of 2026-12-06, "Re-ground after 0251 P9 (Recommended)", relayed by the
+cross-repository coordinator. Read with
+`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`'s section of the same name, on which
+this record rests; the PLAN's execution-record entry of this date holds the moved lines. No decision above is
+rewritten, and the record stays `proposed`.*
+
+**Premises that moved.**
+
+1. **gobble's Grok browser sign-in** is agent-native paste (the note under "What each agent offers" of this date).
+   With it, every gobble row is D1's first branch, and this record's replay serves codex, kilo and opencode alone.
+2. **The agents' pins.** codex `KnownGoodVersion` is still `0.167.0` (`internal/provider/codex/version.go:20`); the
+   codex installed on the owner's Mac is `0.172.0`, whose `codex login --help` (read 2026-12-06) offers
+   `--with-api-key`, `--with-access-token` and `--device-auth` and still no paste, so the codex row holds. kilo is
+   pinned `7.8.18` (`internal/provider/kilo/version.go:25`); the paths list this record cites is the `7.4.23` spike's,
+   and the PLAN's U5 already reads the installed version's OpenAPI document. opencode is pinned `2.4.4`
+   (`0255-MADR-re-pin-opencode-to-2.4.4.md`); grok `1.0.70`.
+3. **The cites outside this repository.** go-llmprovider-sdk at `v1.35.2`: `oauth_loopback.go:38` (the ports) is
+   `:42`; `:369` is `:551`, whose message now ends in per-port advice instead of "use device-code login"; `:471-474`
+   (accounts.x.ai's cross-origin delivery) is `:679` onward. The facts each cite supports are unchanged.
+4. **What this record waits on.** Its base, 0246's P3, has not started, and 0246 waits on its OPEN-1 to OPEN-6. None of
+   them changes D1 to D5 here. If 0246's OPEN-4 merges the contract's types into the wire schema, this record's paste
+   steps travel inside those types and need no wire change of their own, as its PLAN already says.
+   *(2026-12-06, later: 0246's OPEN-1 is decided outside both records; the owner: "Fix now via a 0179 amendment
+   (Recommended)". It touches only gobble's device path, which 0246's P4 later replaces, and nothing here. 0246's
+   review added its OPEN-8 to OPEN-15; OPEN-8, OPEN-9 and OPEN-11 also govern this record's `paste` answers and
+   its sessions' failures, beside this record's own rows R13, OPEN-16 and OPEN-17.)*
+
+**Compatibility-only rows.** None. Nothing here serves an old client, wire field or stored format.
+
+**OPEN row, for the owner before acceptance.** *(2026-12-06, later: ruled, "Host's codex, record version
+(Recommended)"; Decision Outcome, "Owner rulings, 2026-12-06", row R20. The options below are kept as put.)*
+
+* **OPEN-7. Which codex U13 runs.**
+  * *Condition:* the PLAN's P1 step 3 runs `codex login` for U13 and names no version.
+  * *Reachable:* the pin is `0.167.0` (`internal/provider/codex/version.go:20`) and the installed codex is `0.172.0`
+    (premise 2); D4's codex browser method is built on what U13 records.
+  * *Options:* (a) *Recommended:* U13 runs the codex the daemon runs on that host and records its version; if that is
+    not `KnownGoodVersion`, the record says so, and P5 waits for codex's pin to move under codex's own pin record. Cost:
+    possibly a re-pin before P5. (b) U13 runs the pinned `0.167.0` from a scratch install. Cost: a scratch install,
+    and evidence on a version the host no longer runs. (c) Re-pin codex first, then U13. Cost: a pin record and its
+    phase before any probe.
+
+~~**Not added here.** This record has no state table, which `madr-and-plan-writing` requires before `accepted`.~~
+*(2026-12-06, later: the owner ruled "State tables, review, then rule (Recommended)". The table is under Decision
+Outcome, "State table (2026-12-06)"; the review added OPEN-16 and OPEN-17 there.)*
 
 ### Related
 

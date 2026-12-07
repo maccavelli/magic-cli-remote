@@ -540,6 +540,9 @@ above names it, means both.
 | P24 | `plan_path` in the daemon | P18 | PP1 to PP9, ~~PP10,~~ PP8a, PP12, PP13, PP14 *(PP10 retired 2026-12-05)* |
 | P25 | `plan_path` on the phone, the row built fresh | P19 | PP11 |
 
+*(2026-12-06, a rule added at the request of `0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`, the owner's ruling "Every wire-breaking phase (Recommended)"; the MADR's note under AD98.)* Every phase, this plan's and any other record's, that changes `schema/mcremote-wire.schema.json` in a way an older build cannot read raises `SchemaRev` (the `$id`'s integer) in the same commit. **Cannot read** means, against the parent commit's schema: a def, a property, an enum value of a closed enum, a request or response type, or an `x-mcr-request` or `x-mcr-response` mapping removed or renamed; a property added to a `required` list; a property's `type` or `format` changed; `additionalProperties` narrowed. A new optional property, a new def, a new type, or a new value of an `x-open-enum` enum does not count. A change that keeps the shape but changes what a member means is named by the phase's reviewer, who records the judgment in the phase's entry. The check: `python3 scripts/wiregen.py --check-rev <the parent's schema>` (new), run in each phase's gates, fails when the hash changed, the change meets the list above, and `SchemaRev` did not rise; `scripts/wiregen_test.py` holds it, seen failing on a removed property with `rev` unchanged. *(2026-12-07, record pass 4 of 0246: the list also holds a value added to a closed enum (an enum without `x-open-enum`), which an older build refuses. The check is built by 0246's P1 (`0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`, its entry "Record pass 4, 2026-12-07"), the first of 0246's P1 and this plan's next phase to run under 0246's OPEN-5 ruling, with its test and plant there; this plan's later phases only run it.)* *(2026-12-07: built by 0246 P1, which runs before P9r (owner, 2026-12-07:
+"Accept; P1 before P9r (Recommended)"); P9r and every later phase of this plan run it in their gates.)*
+
 The literals per producer at this writing (`git grep -c 'event\.Event{'`, non-test files): `acpagent` 55 with
 `acptest`, `grok` 2, `opencode` 3, `codex` 68, `httpagent` 22, `kilo` 32, `session` 18, `chunkbuf` 7, `sessionutil` 1,
 the fake 14; `internal/ws` has none. `opencode`'s three ride with `acpagent`, whose ACP path they share, rather than
@@ -3315,6 +3318,10 @@ Exit:
 * E-gen-go, E-gen-dart, E-pre, E-vet, E-test, E-race, E-dart, E-py and E-rec; E-plant for each row; a branch audit.
 * `make preflight` on this Mac and, through `run-on-host --need linux --race`, on the Linux machine; `make ci-windows`
   on the laptop. One `code-reviewer` pass.
+
+*(2026-12-07, the owner's ruling "Accept; P1 before P9r (Recommended)": P9r waits for
+`0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`'s P1, which builds
+`scripts/wiregen.py --check-rev`; P9r's gates run it (the rev rule after the phase table).)*
 
 **P9r. Retire the compatibility code already built (new).**
 

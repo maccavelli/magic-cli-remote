@@ -222,6 +222,9 @@ Read at `v0.2.0`. Paths are gobble-cli's.
   * `gobble auth login <provider> --method device --json` runs a device sign-in for grok or kilo. Its stdout is JSON
     events only, including `device_code {provider, url, code}` and `error {provider, kind, message}`
     (`auth.go:151-165`, `:235`, `:84`).
+    *(2026-12-07, A11: that shape is retired. From gobble `v0.7.0`, `--json` prints `method` and `step` lines only,
+    the device sign-in's `show_code` step carrying the URL and code and a `failed` step the error; no `device_code`,
+    `error` or `saved` event.)*
   * `--method browser` opens a browser (grok).
   * `gobble auth logout <provider>` removes an entry.
   * `gobble auth check --provider <id> --json` reports one provider: exit 0 ready, 1 without a credential, 2 on error.
@@ -448,10 +451,15 @@ by gobble, not by this repository.
 * **Writes.**
   * `SetCredential` runs `gobble auth login <id> --api-key -`, with the key on the child's stdin, never in argv, and
     `--workspace` for Claude's workspace. Exit 0 is success. A failure is reported without the key.
+    *(2026-12-07, A11.3: the failure is read from the `failed` step, as `<kind>: <message>`, no longer from an `error`
+    event gobble stopped printing in `v0.7.0`; the key is still never quoted.)*
   * `ClearCredential` runs `gobble auth logout <id>`.
   * `StartDeviceAuth` runs `gobble auth login <id> --method device --json`. It reads the `device_code` event for the
     phone's `DeviceFlow` (URL and code), then waits for the process to end, surfacing an `error` event's message. The
     child runs with the daemon's environment, so it writes the store gobble sessions read.
+    *(2026-12-07, A11.2: it reads the method line, then the first valid `show_code` step for the `DeviceFlow`, then
+    waits for `done`, `failed` or the exit, surfacing a `failed` step's kind and message. There is no `device_code` or
+    `error` event to read.)*
     *A9.2 (2026-11-12, P7a): it accepts an id in `deviceSignIn` alone. Any other id, openai included, is
     `ErrAuthMethodUnsupported`, with no child run.*
   * gobble is not added to the Codex/grok transactional coordinator (`internal/daemon/credentials.go`). Its writes are
@@ -679,7 +687,8 @@ Unchanged from the second body.
      `GOBBLE_HOME` and a stub `gobble` binary, never the host's store; *A9.2 (2026-11-12, P7a): "without a login"
      reads "without a `deviceSignIn` entry", and the catalog's device methods are exactly that table's ids. Two
      further tests: the two tables partition the providers acpext marks `Login`, and `StartDeviceAuth` for openai runs
-     no child;*
+     no child; *A11 (2026-12-07): gains the tests of its state table (rows GS1 to GS23, GK1 to GK4, GF1 to GF3, GT1,
+     GW1 and GW2), which read a capture of gobble `0.12.0`, not a hand-written stub;*
   9. every captured `_gobble/*` frame, and `initialize`'s `_meta.gobble`, decodes into its acpext type with unknown
      members refused, and encodes back to the same JSON; *A2: so does each captured `compaction_update`'s
      `_meta.gobble`, as `acpext.CompactionMeta`;*
@@ -1051,6 +1060,8 @@ the pin commit of `0217-PLAN-update-every-pin-to-its-current-release.md` landed 
   (its D11; its PLAN's P4 step 5), when the catalog becomes `_meta.gobble.methods`.
 * **A9.3. The code read is bounded at 30 s,** as the other device flows' are: the scan runs in a goroutine; at 30 s the
   child is cancelled (`cancel()`, `gobble/auth.go:336`) and the start fails "gobble printed no device code within 30s".
+  *(2026-12-07, A11: the bound and its text stand; the read it bounds is now the method-and-step read, and the child is
+  cancelled on any start error, not on this one alone (A11.7; GS14, GS23).)*
 * **A9.4. gobble's `reason` is read.** `statusRow.Reason`; an upstream is configured, a method `Configured`, and an id
   in `readyUpstreams`, only when `usable` is true and `reason` is empty. That holds before and after gobble-cli
   `docs/decisions/0052-MADR-finish-the-chatgpt-plan-sign-in-on-the-sdk-engine.md` D8, which makes a `reason` mean
@@ -1236,6 +1247,262 @@ fixture and A1's target-release rule are not changed.
   from a build on another SDK tag, with no live run behind it.
 * Bad, because the mismatch grows from two tags on one schema to schema `1.25.0` against `1.31.0` when P3j lands.
 
+### A11. Amendment, accepted 2026-12-07: the phone's gobble sign-ins read gobble's method and step lines
+
+**Status: accepted** 2026-12-07 (proposed 2026-12-06). The owner, after the record pass 3 confirmation: "Accept and
+build after the pin (Recommended)". Nothing in it is built. The text above is not edited by it: on acceptance the PLAN's
+P8 step 0 annotates F3, D3, D12 item 8, A9.3, the Consequences and "What gobble keeps" in place, and adds the History
+line. *(2026-12-07: every row is decided, by the owner's rulings of 2026-12-06 below the state table; the amendment
+stays `proposed` until the owner accepts it.)*
+
+**The ruling.** The owner, 2026-12-06, answering OPEN-1 of
+[0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+(its More Information, "Re-ground at `3d50e10a`"), relayed by the cross-repository coordinator: "Fix now via a 0179
+amendment (Recommended)". That is OPEN-1's option (a): a small phase under this record that reads gobble's step lines
+(the device step's URL and code; a failed step as the error), tested from a captured gobble `0.12.0` fixture, landed
+ahead of 0246's cut-over, whose P4 step 5 later deletes the device path. The owner's standing rules apply and are rows
+R1 to R3 below: no backward-compatibility engineering; agents never run sign-in flows (a capture or live check is the
+owner's, scripted to at most two commands); tests red first; plants through go-shared `scripts/plant.py` at
+`e4deec5`; docs in the same phase; this repository's three full gates.
+
+**The defect** [read 2026-12-06 at `3d50e10a`; inferred from both sources, not run, since running it starts a real
+device sign-in].
+
+* `startDeviceAuth` runs `gobble auth login <id> --method device --json` (`internal/provider/gobble/auth.go:377`).
+  `firstDeviceCode` and `scanDeviceCode` (`:433-478`) wait for a `{"event":"device_code",…}` line or an `error`
+  event, and `wait` (`:409-429`) for an `error` event.
+* gobble from `v0.7.0` (gobble-cli `0051-MADR` D5, first released in `v0.7.0`) prints under `--json` only
+  `{"event":"method","provider":…,"method":<authcontract.Method>}` and
+  `{"event":"step","provider":…,"step":<authcontract.Step>}` lines, the last `done` or `failed`
+  (gobble-cli `internal/cli/auth.go:152-177` at `v0.12.0`; the file is identical at `main`, `c7b3bc3`), and nothing on
+  stderr (`:72`). A device sign-in prints the method line (`kind` `device_code`), then `show_code` (`url`, `code`,
+  `expires_at`), `waiting`, and `done` or `failed` (go-llmprovider-sdk `internal/signinflow/signinflow.go:430-431` at
+  `v1.35.0`, the SDK gobble `v0.12.0` pins; gobble-cli `internal/cli/loginjson_test.go:105-131` and `:306-331` at
+  `v0.12.0`). A usage error is one `failed` step, kind `invalid_request`, seq 1, with no method line, exit 2
+  (`loginjson_test.go:164-214`); a command line Kong refuses before it has read `--json` prints Kong's text on stderr
+  instead (`internal/cli/main.go:153-186`). A `failed` step's `error` is `{kind, message, retryable}`, its message the
+  text gobble prints without `--json` (`auth.go:226-242`). The step schema is authcontract `v0.1.0`'s
+  (`authcontract/step.go:39-56`, `errorkind.go:52-56` in go-llmprovider-sdk, unchanged from the tag).
+* So on every gobble this daemon supports, `KnownGoodVersion` `"0.12.0"` (`internal/provider/gobble/gobble.go:25`,
+  `0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md` R7), the phone's grok and kilo device
+  sign-in fails: at the 30 s bound, "gobble printed no device code within 30s" (A9.3), or sooner, "the sign-in ended
+  before it gave a device code", when gobble exits first.
+* **The key write is hit too, less.** `setCredential` (`:321-343`) runs `--api-key - --json`. Success is the exit
+  status and still works. A refusal's message is read from an `error` event (`failure`, `:300-312`) that gobble no
+  longer prints, and stderr is empty under `--json`, so the phone gets "gobble auth login `<id>`: exit status 1" with
+  gobble's reason lost. `clearCredential` runs `auth logout` without `--json` and is not affected.
+* **The tests did not see it.** The stub prints the retired lines (`internal/provider/gobble/helpers_test.go:65-73`),
+  and `TestSetCredentialReportsGobblesError` (`auth_test.go:112-122`) writes a retired `error` event.
+* **What constrains the fix.** This repository does not import `authcontract`: it is in the module graph through the
+  SDK root (`go.sum:94-95`), and `TestOnlyThisPackageImportsAcpext` (`gobble_test.go:384`) refuses any
+  go-llmprovider-sdk import in this package. The phone's frames are 0074's (`0074-MADR-remote-provider-auth-from-phone.md`
+  §8.2, `:351-352`) and 0251's schema defs `protocol.DeviceFlowPayload` and `protocol.DeviceFlowResultPayload`
+  (`schema/mcremote-wire.schema.json`; `additionalProperties: false`, no member required). A device-flow error reaches
+  the phone as text, clipped at 300 bytes, with `agenterr`'s kind (`internal/ws/server.go:2838-2842`, `:2962-2963`,
+  `:3880-3886`); the rule is that the text may quote an agent and never a key (`authErrCode`'s comment, `:2922-2925`;
+  0074 D11 and §9).
+
+**The decisions.**
+
+* **A11.1. One reader** of gobble's `auth login --json` lines in `internal/provider/gobble/auth.go`, with unexported
+  structs that hold only the members it reads. No `authcontract` import and no `go.mod` change: making `authcontract`
+  a direct requirement is `0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md` P1 step
+  1's, and the device half of this reader is deleted at its P4 step 5.
+* **A11.2. The device sign-in** reads the method line, then steps. The first valid `show_code` is the phone's
+  `DeviceFlow`; `wait` follows the rest to `done`, `failed` or the exit. Every case is a row below.
+* **A11.3. The key write** takes its failure from the `failed` step, and never quotes the key.
+* **A11.4. The retired events are not read** (R2): `device_code`, `error`, `saved`, and every `event` but `method`
+  and `step`, are skipped. A gobble older than `v0.7.0` therefore fails the phone's device sign-in (GS6); no version
+  check is added, since D5's `KnownGoodVersion` warning already names the version.
+* **A11.5. The wire does not change** (GW1, GW2): the same payload types, schema and generated code.
+* **A11.6. The tests read a capture** of gobble `0.12.0` under `internal/provider/gobble/testdata/login/0.12.0/`, and
+  the stub is rewritten to serve a test's stream and exit code; no retired line is left in it. *(2026-12-07, R4 and
+  R8: the device capture is a real grok sign-in to `done`, with stderr saved; the device `failed` line is authcontract
+  `v0.1.0`'s vector; exit codes come from gobble's source and tests.)*
+* **A11.7. Any start error cancels the child** *(2026-12-07, R5)*: once the start's read returns an error, the child is
+  cancelled before `end()` waits for it, as GS14's timeout already does (`auth.go:399-407` cancels on `errNoDeviceCode`
+  alone today, and `end()`, `:390-396`, waits unbounded).
+* **A11.8. What decides the wait's result** *(2026-12-07, R6)*: a terminal step read decides (`failed` gives
+  E-failed, `done` gives nil), over the exit status and over the context, *(2026-12-07, record pass 3)* and over a
+  scan error or a refusal met after it (GS15); with no terminal step, a phone cancel
+  (`context.Canceled`) gives the context's error, and otherwise the exit status decides.
+
+**The texts magic writes.** `<id>` is the upstream id; each is prefixed "gobble auth login `<id>`: ", as today.
+
+* *E-failed:* `<kind>: <message>`, gobble's kind and message; `failed` when the kind is empty; the `: <message>` part
+  omitted when the message is empty, or when it holds a withheld value: on a key write the key, on a device sign-in
+  the shown URL or code. *(2026-12-07, R7 and R10: a value is withheld trimmed, and only when it is non-empty; on a key
+  write the same test applies to GK4's stderr line, which is then omitted, leaving the exit error.)*
+* *E-nocode:* "gobble's sign-in ended before it showed a device code", then ": `<stderr's last line>`" when the exit
+  was not 0 and stderr is not empty, else ": `<the exit error>`" when the exit was not 0.
+* *E-refused:* "gobble's device sign-in `<what>`", for the refusals the rows name (a non-device method, another schema
+  version, a step before the method, an asking step, an unusable code, a second code, a `done` with no code).
+
+**State table.** Every row is pinned by its own test, and each test's failure lines carry its row tag (`[GS1]`), so
+`plant.py` judges each plant by its row. "Red at the base" says whether the test fails at `3d50e10a`'s code; a row that
+pins unchanged behaviour takes its red from its plant.
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| R1 | The owner's ruling of 2026-12-06, quoted above | This amendment, and the PLAN's P8 | every row below | — | decided |
+| R2 | The owner's standing rule: no backward-compatibility engineering | No retired event is read (A11.4) | GS6's | GS6's | decided |
+| R3 | The owner's standing rule: agents never run sign-in flows | The capture is the owner's, at most two commands (P8 step 2); what is captured is R4 *(2026-12-07)* | — | — | decided |
+| R4 | *(2026-12-07)* OPEN-A11-1, the owner: "A real grok sign-in" | The owner completes a real grok device sign-in for the capture, plus the empty-stdin key write; the device `failed` line is authcontract `v0.1.0`'s vector | GF1's | GF1's | decided |
+| R5 | *(2026-12-07)* Review case 1, the owner: "Cancel child on any start error (Recommended)" | A11.7 | GS23's | GS23's | decided |
+| R6 | *(2026-12-07)* Review case 2, the owner: "Context only for a real cancel (Recommended)" | A11.8 | GS20's and GS21's | theirs | decided |
+| R7 | *(2026-12-07)* Review case 3, the owner: "Trimmed, non-empty, both (Recommended)" | GK3 as rewritten | GK3's | GK3's | decided |
+| R8 | *(2026-12-07)* Review case 4, the owner: "Save stderr; codes from gobble (Recommended)" | GF1 as rewritten | GF1's | GF1's | decided |
+| R9 | *(2026-12-07)* Review case 5, the owner: "Replace by GS1/GS17 (Recommended)" | GT1 | GT1's | GT1's | decided |
+| R10 | *(2026-12-07)* Review case 6, the owner: "Pure test on E-* texts (Recommended)" | GS22 as rewritten | GS22's | GS22's | decided |
+| R11 | *(2026-12-07)* Review case 7, decided by the owner's 0246 ruling M8: "0179 lists its names (Recommended)" | GF3, and "What 0246's P4 step 5 deletes and keeps" below | GF3's | GF3's | decided |
+| GS1 | The captured `0.12.0` device stream, up to its `show_code` | `DeviceFlow{VerificationURI: url, UserCode: code}` from the step; argv still `auth login <id> --method device --json`. Red at the base | `TestDeviceAuthReadsGobblesShowCode` (new) | the `device_code` switch restored in place of the step read | decided |
+| GS2 | A `waiting` step, or a step of a kind not in the contract's list (an open enum), before or after `show_code` | Skipped; the read goes on. Red at the base | `TestDeviceAuthSkipsShownSteps` (new) | an unknown kind refused as an asking step | decided |
+| GS3 | An `open_url`, `paste`, `confirm` or `form` step (a browser, a paste, a consent, a form such as a key field), before or after `show_code` | Before: the start fails E-refused ("asked for `<kind>`, which the phone cannot answer here"). After: `wait` returns it, *(2026-12-07, P8 step 1)* unless a terminal step was read first, which A11.8 lets decide. Either way the child is cancelled and waited for. Red at the base | `TestDeviceAuthRefusesAskingSteps` (new; a table of the four kinds, both places) | the four kinds skipped like `waiting` | decided |
+| GS4 | A `show_code` with no `url`, an empty or blank `code`, or a `url` that is not an absolute `https` URL (relative, `http:`, `javascript:`) | The start fails E-refused ("gave no usable URL or code"); the child is cancelled; no `DeviceFlow` with an empty member reaches the phone. Red at the base | `TestDeviceAuthRefusesAnIncompleteShowCode` (new; one case each) | the URL and code checks removed | decided |
+| GS5 | `show_code`'s `expires_at`: in the future; past; absent; not RFC 3339 | Future: `ExpiresIn` is the whole seconds until it. Past, absent or unreadable: 0, so the registry's ceiling applies (`internal/ws/server.go:2890-2895`); an unreadable value never drops the line. Red at the base | `TestDeviceAuthExpiry` (new; four cases) | `ExpiresIn` never set | decided |
+| GS6 | Retired or unknown events (`device_code`, `error`, `saved`, any other `event`), alone or mixed in: what a gobble older than `v0.7.0` prints | Skipped. A stream of only retired lines gives no flow: E-nocode at the exit, or GS14's bound. Red at the base (the base reads `device_code`) | `TestDeviceAuthIgnoresRetiredEvents` (new) | the `device_code` case kept beside the step read | decided |
+| GS7 | A line that is not JSON | Skipped; nothing of it is logged. Red at the base | `TestDeviceAuthSkipsNonJSONLines` (new) | a non-JSON line ends the read with an error | decided |
+| GS8 | A method line whose `kind` is not `device_code` (`browser`, `oauth`, `api_key`, any other) | The start fails E-refused ("offered a `<kind>` sign-in, not a device code"), even if a `show_code` follows; the child is cancelled. Red at the base | `TestDeviceAuthRefusesANonDeviceMethod` (new) | the method's kind unchecked | decided |
+| GS9 | A method line whose `schema_version` is not 1 | The start fails E-refused ("uses auth-contract schema `<n>`; this daemon reads 1"); the child is cancelled. Steps carry the same stream's version and are not checked again. Red at the base | `TestDeviceAuthRefusesAnotherSchemaVersion` (new) | the version unchecked | decided |
+| GS10 | A step other than `failed` before any method line | The start fails E-refused ("printed a step before its method"); the child is cancelled. Red at the base | `TestDeviceAuthNeedsTheMethodFirst` (new) | the method line made optional | decided |
+| GS11 | A `failed` step before `show_code`: after the method line, or alone with no method line (gobble's usage error; its parse failure, whose `provider` is empty) | The start fails E-failed with gobble's kind and message; the child is cancelled, then waited for (A11.7; *2026-12-07, record pass 3*); no flow; no sentinel is mapped from the kind (`credential_failed` on the phone, GW2). Red at the base | `TestDeviceAuthStartReportsAFailedStep` (new; three cases: after the method line, the captured `api-key-missing.jsonl` line, and that line with `provider` empty) | `failed` skipped in the start's read | decided |
+| GS12 | A `done` step before any `show_code` | The start fails E-refused ("ended (done) before it showed a device code"); the child is cancelled, then waited for (A11.7; *2026-12-07, record pass 3*); the status cache is dropped, since a credential may be stored. Red at the base | `TestDeviceAuthDoneWithoutACode` (new) | `done` read as a flow with empty members | decided |
+| GS13 | No line at all, or lines with no `show_code` and no terminal step, then the exit: 0; or not 0 with stderr text (Kong's, a panic's) | The start fails E-nocode, with stderr's last line when there is one. *(2026-12-07, R5: the child is cancelled before the wait for it, which does not change a child that has exited.)* Red at the base (the base's text has no stderr) | `TestDeviceAuthEndsWithoutSteps` (new; three cases) | stderr not read | decided |
+| GS14 | A gobble that prints nothing and does not exit | Unchanged (A9.3): the start fails "gobble printed no device code within 30s"; the child is cancelled | `TestDeviceCodeReadIsBounded` (existing, unchanged) | the timeout case removed (P7's plant) | decided |
+| GS15 | A line longer than 64 KiB (`bufio.Scanner`'s default): before `show_code`; after it and before a terminal step; *(2026-12-07, record pass 3)* after a terminal step (`done`, then the long line) | Before any terminal step the read ends with `bufio.ErrTooLong`: the start fails with it, or `wait` returns it, even when the exit is 0; the child is cancelled. After a terminal step A11.8 holds and the terminal step decides: `done` then a long line is nil. Red at the base | `TestDeviceAuthOversizedLine` (new; three cases) | (a) the scanner's error ignored; (b) *(record pass 3)* the scanner's error checked before the terminal step, which fails the third case | decided |
+| GS16 | `seq` out of order or with gaps; a line's `provider` other than the upstream id, or empty | Not checked: one child's stdout is ordered, and its provider is the one asked. Lines are read in arrival order. Red at the base | `TestDeviceAuthIgnoresSeqAndProvider` (new) | a rising-`seq` check added | decided |
+| GS17 | After the flow: `done` (the capture's, R4), then exit 0 | `wait` returns nil; the status cache is dropped. Red at the base | `TestDeviceAuthWaitEndsAtDone` (new) | `done` read as `failed` | decided |
+| GS18 | After the flow: `failed` (authcontract's `step-failed.json` in the captured envelope, R4), then a non-zero exit | `wait` returns E-failed. Red at the base | `TestDeviceAuthWaitReportsAFailedStep` (new) | `failed` ignored by `wait` | decided |
+| GS19 | After the flow: a second `show_code` | `wait` fails E-refused ("showed a second device code"): the phone has no frame for a new code; the child is cancelled; *(2026-12-07, P8 step 1)* unless a terminal step was read first, which A11.8 lets decide. Red at the base | `TestDeviceAuthRefusesASecondCode` (new) | a second `show_code` skipped | decided |
+| GS20 | After the flow, the exit status against the last step *(2026-12-07, R6; was "the exit decides")*: `failed` then exit 0; `done` then a non-zero exit; no terminal step and exit 0; no terminal step and a non-zero exit; no terminal step and a context that ended other than by cancel (the registry's deadline) | A11.8: the step decides, so the first is E-failed and the second nil; with no terminal step the exit decides: nil, then stderr's last line else the exit error, then the exit error naming the context's error. Red at the base | `TestDeviceAuthTerminalStepDecides` (new; five cases) | the exit checked before the step | decided |
+| GS21 | The phone cancels (`oauth.cancel`) or `wait`'s context ends *(2026-12-07, R6; was "the context wins")*: a cancel with no terminal step read; a `failed` step read, then a cancel; `done` read, then the context ends | A11.8: `context.Canceled`; E-failed; nil. The child is cancelled in each. Red at the base (the base lets the event win, and returns the context's error after `done`) | `TestDeviceAuthCancelOnlyWithoutATerminalStep` (new; three cases) | the context checked before the step | decided |
+| GS22 | *(2026-12-07, R10; was a captured-logger test)* What a log can hold: the daemon logs a device flow's error text (`internal/ws/server.go:2849-2855`), and this package logs no step | No E-* text built after a `show_code` holds its URL or code: E-refused and E-nocode never quote a step, and E-failed withholds gobble's message when it holds either, trimmed and non-empty (0074 D29, "no … device code … leaks"). Red: from the plant (the constructors it calls do not exist at the base) | `TestDeviceErrorTextsHoldNoURLOrCode` (new; pure, over each E-* text, one a `failed` message quoting the code, one quoting the URL) | E-failed keeps gobble's message whatever it holds | decided |
+| GS23 | *(2026-12-07, R5)* A terminal step, or any other start error, and then the child does not exit | A11.7: the child is cancelled, so the start returns at once, not when the child ends. Red at the base (the base waits) | `TestDeviceAuthStartErrorCancelsTheChild` (new; a stub that prints a `failed` step and sleeps 20 s; the start returns in under 10 s) | the child cancelled on `errNoDeviceCode` alone, today's rule | decided |
+| GT1 | *(2026-12-07, R9)* `TestDeviceAuthGivesTheCode` (`auth_test.go:149-166`), which reads the stub's retired `device_code` line | Replaced by GS1 (the code) and GS17 (the wait to `done`), and deleted in P8 | GS1's and GS17's | GS1's and GS17's | decided |
+| GK1 | Key write: method line, `done`, exit 0 | nil; the key on stdin only; argv unchanged. Red: from the plant | `TestSetCredentialPutsTheKeyOnStdin` (existing; its stub serves the `0.12.0` lines) | the key appended to argv | decided |
+| GK2 | Key write: a `failed` step: alone, `invalid_request`, exit 2 (the captured `api-key-missing.jsonl`); or after the method line, kind `auth`, exit 1 | The error is E-failed with gobble's kind and message. Red at the base | `TestSetCredentialReportsGobblesError` (rewritten from the capture) | `failure` reads the retired `error` event | decided |
+| GK3 | Key write: a `failed` message or a stderr line that holds the key *(2026-12-07, R7: the key matched trimmed, only when non-empty, against both)* | The error is E-failed without the message, "`<kind>`" alone, or, for stderr, the exit error alone; the key reaches no error, log or frame. A blank key withholds nothing. Red at the base (the base gives no kind) | `TestSetCredentialNeverQuotesTheKey` (new; three cases: a key padded with spaces quoted in the message, an empty key with the message kept, the key in the stderr line) | the key matched untrimmed, in the message alone | decided |
+| GK4 | Key write: a non-zero exit with no `failed` step | stderr's last line, else the exit error (unchanged). Red: from the plant | `TestSetCredentialFallsBackToStderr` (new) | the stderr fallback removed | decided |
+| GK5 | Key write's 10 s bound and cancellation; `clearCredential` | Unchanged; not touched by this amendment | the existing tests | — | out of scope: the paths do not change |
+| GW1 | What the phone receives after a `show_code` | `oauth.device_flow` `{flow_id, provider_id, upstream_id, verification_uri: url, user_code: code, expires_in}` (omitted when 0), no `interval`, as `handleStartAuth` builds it (`internal/ws/server.go:2810-2818`). No schema, payload type, `make wiregen` output or payload fixture changes. Red: from the plant | `TestLegacyDeviceFlowFrameCarriesTheCode` (new, `internal/ws`, under `wiretest.Track`) | `ExpiresIn` dropped from the frame | decided |
+| GW2 | What the phone receives on a failure | After the flow: `oauth.device_flow_result` `{ok: false, error: E-failed clipped at 300 bytes, error_kind: agenterr's kind of that text}`. At the start: an error frame, `credential_failed`, with the same text. gobble's `retryable` is not carried (0246's D6 carries the contract's failure at its cut-over). Red: from the plant | `TestLegacyDeviceFlowResultCarriesGobblesText` (new, `internal/ws`, under `wiretest.Track`) | `clipAuthErr` bypassed | decided |
+| GF1 | The fixture *(2026-12-07, R4 and R8)* | Captured from gobble `0.12.0` by the owner (P8 step 2) into `testdata/login/<KnownGoodVersion>/`: `device.jsonl` (method, `show_code`, `waiting`, `done`) and `api-key-missing.jsonl`, each with its stderr saved beside it (`.stderr`, empty, as gobble's `--json` promises); a `meta.json` naming the version and the commands, and stating that the exit codes were not captured live: 0 for the sign-in and 2 for the key write, from gobble's `fail` path (`internal/cli/auth.go:226-242`) and `loginjson_test.go:105-131`, `:164-187`; ~~the device code, in `code` and in any `url` query, replaced by a placeholder before commit~~ *(2026-12-07, record pass 3: every occurrence anywhere in each captured file of the raw device URL is replaced by `https://example.invalid/device`, then every occurrence of the raw device code by `ABCD-1234`; before commit, a check reads each redacted file, and `meta.json` (which states what was replaced, never the value), and finds neither the raw code nor the raw URL in any, its record naming what was searched for, never the value; the raw scratch files, `device.jsonl`, `device.stderr`, `api-key-missing.jsonl` and `api-key-missing.stderr`, are deleted once that check passes)*; every line a method or step line. Red at the base (no fixture) | `TestLoginFixtureIsTheKnownGoodRelease` (new: the directory, `meta.json`, the line kinds, the empty stderr files, the two placeholders) | `KnownGoodVersion` set to `0.12.1` in the scratch clone | decided |
+| GF2 | Dependencies | No `authcontract` import and no `go.mod` or `go.sum` change (A11.1). Red: from the plant | `TestOnlyThisPackageImportsAcpext` (existing); `git diff --exit-code go.mod go.sum` at the phase's end | `authcontract` imported in `auth.go` | decided |
+| GF3 | *(2026-12-07, R11)* The names 0246's P4 step 5 deletes and keeps, as listed below | Each listed name exists in `internal/provider/gobble/` after P8, so the list 0246 greps for is true. Red at the base (no name exists yet) | `TestCutOverNamesExist` (new; parses the package's source with `go/parser` and finds each listed name and member) | one listed name renamed in the scratch clone | decided |
+| GX1 | The child cannot start (no binary, not executable) | Unchanged: `cmd.Start`'s error, before any line is read | the existing paths | — | out of scope: not touched |
+| GX2 | Two device starts at once, for one upstream or two *(2026-12-07, corrected)* | Unchanged: gobble's own lock on `auth.json`, and the registry's bound (`providerauth.ErrTooManyFlows`), which is checked only after the child has started (`internal/ws/server.go:2788`, then `:2793-2803`). A refused `Add`, or a failed write of the OK or flow frame (`:2806-2809`, `:2819-2822`), leaves that child running uncancelled: a follow-up of P8, not a row | the existing registry tests | — | out of scope: not touched |
+
+**The owner's rulings, 2026-12-06** *(recorded 2026-12-07; relayed by the cross-repository coordinator)*. OPEN-A11-1
+and seven cases an independent missing-case review found were ruled together, with two corrections. Each label is
+quoted exactly; each is a decided row above (its id in brackets), and the PLAN's P8 is amended to match.
+
+* **OPEN-A11-1:** "A real grok sign-in" [R4; GF1]. Not the recommended option: the owner completes a real grok device
+  sign-in for the capture, so a grok session is written to the host's gobble store, replacing any there, finished
+  within the code's lifetime; the empty-stdin key write is the second command; the device `failed` line comes from
+  authcontract `v0.1.0`'s vector.
+* **Review case 1,** a start that hangs after a terminal step, since `end()` waits unbounded (`auth.go:390-396`):
+  "Cancel child on any start error (Recommended)" [R5; A11.7; GS23].
+* **Review case 2,** GS21 against GS20: "Context only for a real cancel (Recommended)" [R6; A11.8; GS20, GS21].
+* **Review case 3,** GK3's matching: "Trimmed, non-empty, both (Recommended)" [R7; GK3].
+* **Review case 4,** a capture with no exit status and no stderr: "Save stderr; codes from gobble (Recommended)" [R8;
+  GF1].
+* **Review case 5,** `TestDeviceAuthGivesTheCode` (`auth_test.go:149-166`, with its comment): "Replace by GS1/GS17 (Recommended)" [R9;
+  GT1].
+* **Review case 6,** a log leak: "Pure test on E-* texts (Recommended)" [R10; GS22].
+* **Review case 7,** decided by the owner's ruling M8 on
+  `0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`: "0179 lists its names
+  (Recommended)" [R11; GF3; the list below].
+* **Corrections:** this amendment's 0246 citations (below), and GX2's premise (the registry's bound is checked after
+  the child starts).
+
+**OPEN-A11-1, as put** *(answered: "A real grok sign-in", option (b))*. *Condition:* GF1 needs gobble `0.12.0`'s
+device stream to `done` and to `failed`, and its key-write refusal. A device stream to `done` is a completed real
+sign-in, which writes a credential to the host's gobble store; agents never run one (R3). *Options:*
+
+* (a) *Recommended:* two owner commands: a grok device sign-in stopped with Ctrl-C after about ten seconds, without
+  opening the URL (method, `show_code`, `waiting`, `failed` `canceled`; nothing stored), and a key write with an empty
+  stdin (one `failed` `invalid_request` line; nothing stored). The `done` line the tests need is authcontract `v0.1.0`'s
+  golden `testdata/vectors/step-done.json` in the captured envelope; gobble `v0.12.0`'s
+  `TestAuthLoginJSONMatchesVectors` (`internal/cli/loginjson_test.go:337-360`) holds its `done` step to that vector.
+  Cost: about one minute of the owner's time; the `done` line is not itself live.
+* (b) The owner completes a real grok device sign-in for the capture, plus the empty-stdin key write. Cost: a grok
+  session written to the host's gobble store (replacing any there), finished within the code's lifetime; the device
+  `failed` line then comes only from the vector.
+* (c) No live capture: the streams are built from gobble `v0.12.0`'s own `loginjson_test.go` expectations and the
+  authcontract vectors. Cost: departs from the ruling's "captured"; no owner time; as good as gobble's own tests, and
+  no better.
+
+**Other records whose outcomes change.** Each is that record's to amend, by its own owner's session; none is edited
+here. The 0246 lines are those of its re-grounded pair as read in the working tree on 2026-12-06, uncommitted then
+(at `3d50e10a` OPEN-1 does not exist, and P4 step 5 is PLAN `:490`); P8 step 1 reads them again.
+
+* **This record.** F3's auth CLI bullet (`:222-224`, "`device_code` … and `error`"); D3's `SetCredential` bullet
+  (`:449-450`, how a failure is reported) and `StartDeviceAuth` bullet (`:452-456`, "reads the `device_code` event");
+  D12 item 8 (`:677-682`, gains A11's tests); A9.3 (`:1052-1053`: the bound and its text stand, and the read it bounds
+  is the step read); the Consequences' third bullet (`:1500-1501`, holds again from P8); "What gobble keeps"
+  (`:1630-1632`, "`--json` events" becomes "`--json` method and step lines"); the History (`:1666`). All at P8 step
+  0, on acceptance. Lines are this file's with A11 in it; those above A11 are unchanged from `3d50e10a`.
+* **`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`.** *(2026-12-07, corrected
+  twice; cited by row and heading, since that pair is still being edited; lines are as read on 2026-12-07.)* Its
+  OPEN-1 is now its decided row S0 (state table, about `:1012`), with the ruling in its rulings list ("OPEN-1: Fix
+  now via a 0179 amendment (Recommended) [S0]"). Premise 5 of its re-ground, "gobble's `auth login --json` changed
+  shape" (about `:1501`): after P8 the legacy path reads the step lines. S0: built as this A11 and this record's P8;
+  its removal check greps for the names listed below.
+* **`0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`.** *(2026-12-07, corrected
+  twice, cited the same way.)* OPEN-1's row in the re-ground's OPEN table: decided outside that plan, holds no phase.
+  P4 step 5 (the step beginning "`gobble/auth.go`: `startDeviceAuth`, `firstDeviceCode` and `loginEvent` go") deletes
+  what the list below says, and keeps the rest ("key writes … stay"); `loginEvent`, which it names, no longer exists
+  after P8. Its "Owner rulings, 2026-12-06" entry, paragraph **P0**, held the placeholder for the deleted names,
+  filled on 2026-12-07 from the list below. GW1's and GW2's tests, in `internal/ws`, go with `handleStartAuth`'s
+  legacy `DeviceAuth` branch whenever that plan removes it. The re-ground table's row for
+  `internal/provider/gobble/auth.go:321-385` (now `:362-431`) moves with P8, and is read again at its P4 (its C2).
+* **`0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`.** R7 (`:158`) and AR11 (`:403`): a dated
+  note that raising the minimum to `0.12.0` (released in `v0.27.0`) left the phone's gobble device sign-in, and the key
+  write's refusal text, reading a shape no supported gobble prints, fixed by this A11. R7's outcome otherwise stands.
+* **`0074-MADR-remote-provider-auth-from-phone.md`.** None: §8.2's `oauth.device_flow` and `oauth.device_flow_result`
+  (`:351-352`) are what GW1 and GW2 fill, unchanged, and D29's "no device code leaks" (`:816`) is GS22.
+
+**What 0246's P4 step 5 deletes and keeps** *(2026-12-07, R11; held by GF3)*. All in `internal/provider/gobble/`.
+
+* *Deleted:* `startDeviceAuth`; `firstDeviceCode`; `scanDeviceCode`; `deviceCodeScanTimeout`; `errNoDeviceCode`;
+  `loginMethod`, and `loginLine`'s `Method` member; `loginStep`'s `URL`, `Code` and `ExpiresAt` members; the E-refused
+  constructor `refusedError` and the E-nocode constructor `noCodeError`; the constants `eventMethod`,
+  `methodKindDeviceCode`, `authContractSchema`, `stepShowCode`, `stepWaiting`, `stepDone`, `stepOpenURL`, `stepPaste`,
+  `stepConfirm` and `stepForm`; `testdata/login/0.12.0/device.jsonl` and `device.stderr`; the tests of GS1 to GS23,
+  `TestDeviceCodeReadIsBounded` (GS14), `TestDeviceAuthNeedsADeviceSignIn`, `TestDeviceAuthRefusesOpenAI` and
+  `TestCutOverNamesExist` (GF3), whose work 0246's own `git grep` then does.
+* *Kept:* `loginLine` (`Event`, `Step`); `loginStep` (`Kind`, `Error`); `loginFailure`; `failure`; the E-failed
+  constructor `failedError`, with its withheld values; the constants `eventStep` and `stepFailed`;
+  `testdata/login/0.12.0/api-key-missing.jsonl` and `api-key-missing.stderr`; the tests of GK1 to GK4 and GF1, GF1's
+  narrowed to the key write's files.
+
+**Follow-ups of P8** *(2026-12-07; findings outside the rows, each for its own record unless the owner pulls it in)*.
+
+* A refused registry `Add`, or a failed write of the OK or flow frame, after `StartDeviceAuth` has started the child
+  (`internal/ws/server.go:2788`, `:2793-2803`, `:2806-2809`, `:2819-2822`), leaves the child running uncancelled: no
+  `wait` is ever called, so nothing ends it (GX2).
+* `clipAuthErr` (`server.go:3880-3885`) appends "…" past 300 bytes and can cut a UTF-8 character in two; GW2's test
+  pins the form as it is.
+* `error_kind` on `oauth.device_flow_result` is `agenterr`'s classification of the text
+  (`internal/agenterr/agenterr.go:317`), which reads words, not gobble's kind; the review found it "" for gobble's
+  `auth`, `expired` and `canceled` kinds.
+
+**Order.** P8 starts after the pin commit of `0217-PLAN-update-every-pin-to-its-current-release.md` (`go.mod`,
+`go.sum`, `CHANGELOG.md`; go-llmprovider-sdk `v1.35.2`, in flight on 2026-12-06), and lands before
+`0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md` P2, as OPEN-1 (a) says. Its files
+are disjoint from 0246's P1 (P8 changes no `go.mod`).
+
+**Consequences of A11:**
+
+* Good, because the phone's grok and kilo sign-in through gobble works again on every supported gobble, and a key
+  write's refusal says why.
+* Good, because every line shape a supported gobble can print, and every shape it should not, has a decided outcome
+  and a test, from a capture, not a hand-written stub.
+* Neutral, because the wire, the schema and the phone are unchanged.
+* Bad, because code is written that 0246's cut-over deletes, about half of it; the key write's half stays.
+* Bad, because a gobble older than `v0.7.0` now fails the phone's device sign-in by design, with no hint beyond D5's
+  version warning.
+
 ### Consequences
 
 * Good, because every gate outside this repository is met, and the work left is one package, one registration line,
@@ -1243,7 +1510,8 @@ fixture and A1's target-release rule are not changed.
 * Good, because gobble's names, shapes, auth providers and error data come from gobble's own module, and its credential
   store is written by gobble's own CLI. This repository holds no copy of either.
 * Good, because the phone can add an API key or finish a grok or kilo device sign-in before any gobble session exists,
-  and the key never appears in argv.
+  and the key never appears in argv. *(2026-12-07, A11: this stopped holding for the device sign-in on gobble `v0.7.0`
+  and later, whose `--json` lines the daemon did not read; it holds again from P8.)*
 * Good, because a host with no gobble credential fails at `Start` with the error the phone already handles, and a host
   with one authenticates the upstream that has it.
 * Good, because after a host's first gobble session the picker lists gobble's models with no gobble process running
@@ -1375,6 +1643,7 @@ files there are gobble-cli's own pair, written on the owner's word (Q4, 2026-11-
 * F3's surface at the tag D5 names. In particular the two requests and two notifications and their fields, the config
   option categories, the `bypass` id, `available_commands_update` before the session responses, the local fallback with
   no `fs` or `terminal`, the -32000 data, and the auth CLI's flags, exit codes and `--json` events.
+  *(2026-12-07, A11: "`--json` events" is now "`--json` method and step lines".)*
 * `acpext` at a pushed tag, served from by each release (gobble-cli `0042-MADR`, `0043-MADR`).
 * **Requests to gobble-cli** arising from this record, each for gobble-cli to decide:
   * `gobble auth status --json` (Q1);
@@ -1486,3 +1755,8 @@ files there are gobble-cli's own pair, written on the owner's word (Q4, 2026-11-
   which pins acp-go-sdk2 `v1.36.0` as this repository does, so gate 3 is met when it is published; the ACP sign-in
   redesign that 0246's G2 waits for becomes gobble `v0.7.0`. `KnownGoodVersion` and the `0.4.0` fixture stay; adopting
   `v0.6.0` before 0246's P4 is left to the owner as an option. No status changes.
+* **2026-12-07.** Amendment A11, accepted on the owner's "Accept and build after the pin (Recommended)", after the
+  owner's ruling of 2026-12-06 on 0246's OPEN-1 ("Fix now via a 0179 amendment (Recommended)") and the rulings R4 to
+  R11: the phone's gobble device sign-in and key write read gobble's `method` and `step` lines (gobble `v0.7.0` and
+  later), tested from a captured gobble `0.12.0` fixture; the PLAN's P8 builds it after the 0217 pin commit. F3, D3,
+  D12 item 8, A9.3, the Consequences and "What gobble keeps" carry dated notes in place (P8 step 0).

@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-11-12
+date: 2026-12-06
 associated-madr: "0179-MADR-gobble-native-acp-provider.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -992,7 +992,6 @@ Scripts and logs are in the session scratchpad (`p3-capture/`: `zz_capture_test.
 * `make check-records markdownlint-docs` and the redact preview, then **staged** for the owner's commit: the fixture
   (`frames.jsonl`, `meta.json`), `fixture_test.go` and this plan.
 
-
 * `make check-records markdownlint-docs` and the redact preview, then **staged** for the owner's commit: `go.mod`,
   `go.sum`, `internal/provider/provider.go` and its test, `acpagent`'s `acpagent.go`, `session.go` and
   `lifecycle_test.go`, the ten files of `internal/provider/gobble/`, this plan and the MADR (A4 to A6).
@@ -1603,3 +1602,179 @@ A10; the pin and `KnownGoodVersion` are as 7a left them.
 
 **Staged for the commit:** `internal/provider/gobble/auth.go`, `internal/provider/gobble/auth_test.go`, this plan and
 `0179-MADR-gobble-native-acp-provider.md`.
+
+## P8 — approved 2026-12-07: MADR A11, the phone's gobble sign-ins read gobble's method and step lines
+
+**Status: approved** 2026-12-07. The owner: "Accept and build after the pin (Recommended)" — MADR A11 accepted and this
+phase approved; it starts once the 0217 P3k pin commit (go-llmprovider-sdk `v1.35.2`) is on `master`. Two wording nits
+from the last confirmation are folded in at step 1 (done 2026-12-07, in MADR GF1, GS3 and GS19 and in step 2): the redaction count also names `meta.json` (what was replaced,
+never the value), and GS3/GS19 state that they yield to A11.8 when a terminal step came first. (Before 2026-12-07:
+nothing here started before the owner accepted MADR A11 and approved this phase.) One
+phase: step 0's records commit, then one code commit. The rows, their tests and their plants are MADR A11's state
+table; this phase builds exactly those, and a test not in that table is a deviation (C11).
+
+*(2026-12-07, records only: amended for the owner's rulings of 2026-12-06, which MADR A11 records under "The owner's
+rulings" as rows R4 to R11: the files, steps 0 to 5 and 7, and the follow-ups at the end. Nothing was built.)*
+
+*Record pass 3, 2026-12-06: record failure — two delta-review fixes; owner: "Apply, confirm, then accept
+(Recommended)". The fixes: B1, step 2's redaction replaces every occurrence of the raw device URL and code in each
+captured file, a check finds neither in the redacted copy, and the raw scratch files are then deleted (MADR A11, GF1);
+B2, GS15's long line ends the read only before a terminal step, and `done` then a long line is success, with a plant
+(MADR A11, A11.8 and GS15). With them, the reviewer's nits: GS11 and GS12 cancel the child before waiting for it, and
+the 0246 citations are by row and heading. Applied 2026-12-07; records only.*
+
+**Gate and order.**
+
+* The pin commit of `0217-PLAN-update-every-pin-to-its-current-release.md` (`go.mod`, `go.sum`, `CHANGELOG.md`, and
+  that pair) is in `master`, with go-llmprovider-sdk at the version that PLAN's entry names (`v1.35.2` on
+  2026-12-06). P8 starts after it, and never stages a file of it.
+* P8 lands before `0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md` P2 (that MADR's
+  OPEN-1, now its decided row S0). It is independent of 0246's P1: P8 changes no `go.mod`, and A11.1 is the same whichever lands
+  first.
+* C1: the tree may hold other sessions' uncommitted records (on 2026-12-06, the 0246 and 0247 pairs). They are named in
+  the start state and never staged.
+* Every heavy run goes through `run-heavy` or `run-on-host`, one at a time per host.
+
+**Files.** `internal/provider/gobble/auth.go`, `auth_test.go`, `helpers_test.go`; new: `errtext_test.go`,
+`internal/provider/gobble/testdata/login/0.12.0/device.jsonl`, `device.stderr`, `api-key-missing.jsonl`,
+`api-key-missing.stderr` and `meta.json`, and
+`internal/ws/device_auth_legacy_test.go`; `docs/guides/config.md`; `CHANGELOG.md`; this plan and the MADR. Not
+`docs/README.md`: no title changes. Not `go.mod`, `go.sum`, `schema/`, `internal/protocol/`, any generated file, the
+wire corpus, the payload fixtures or `testdata/wire/`: a change to any of them is a deviation (C11).
+
+0. **The records, on acceptance.** MADR A11 marked `accepted`, its rulings of 2026-12-06 already recorded (R4 to
+   R11); dated italic notes in place on F3 (`:222-224`), D3 (`:449-450`, `:452-456`), D12 item 8 (`:677-682`), A9.3
+   (`:1052-1053`), the Consequences' third bullet (`:1500-1501`) and "What gobble keeps" (`:1630-1632`), as A11's
+   "Other records" names them (the MADR's lines with A11 in it); a History line; this phase's status line. `make
+   check-records`, step 7's markdownlint command, and the redact preview. **Stage** the records only; the owner
+   commits them before step 3.
+1. **Start state and re-ground (C1, C2).** Branch `master`; `HEAD` holds 0217's pin commit; the porcelain recorded,
+   naming each file that is not P8's. A scratch script under `<scratch>/0179-p8/` reads again every line A11 cites:
+   here, `internal/provider/gobble/auth.go` `:300-312`, `:321-343`, `:362-431` (with `end()` `:390-396` and the
+   start's cancel `:399-407`), `:433-478`; `helpers_test.go` `:65-73`; `auth_test.go` `:112-122`, `:149-193`;
+   `gobble.go` `:25`; `gobble_test.go` `:384`; `internal/ws/server.go` `:2788`, `:2793-2803`, `:2806-2809`,
+   `:2810-2818`, `:2819-2822`, `:2838-2842`, `:2849-2855`, `:2890-2895`, `:2922-2925`, `:2962-2963`, `:3880-3886`;
+   `internal/agenterr/agenterr.go:317`;
+   gobble-cli at `v0.12.0`, `internal/cli/auth.go` `:68-84`, `:152-177`, `:226-242`, `:293`, `main.go` `:153-186`,
+   `loginjson_test.go` `:105-131`, `:164-214`, `:306-331`, `:337-360`; go-llmprovider-sdk `v1.35.0`
+   `internal/signinflow/signinflow.go:430-431`, and `authcontract/v0.1.0` `step.go:39-56`, `errorkind.go:52-56`. A fact
+   that differs is a deviation (C11). The search of step 6 is run again. `gobble --version` is recorded; it is not a
+   sign-in.
+2. **The capture: the owner's (R3, R4, R8).** ~~Under (a), a sign-in stopped with Ctrl-C.~~ *(2026-12-07: the owner
+   chose "A real grok sign-in" and "Save stderr; codes from gobble (Recommended)".)* On the host where gobble `0.12.0`
+   is installed, exactly two commands, each with stderr saved (the first's one pipe lets the owner read the code):
+
+   ```bash
+   gobble auth login grok --method device --json 2> <scratch>/0179-p8/device.stderr | tee <scratch>/0179-p8/device.jsonl
+   gobble auth login claude --api-key - --json < /dev/null > <scratch>/0179-p8/api-key-missing.jsonl 2> <scratch>/0179-p8/api-key-missing.stderr
+   ```
+
+   For the first, the owner opens the `show_code` line's URL and enters its code, and the sign-in is completed within
+   the code's lifetime: a grok session is written to the host's gobble store, replacing any there. The second stores
+   nothing. The agent then reads all four files whole and checks their shapes: `device.jsonl` a method line (`kind`
+   `device_code`), `show_code`, `waiting` and `done`; `api-key-missing.jsonl` one `failed` `invalid_request` line and
+   no method line; both `.stderr` files empty. Another shape is a deviation (C11), recorded with the lines' kinds,
+   never their code. ~~The device code, in `code` and in any `url` query, is replaced by `ABCD-1234`;~~ *(Record pass
+   3, B1:)* in each captured file, every occurrence anywhere of the raw device URL is replaced by
+   `https://example.invalid/device`, then every occurrence of the raw device code by `ABCD-1234`; the redacted files are
+   copied to `internal/provider/gobble/testdata/login/0.12.0/` with a `meta.json` naming the provider, the version, the
+   two commands, the date and what was replaced, and stating that the exit codes were not captured live: 0 for the
+   sign-in and 2 for the key write, from gobble's `fail` path (`internal/cli/auth.go:226-242`) and
+   `loginjson_test.go:105-131`, `:164-187` at `v0.12.0`. *(B1:)* A check then reads each redacted file whole, and
+   `meta.json` (which says what was replaced, never the value), and counts the raw code and the raw URL in it, by the agent's file tools (a fixed-string search), with a control search
+   for the placeholders that must find them; both counts are 0, and the record names what was searched for, never the
+   value. A count that is not 0 stops the step. Once it passes, the four raw scratch files (`device.jsonl`,
+   `device.stderr`, `api-key-missing.jsonl`, `api-key-missing.stderr`) are deleted, and their absence is checked. The
+   redact preview runs over the fixture (C9), its record naming what was scanned for. The device `failed` line the tests use (GS18) is authcontract `v0.1.0`'s
+   `testdata/vectors/step-failed.json`, read from the module cache (`go list -m -f '{{.Dir}}'
+   github.com/maccavelli/go-llmprovider-sdk/authcontract`) and written into the test as a literal, in the captured
+   envelope, that names its source.
+3. **Red.** `helpers_test.go`'s stub is rewritten: its two `auth login` cases print `$d/login.out`, sleep
+   `$d/login.sleep` seconds when that file exists (GS14, GS21, GS23), and exit `$d/login.code`, each written by the
+   test; `newStub` writes the captured streams by default. No retired line is left in it. `TestDeviceAuthGivesTheCode`
+   is deleted (GT1). Every test of A11's table is written, each failure line tagged with its row (`[GS1]`); the two
+   `internal/ws` tests call `wiretest.Track(t)` and drive a fake `provider.DeviceAuth` such as
+   `device_auth_wired_test.go`'s. Then, at the base code, `go test -count=1 -run '<the new and rewritten tests>'
+   ./internal/provider/gobble/ ./internal/ws/`, its exit captured first: each row marked "Red at the base" fails on its
+   own assertion, and its line is quoted; GS14, GK1, GK4, GW1, GW2 and GF2 pass, and take their red from their plants;
+   GF3's test fails at the base (the names do not exist yet). GS22's test calls the text constructors, which do not
+   exist at the base, so it lives in its own file, `internal/provider/gobble/errtext_test.go`, left out of the base run
+   (it would not build), and takes its red from its plant. A row marked red that passes is a deviation.
+4. **Build,** in `internal/provider/gobble/auth.go` alone:
+   * the reader's types (A11.1): `loginLine{Event, Method *loginMethod, Step *loginStep}`,
+     `loginMethod{SchemaVersion, Kind}`, `loginStep{Kind, URL, Code, ExpiresAt string, Error *loginFailure}`,
+     `loginFailure{Kind, Message}`, holding no member the rows do not read; `loginEvent` and `eventError` deleted;
+   * the constants `eventMethod`, `eventStep`, `methodKindDeviceCode`, `authContractSchema` (1), `stepShowCode`,
+     `stepWaiting`, `stepDone`, `stepFailed`, `stepOpenURL`, `stepPaste`, `stepConfirm` and `stepForm`, and the three
+     text constructors `failedError` (E-failed, with its withheld values), `refusedError` (E-refused) and
+     `noCodeError` (E-nocode): exactly the names MADR A11's "What 0246's P4 step 5 deletes and keeps" lists (GF3);
+   * `failure`: E-failed from the last `failed` step; else stderr's last line; else the exit error. Its withheld value
+     is the key from `setCredential` (empty from `clearCredential`), trimmed and withheld only when non-empty, in the
+     message and in the stderr line (GK3, R7);
+   * `scanDeviceCode`: rows GS1 to GS13, GS15 and GS16, as one loop over a two-state read (before the method line,
+     after it), returning the flow or an error;
+   * `startDeviceAuth`: cancels the child on any error from the start's read, before `end()` (A11.7, GS23; today it
+     cancels on `errNoDeviceCode` alone, `:399-407`); E-nocode takes stderr after `end()`;
+   * `wait`: rows GS2, GS3, GS15 and GS17 to GS22. It decides as A11.8 says: a terminal step read (`failed`, E-failed
+     with the shown URL and code withheld; `done`, nil); else, for `context.Canceled`, the context's error; else the
+     exit (a refusal or a scan error first, each cancelling the child); `events.Err()` read after the loop, and
+     *(record pass 3, B2)* counted only when no terminal step was read before it, as a refusal is, so `done` then a
+     long line is nil (GS15's third case);
+   * the comments name MADR A11 where they name `device_code`, `saved` or `error` events today
+     (`:43-47`, `:112-113`, `:362-364`, `:433-437`, `:458-459`);
+   * no log line holds a step's members, and no E-* text built after a `show_code` holds its URL or code (GS22).
+5. **Plants.** One per row that has one, in `<scratch>/0179-p8/plants.json` (`require_tags` true), run by go-shared
+   `scripts/plant.py` at `e4deec5`, from a clean checkout of that commit: `run-heavy -- python3
+   <go-shared>/scripts/plant.py --repo . <scratch>/0179-p8/plants.json`. Each is caught by its own row's test alone;
+   GF2's is a command plant (`go test -count=1 -run TestOnlyThisPackageImportsAcpext ./internal/provider/gobble/`);
+   GF3's renames one listed name and is caught by `TestCutOverNamesExist`.
+   The record quotes each plant's failing line and the tool's `plants: N run, N caught` line.
+6. **Docs.**
+   * `docs/guides/config.md`, the gobble section: the credentials bullet (`:235-238`) says the phone's device sign-in
+     shows the code gobble prints and ends when gobble has stored the sign-in, or with gobble's reason; the version
+     bullet (`:241-244`) adds that before 0.7.0 gobble prints its sign-in in a shape this daemon does not read, so the
+     phone's device sign-in fails there.
+   * `CHANGELOG.md`, the unreleased section, under Fixed: the phone's grok and kilo device sign-in through gobble ended
+     "gobble printed no device code within 30s" on gobble 0.7.0 and later; a refused gobble key write now says why.
+   * `auth.go`'s comments (step 4).
+   * Searched on 2026-12-06 for the retired shape (`gobble auth login`, `device_code`) in `docs/guides/`, `README.md`,
+     `CHANGELOG.md` and `internal/provider/gobble/doc.go`: only `config.md:236` names the command, and no doc names the
+     shape. `docs/guides/protocol-v1.md` is unchanged, since the frames are.
+   * `make markdownlint-docs`.
+7. **Gates.** `make pre-add-check FILES="internal/provider/gobble/auth.go internal/provider/gobble/auth_test.go
+   internal/provider/gobble/helpers_test.go internal/provider/gobble/errtext_test.go
+   internal/ws/device_auth_legacy_test.go"`. Then the three full gates, one at
+   a time per host, each exit captured to `<scratch>/0179-p8/` before any filter:
+   * `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- make preflight` on this Mac;
+   * `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --race -- make preflight`, with no fallback
+     line;
+   * `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need windows -- make ci-windows`, whose record says
+     whether the stub tests ran or skipped for want of a POSIX shell.
+
+   Then `git diff --exit-code -- go.mod go.sum schema/ internal/protocol/ testdata/wire-payloads/
+   internal/provider/gobble/testdata/wire/` (GF2, GW1); `make check-records`; `make markdownlint-records
+   MARKDOWNLINT_RECORDS="docs/decisions/0179-MADR-gobble-native-acp-provider.md
+   docs/decisions/0179-PLAN-gobble-native-acp-provider.md"`; the redact preview.
+8. **Review and record.** One `code-reviewer` pass over the diff. A blocker is fixed in a numbered pass; a third pass is
+   a deviation, and the phase stops. The execution record holds the start state, the re-ground, the capture's shape
+   (never its code), the red run, each plant's line, each gate's exit and summary line, and what was not done.
+9. **Stage** the phase's files; the owner commits (C8). Nothing is pushed.
+
+**Exit criterion.** No blocker from the review; every decided row of A11 tested; every plant caught by its own row's
+test; the three gates exit 0.
+
+**Rollout.** The fix reaches users at the next tag, which is the owner's; nothing here tags. No phone release is
+needed: the frames are unchanged.
+
+**Rollback.** Reverting the code commit returns the phone's gobble device sign-in to failing as it does on 2026-12-06,
+and a refused key write to "exit status 1". Step 0's records commit stands on its own.
+
+**Not in this phase:** what 0246 owns: the contract's failure kind and `retryable` on the wire, `authcontract` as a
+direct requirement, the catalog from `_meta.gobble.methods`, and the device path's removal (its P4 step 5, which A11
+names).
+
+**Follow-ups** *(2026-12-07)*, as MADR A11's "Follow-ups of P8" states them, none built here: the child a refused
+registry `Add` or a failed frame write leaves running (`internal/ws/server.go:2788`, `:2793-2803`, `:2806-2809`,
+`:2819-2822`); `clipAuthErr`'s "…" past 300 bytes, which can cut a UTF-8 character (`:3880-3885`; GW2's test pins
+the form as it is); and `error_kind` read from the text by `agenterr`, which the review found "" for gobble's `auth`,
+`expired` and `canceled` kinds.

@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-10
+status: accepted
+date: 2026-12-07
 associated-madr: "0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -8,6 +8,13 @@ associated-madr: "0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-
 # Implement taking provider auth types from the SDK's auth contract, in one cut-over
 
 Associated MADR: [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+
+**Approved 2026-12-07.** The owner's ruling, quoted exactly: "Accept; P1 before P9r (Recommended)". `accepted` here
+means approved and not started, as `0255-PLAN-re-pin-opencode-to-2.4.4.md` uses it; it moves to `in-progress` at P0.
+The order: P0 and P1, once 0217's SDK pin commit has landed; then
+`0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`'s P9r and its remaining phases, P9r's gates running the
+`wiregen.py --check-rev` P1 builds; then P2 onward, once 0251's PLAN is `complete` (MADR row S75). Where the text
+below says "this record is `proposed`" or "nothing below starts before the owner accepts", it is kept as written then.
 
 ## Goal
 
@@ -40,6 +47,8 @@ owner answered P23's Q-D on 2026-11-10.
 
 ## Scope
 
+*(2026-12-06, the owner's rulings: the files change. `scripts/wiregen.py`, `scripts/wiregen_test.py`, `schema/mcremote-wire.schema.json`, `internal/wire/validate_gen.go` and `wire_gen.dart` replace `scripts/gen_authcontract_dart.py`, `authcontract.g.dart` and the `check-authcontract` target; a disclosure-guard runner, `scripts/prepush_guard.py` with its test, and `internal/providerauth/failures.go` join; `ci.yml` is not edited; no `app_contract` member is added. The order is 0217's pin commit, then P1, then 0251's PLAN `complete`, then P2 onward. the execution record's entry "Owner rulings, 2026-12-06".)*
+
 **Base.** `master` at `912b9aa1`, where the owner's 0217 pin commit landed (`go.mod`, `go.sum`,
 `.github/workflows/ci.yml` and the pair of `0217-MADR-update-every-pin-to-its-current-release.md`), so the gate it
 was waiting for is met. The 0245 REPORT and its `docs/README.md` row followed as the docs-only commit `3e2f784b`,
@@ -67,6 +76,9 @@ proposes after 0179's P4 and before its P7a. Three files have more than one edit
 is fixed: `internal/provider/auth_conformance_test.go` (0179's P4 step 5, 0074's P23 step 5, this plan's P3 step
 6), `internal/provider/gobble/auth.go` (0074's P23 step 5, 0179's P7, this plan's P4 step 5) and the `Makefile`
 (0179's P4 step 6, this plan's P1 step 4).)*
+*(2026-12-06: the base is now `3d50e10a` (0251 P9). Every phase this paragraph orders before P1 has landed; what
+moved, and the order against 0251 that nothing here names (OPEN-5), are in the execution record's entry "Re-ground at
+`3d50e10a`, 2026-12-06".)*
 
 **In scope:**
 
@@ -111,7 +123,8 @@ go-llmprovider-sdk or gobble-cli file; a release tag or a push without the owner
   not this phase's are named and left alone: never staged, reverted or reformatted. A difference from this plan is a
   deviation (C6).
 * **C2. Line numbers** here and in the MADR are `912b9aa1`'s (identical, for every cited file, to `995d442b`'s, where
-  the pair was first drafted), re-read at each phase's start.
+  the pair was first drafted), re-read at each phase's start. *(2026-12-06: re-read at `3d50e10a`; the moves are in
+  the execution record's entry of that date.)*
 * **C3. Seen failing.** Every new test, assertion and gate fails first on a planted break in a scratch clone, never in
   the working tree. The record quotes each failure, with temporary paths as `<TMP>`.
 * **C4. Gates on the commit.** Each phase's gates run on a scratch clone of `HEAD` with the phase's files copied in:
@@ -130,10 +143,13 @@ go-llmprovider-sdk or gobble-cli file; a release tag or a push without the owner
   each staging.
 * **C8. Quota and sign-ins.** Nothing in P1 to P6 signs in, calls a vendor, or spends quota. Every live run is P7's,
   owner-run, asked first, in a scratch home, with its quota stated.
+* *(2026-12-06, standing rules relayed by the coordinator.)* **C3** makes every plant with go-shared's `scripts/plant.py`, on a scratch clone, its output quoted. **C4**: every heavy run goes through the fleet's `run-heavy` on the session host or `run-on-host` to another, one at a time per host, and every code phase, P2 included, passes the three full gates: `make preflight` on the Mac, `go test -race -count=1 ./...` on the Linux test host through `run-on-host --need linux --race` (never a WSL race run), and `make ci-windows` on the Windows test host through `run-on-host`. the execution record's entry "Owner rulings, 2026-12-06".
 
 ## Implementation Steps
 
 ### P0 — the records (on acceptance)
+
+*(2026-12-06, the owner's rulings: step 2 gains the notes the execution record's entry "Owner rulings, 2026-12-06" lists for P0.)*
 
 1. The MADR `accepted`, with the owner's answers to O1 to O3 (2026-11-10) and O4, dated; this PLAN `in-progress`.
 2. Dated notes, each quoting the text it changes and pointing to the MADR:
@@ -144,6 +160,11 @@ go-llmprovider-sdk or gobble-cli file; a release tag or a push without the owner
    * `0083-MADR-provider-auth-activation-and-layout-gaps.md` D4; `0107-MADR-grok-phone-api-key-and-device-code-auth.md`
      D3 and D9; `0179-MADR-gobble-native-acp-provider.md` D3, D12 items 8 and 10, D13, D14 gate 3, D16;
      `0086-MADR-phone-provider-auth-completion.md` D6; `0095-MADR-post-0094-assessment-and-debug-pass.md` D7.
+   * *(2026-12-06, the missing-case review; the MADR's "Other records this changes".)* `0074-MADR-remote-provider-auth-from-phone.md`
+     D35 (its `host_oauth` constant becomes D4's `host_only`);
+     `0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md` `:337-338` ("does not bind" binds from P2);
+     and, by the owner's rulings of OPEN-2, OPEN-4 and OPEN-5, the 0179, 0251 and go-llmprovider-sdk 0073 notes that
+     section names.
 3. `python3 scripts/check_records.py --write-index`; `make check-records markdownlint-docs`; the redact preview.
    **Stage** the records and `docs/README.md` only.
 
@@ -179,8 +200,22 @@ D4 list. Not yet run: `go list -m` through the module proxy from a scratch direc
 **Decided, the owner, 2026-11-13: "Amend 0246 now".** P1 step 3's list gains `x-enum-labels` and nothing else; the
 generator gives each labelled enum a `label` getter (MADR D9's note of this date); a self-test case and a planted
 break hold it (P1 step 6). No file joins P1's scope.)*
+*(2026-12-06: **G1 is met.** The `go list -m` this gate names was run through `https://proxy.golang.org` from a
+scratch directory outside any module, with an empty module cache: `authcontract@v0.1.0` resolves to `38e17de`
+(`refs/tags/authcontract/v0.1.0`), and `go mod download` gives the sum this repository's `go.sum:94` holds. The
+proxy-served schema, read by a scratch script, holds every member above, `SessionKind`'s four values with their
+labels, exactly the four `x-nullable` members, the vector `answer-confirm-false.json` and four `forward/` vectors,
+and the keyword set of P1 step 3's list with `x-enum-labels`. How P1 steps 3, 4 and 6 build on it waits on OPEN-4:
+the execution record's entry "Re-ground at `3d50e10a`, 2026-12-06".)*
 
 ### P1 — the pin, the boundary, the vectors and the generator (MADR D1, D9)
+
+*(2026-12-06, the owner's ruling "One generator (Recommended)": steps 3, 4 and 6's generator, target and self-test are `scripts/wiregen.py`'s, as the execution record's entry "Owner rulings, 2026-12-06" says; steps 1, 2 and 5 stand. Not before 0217's pin commit.)*
+
+*(2026-12-07, P1's entry gate, the owner's ruling "Accept; P1 before P9r (Recommended)": P1 starts once 0217's SDK pin
+commit has landed and before `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`'s P9r starts, so that
+`scripts/wiregen.py --check-rev` (built here, the entry "Record pass 4, 2026-12-07") exists before P9r's gates run it.
+P9r and 0251's remaining phases follow; P2 starts only once 0251's PLAN is `complete`.)*
 
 1. `go get github.com/maccavelli/go-llmprovider-sdk/authcontract@v0.1.0`, `go mod tidy`. Any other requirement that
    moves is a deviation.
@@ -241,6 +276,8 @@ break hold it (P1 step 6). No file joins P1's scope.)*
 Acceptance: the tests pass and each plant failed; no file outside step 1 to 5's names changed.
 
 ### P2 — the envelope, one lifecycle, and the version check (MADR D2, D3, D5, D6)
+
+*(2026-12-06, the owner's rulings: the `app_contract` parts of steps 3, 4 and 6 are struck (MADR D6 retired), and rows S77 to S80, S85 to S89 and S30 join; not before `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md` is `complete`. the execution record's entry "Owner rulings, 2026-12-06".)*
 
 1. `internal/provider/auth.go`: `SignIn` and `SignInStarter` (MADR D5's code), and the host-reason constants of D4
    (`ReasonHostOnly`, `ReasonNotWired`, `ReasonInputUnsupported`, `ReasonUnsupportedBackend`, `ReasonAppUnsupported`).
@@ -306,6 +343,8 @@ untouched until P6); the op-timeout tests on both sides pass with the new rows.
 
 ### P3 — the mappers for codex, grok, kilo and opencode, and the quarantined scraper (MADR D4, D7)
 
+*(2026-12-06, the owner's rulings: S80's and S86's codex, grok, kilo and opencode cases join step 7. the execution record's entry "Owner rulings, 2026-12-06".)*
+
 0. **Probe P-C, before step 2's `token_paste` (MADR "Not verified").** `codex login --with-access-token` with a real
    access token on stdin, in a scratch `CODEX_HOME`, then `codex login status` there and a read of the scratch
    `auth.json`'s shape (key names and modes only, no value recorded). It records whether the result is a refreshable
@@ -342,8 +381,15 @@ untouched until P6); the op-timeout tests on both sides pass with the new rows.
    `unsupported_backend`); `authStatePayload` and `upstreamAuthPayload` (`internal/ws/server.go:2332`, `:2365`) copy
    the entries with no type switch, adding only `not_wired` where `SignInWired` is false; the `provider.auth_catalog`
    handler (`server.go:847`, `handleAuthCatalog` at `:2447`) serves the same entries; `protocol.ProviderAuthPayload`
-   keeps `backup_state` and `recovery_available` (`0074-MADR-remote-provider-auth-from-phone.md` §16 D42). The old `AuthMethodPayload` is still sent
-   beside it until P6, from the same entries, so the phone of this commit keeps working.
+   keeps `backup_state` and `recovery_available` (`0074-MADR-remote-provider-auth-from-phone.md` §16 D42). ~~The old `AuthMethodPayload` is still sent
+   beside it until P6, from the same entries, so the phone of this commit keeps working.~~
+   *(2026-12-06, a dated deviation under the owner's standing rule: "There is no need for backwards compatibility
+   engineering i am the only user currently"; and "we do not need to design for backwards compatibility. always be
+   forward-thinking and consider future-proof solutions." The struck sentence kept an old wire member live beside its
+   replacement for a phone build that no release carries (C5), which is compatibility work. The auth block carries
+   the new entries alone from this phase; the in-tree phone's methods list does not render them until P5, and no
+   build is released in between. The Go tests that read the old entries, `internal/ws/method_availability_test.go`
+   among them, change in this phase instead of P6.)*
 7. Tests, each seen failing:
 
    | Test | Asserts | Planted break |
@@ -362,6 +408,8 @@ untouched until P6); the op-timeout tests on both sides pass with the new rows.
 8. Gates (C4), the Linux and Windows test hosts included. **Stage.**
 
 ### Gate G2 — gobble's release
+
+*(2026-12-06, the owner's ruling "Next gobble release (Recommended)": G2 is read at the next gobble release cut from gobble-cli's `main`, on acp-go-sdk2 `v1.38.0` (MADR row S72).)*
 
 `go list -m github.com/maccavelli/gobble-cli/acpext@v0.5.0` succeeds through the proxy, a gobble release at or above
 `v0.6.0` (gobble-cli `0051-PLAN-sign-in-through-acp-elicitation-on-the-sdk-auth-contract.md`'s rollout) is installed on the host, and its `gobble acp` advertises
@@ -447,7 +495,14 @@ shows what it shows today.)*
   covered by P4 step 6's recapture (P7's L4). No fixture test reads `sessionCapabilities` (`fixture_test.go:156-161`
   reads `_meta` only, at `14200b6e`).
 
+*(2026-12-06: read at gobble `v0.12.0`, the latest release and the one installed. Every bullet of this gate is met
+there, and `v0.7.0` first carried the redesign, except gate 3: `v0.12.0` pins acp-go-sdk2 `v1.36.0` and this
+repository `v1.38.0`, so G2 stays closed until the owner rules OPEN-2. The evidence is the execution record's entry
+"Re-ground at `3d50e10a`, 2026-12-06", "Gates".)*
+
 ### P4 — gobble through ACP elicitation (MADR D8)
+
+*(2026-12-06, the owner's rulings: step 6 captures S72's release; step 5's check adds the names 0179's A11 lists and `"--method", "device"`; S80, S81 and S86's gobble cases join step 7. the execution record's entry "Owner rulings, 2026-12-06".)*
 
 1. `go get github.com/maccavelli/gobble-cli/acpext@v0.5.0`, `go mod tidy`. `v0.5.0` respells acpext's kinds and
    causes to the contract's words and removes `RetryEmpty` (gobble-cli
@@ -462,6 +517,13 @@ shows what it shows today.)*
      fixtures and the pin together, as `0179-MADR-gobble-native-acp-provider.md` D13 requires ("fixtures re-captured
      from the gobble release that carries it"). If the owner defers the recapture, this phase stops, and a dated
      deviation, with the owner's word, records an exemption for the `0.4.0` fixtures instead.
+
+   *(2026-12-06: this step's work is done outside this plan. `0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`
+   pinned `acpext v0.6.0` (`e76732ba`), which carries `AuthenticateMeta` with `fresh` and `remote`, `MetaMethods`,
+   `MetaStep`, `KindNotPermitted` and `ErrorData.Consent`; `errorlimit.go:46` reads `rate_limited`, `gobble_test.go:242`
+   expects `…: rate_limited.`, and the fixture is `testdata/wire/0.12.0/` (`5e61a57d`). `acpext/v0.7.0` changes no
+   auth member, so no acpext move is needed here. If OPEN-2 picks a later gobble release, step 6's recapture runs
+   against it; nothing else of this step remains.)*
 2. `internal/provider/acpagent/signin.go`, agent-neutral:
    * `Provider.StartSignIn(ctx, upstreamID, methodID)` when the Spec sets `SignInMeta`: a process from the Spec's
      argv; a connection with a sending middleware that records `authenticate`'s id through
@@ -523,6 +585,8 @@ shows what it shows today.)*
 8. Gates (C4), the Linux and Windows test hosts included. **Stage.**
 
 ### P4a — the consent on the phone, daemon side (MADR D13)
+
+*(2026-12-06, the owner's rulings: S82 and S83 join step 8. the execution record's entry "Owner rulings, 2026-12-06".)*
 
 *Added on 2026-11-11 by the owner's ruling R1 of that day, relayed by the coordinator. It runs after P4, whose
 `acpext/v0.5.0` pin and kept catalog it needs, and before P5, inside the window with no release (C5). It reads what
@@ -598,6 +662,8 @@ outside tests (`git grep`); the old provider-auth tests pass unchanged.
 
 ### P5 — the phone (MADR D6, D9)
 
+*(2026-12-06, the owner's rulings: step 1's `app_contract` and step 6's `app_contract_test.dart` are struck; step 7's search is replaced by S76's test; S30's and S84's cases join step 6. the execution record's entry "Owner rulings, 2026-12-06".)*
+
 1. `mcremote_client.dart`: `startSignIn`, `answerSignIn`, `cancelSignIn`, `signInSessions`; the `provider.auth_event`
    stream; `app_contract` sent in `auth` and in `pair.claim`, and checked in `auth_ok` and in `pair_ok` (MADR D6).
 2. `sign_in_sheet.dart`: every step kind of MADR D9, keyed by `session_id`; resumes from `provider.auth_sessions`
@@ -651,8 +717,12 @@ outside tests (`git grep`); the old provider-auth tests pass unchanged.
 
 7. `rg -n "providerId == '" apps/mobile/lib` finds nothing. Dart gates (C4). **Stage.**
    *(2026-11-11: and `rg -n "background_use|chatgpt_plan" apps/mobile/lib` finds nothing outside the generated file.)*
+   *(2026-12-06: the first search finds `provider_detail_screen.dart:407`, a session-mode floor that is not auth and
+   was there at `912b9aa1`; OPEN-6.)*
 
 ### P6 — the cut-over (MADR D11)
+
+*(2026-12-06, the owner's ruling "Bump the schema rev at cut-over": this commit raises the wire schema's `rev` (MADR row S73). the execution record's entry "Owner rulings, 2026-12-06".)*
 
 1. Removed, daemon and app in one commit: MADR D11's list; `device_flow_sheet.dart` and its tests; the `oauth.*`
    streams; `provider.start_auth`'s table row.
@@ -662,6 +732,8 @@ outside tests (`git grep`); the old provider-auth tests pass unchanged.
 4. Gates (C4), the Linux and Windows test hosts included. **Stage.**
 
 ### P7 — acceptance, and the folded live runs (MADR D12, Confirmation)
+
+*(2026-12-06, the owner's rulings: L4 runs against S72's release; Confirmation 7 is read as S73.)*
 
 1. Confirmation 1 to 9, each with its evidence *(2026-11-11: and 11's tests, its L7 half under step 2)*.
 2. **Owner-run runs, each asked first, each in a scratch home, nothing of the owner's real stores read or written
@@ -738,6 +810,8 @@ Acceptance: Confirmation 1 to 10 met, or each unmet item named with its reason. 
 
 ## Verification
 
+*(2026-12-06: `make check-authcontract` reads `make wiregen-check-go` and `make wiregen-check-dart`; every heavy command runs through `run-heavy` or `run-on-host`; the guard below is fed from `scripts/prepush_guard.py`, not `echo |`. the execution record's entry "Owner rulings, 2026-12-06".)*
+
 Each command's exit status is captured before any filter.
 
 ```bash
@@ -757,7 +831,7 @@ python3 ~/.global-git-hooks/github-disclosure.py redact
 Before any push the owner asks for, the guard over the outgoing commits:
 
 ```bash
-echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse origin/master)" | python3 ~/.global-git-hooks/github-disclosure.py pre-push origin "$(git remote get-url origin)"
+# struck 2026-12-06, do not run; use python3 scripts/prepush_guard.py: echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse origin/master)" | python3 ~/.global-git-hooks/github-disclosure.py pre-push origin "$(git remote get-url origin)"
 ```
 
 | MADR Confirmation | Phase | Check |
@@ -775,6 +849,8 @@ echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse 
 | 11 the consent on the phone *(2026-11-11, R1)* | P4a, P5, P7 | P4a step 8; P5 step 6's table of 2026-11-11; P7's L7 |
 
 ## Rollout and Rollback
+
+*(2026-12-06: the order is the MADR's row S75, and the rollout's refusal of an old phone or daemon is 0251's `version_mismatch` after the raised `rev` (S73), not `app_outdated`.)*
 
 * **Order across repositories:**
   0. *(Added 2026-11-11, on the owner's rulings of that day.)* Ahead of everything below, three moves this
@@ -844,3 +920,332 @@ v1, gobble's listing and refusal of Grok's browser method, an `oauth` row with n
 of this repository's boundary test, gobble `v0.6.0` published and not adopted, Rollout steps 0, 2 and 4, and G2.
 `0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md` and its PLAN are not changed: their scope is
 with the owner.
+
+### Re-ground at `3d50e10a`, 2026-12-06
+
+*Records only; no phase started; the MADR and this PLAN stay `proposed`. By the owner's ruling of 2026-12-06,
+"Re-ground after 0251 P9 (Recommended)", relayed by the cross-repository coordinator; the pair then goes to the owner
+for acceptance. The MADR's More Information, "Re-ground at `3d50e10a`, 2026-12-06", states the moved premises and the
+OPEN rows in full; this entry holds the evidence, the gates and the phases.*
+
+**What was read.** This repository at `3d50e10a` (`master`; `git status --porcelain` empty before this entry);
+gobble-cli at `main` (`c7b3bc3`) and at its tags `v0.7.0`, `v0.12.0`, `acpext/v0.6.0` and `acpext/v0.7.0`, with
+`git show` only; go-llmprovider-sdk at `v1.35.2` (`71742d6`); acp-go-sdk2 `v1.35.0` and `v1.38.0` from the module cache.
+Every cited range was located at `3d50e10a` by a scratch script that reads the cited lines at their base (`912b9aa1`,
+or `14200b6e` for D13's) and finds the same lines, whitespace aside, at `HEAD`. Nothing signed in, called a vendor or
+spent quota.
+
+**Proxy checks**, from `<TMP>`, outside any module, `GOPROXY=https://proxy.golang.org`, an empty `GOMODCACHE`,
+`GOWORK=off`; exit 0:
+
+```text
+go list -m -f '{{.Path}} {{.Version}} {{.Time}} {{with .Origin}}{{.Hash}} {{.Ref}}{{end}}' <the eight below>
+github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0 2026-11-12 19:00:54 +0000 UTC 38e17ded… refs/tags/authcontract/v0.1.0
+github.com/maccavelli/gobble-cli/acpext v0.5.0 2026-11-21 19:32:42 +0000 UTC 4de3c45f… refs/tags/acpext/v0.5.0
+github.com/maccavelli/gobble-cli/acpext v0.6.0 2026-11-24 21:34:37 +0000 UTC ba8f6235… refs/tags/acpext/v0.6.0
+github.com/maccavelli/gobble-cli/acpext v0.7.0 2026-11-30 18:41:52 +0000 UTC dc81a8a5… refs/tags/acpext/v0.7.0
+github.com/maccavelli/gobble-cli v0.7.0 2026-11-23 03:30:41 +0000 UTC 861ba39b… refs/tags/v0.7.0
+github.com/maccavelli/gobble-cli v0.12.0 2026-11-29 20:16:32 +0000 UTC c4474584… refs/tags/v0.12.0
+github.com/maccavelli/go-llmprovider-sdk v1.35.2 2026-12-07 00:56:01 +0000 UTC 71742d6f… refs/tags/v1.35.2
+github.com/maccavelli/acp-go-sdk2 v1.38.0 2026-11-29 17:09:28 +0000 UTC 0e119126… refs/tags/v1.38.0
+go mod download -json …/authcontract@v0.1.0  →  "Sum": "h1:CTT0MX7awBzOMfuAo32vdF4Lj1m4rvyvW98A83ogABo="  (= go.sum:94)
+```
+
+One observation, recorded only: the host's shared module cache held an `.info` for `authcontract@v0.1.0` with another
+`Time` (2026-12-06) and an `Origin.Hash` that is not in go-llmprovider-sdk's history, while the proxy, the remote tag
+(`git ls-remote`: `38e17de`) and the module sum agree with the above. It changes no gate, since the zip's sum is
+`go.sum`'s, and it is why the checks above ran with an empty cache.
+
+**What moved: pins, tags and records.**
+
+| Cited in this pair | Now |
+| :--- | :--- |
+| acp-go-sdk2 `v1.35.0`, then `v1.36.0` (`83aac453`) | `v1.38.0` (`go.mod:11`, `e76732ba`, 0249) |
+| go-llmprovider-sdk `v1.29.0` | `v1.35.0` (`go.mod:12`); `v1.35.2` in flight under `0217-PLAN-update-every-pin-to-its-current-release.md`, uncommitted; P1 starts after that commit (C1) |
+| `authcontract` not in the graph; G1's proxy check "not yet run" | in the graph through the SDK root (`go.sum:94-95`), not in `go.mod`; G1 met (above) |
+| `gobble-cli/acpext` `v0.3.0`, to `v0.4.0` (0179 P7a), to `v0.5.0` (P4) | `v0.6.0` (`go.mod:15`, `e76732ba`); `acpext/v0.7.0` is gobble `main`'s and changes no auth member |
+| gobble `KnownGoodVersion` `0.4.0`, to `v0.7.0` at P4 | `"0.12.0"` (`internal/provider/gobble/gobble.go:25`, `5e61a57d`, 0249 R7), released in `v0.27.0` |
+| fixture `testdata/wire/0.4.0/`, recaptured from the G2 release at P4 | `testdata/wire/0.12.0/`; `0.4.0` deleted (0249 AR38) |
+| G2 release gobble `v0.6.0`, then `v0.7.0` | `v0.7.0` (redesign) to `v0.12.0` (latest; installed); `v0.12.0` pins acp-go-sdk2 `v1.36.0` (its `go.mod:15`), go-llmprovider-sdk `v1.35.0` (`:16`), `authcontract v0.1.0` (`:17`), `acpext v0.6.0` (`:20`) |
+| gobble-cli `main` `8fa0b73`; 0051, 0052 PLANs `in-progress` | `main` `c7b3bc3`, acp-go-sdk2 `v1.38.0`, SDK `v1.35.1` (`v1.35.2` staged under its 0085), `acpext v0.7.0`; 0051 and 0052 PLANs `complete` |
+| go-llmprovider-sdk `3f87e2b`; `x/signin` not built; Grok paste probe pending | `v1.35.2`; `x/signin` exists; `TestLive_0074GrokPaste` passed 2026-11-13; its `0074-PLAN-one-sign-in-handle-and-method-facts.md` `complete` |
+| T4, Magic's release before the cut-over, unnamed | `v0.26.0` (2026-11-12) and `v0.27.0` (2026-11-30) exist |
+| `0074-PLAN-remote-provider-auth-from-phone.md` P23, `0179-PLAN-gobble-native-acp-provider.md` P7, `0217-PLAN-update-every-pin-to-its-current-release.md` P3j to land first | landed: 0074's PLAN `complete` (P23, P24); 0179 P7a, P7b, P7c done; P3j `83aac453`. 0179's P5 (the icon) is still open and independent; its gate is met, since gobble `v0.12.0` holds `assets/gobble.svg`. 0179's P6 is this plan's P7 step 3, so 0179's PLAN completes only at this plan's P7 |
+| — | 0251 P9 (`3d50e10a`): the schema stamp; every wire payload in `schema/mcremote-wire.schema.json` |
+
+**What moved: lines.** Cited at `912b9aa1` unless marked; `same` means unchanged at `3d50e10a`.
+
+| Cited | At `3d50e10a` |
+| :--- | :--- |
+| `internal/protocol/messages.go:112-116`, `:17-31`, `:47-59` | same |
+| `messages.go:925`, `:958-960`, `:705-712`, `:770-778`, `:866`, `:879` | `:946`, `:979-981`, `:724-731`, `:789-797`, `:893`, `:906` |
+| `messages.go:782-787` (four reasons), `:786` | `:802-806`: three; `keyring_managed` gone; `AuthReasonHostOAuth` an alias of `provider.AuthReasonHostOAuth` (`internal/provider/auth.go:33`) |
+| `internal/ws/server.go:2380-2397` (`:2384-2397`), `:2332`, `:2365`, `:847`, `:2447` | `:2515-2532` (`:2519-2532`), `:2457`, `:2500`, `:951`, `:2582` |
+| `server.go:2649-2669`, `:2652`, `:2712` | starts `:2784` (changed), `:2787`, `:2847` |
+| `server.go:1003-1012`, `:1031`, `:1144-1145`, `:1111` | `:1107-1116`, `:1135`, `:1248-1249`, `:1215` |
+| `server.go:651-652`, `:657-659`, `:859-865` | `:751-752`, `:757-759`, `:963-969` |
+| `server.go:1172-1179`, `:1185` | `:1276-1283`, `:1300`; 0251's stamp check between them, `:1284-1294` |
+| `server.go:1288-1294`, `:1291`, `:1374-1383` | `:1407-1413`, `:1410`, `:1497-1506`; the stamp check `:1414-1417` |
+| `server.go:2354-2360` (`deviceAuthWired`) | starts `:2486` (changed) |
+| `internal/ws/provider_auth_owned.go:26-99`, `:88`; `resume.go:32-35`; `internal/config/config.go:569` | same |
+| `internal/providerauth/reservation.go:166-184`, `:180`; `:50-65`, `:14-23` | `:217-235`, `:231`; same |
+| `internal/providerauth/registry.go:286-297`, `:301-307`, `:255`, `:312-326` | `:268-279`, `:283-289`, `:237`, `:294-308` |
+| `registry.go:114-120`; `:21`, `:17-18`; `bounds.go:36-38`; `adapter.go:71-87` | `:114-120`, a variable renamed, the rule unchanged; same |
+| `internal/providerauth/classify.go:73-85`, `:52-59`, `:108-125`; `cli.go:18-27` | same |
+| `internal/provider/gobble/auth.go:321-385`, `:321-410` | `:362-431` (changed by 0179 P7a, P7b) |
+| `gobble/auth.go:160-164` (`Login` ⇒ device), `:165-171`, `:406` | gone: the `deviceSignIn` table (`:67`, `:201`); grok's browser row `:206-210`; the bounded read `:438-456` |
+| `gobble/auth.go` at `14200b6e`: `:55-60`, `:123`, `:64-71`, `:204-206`, `:31`, `:34`, `:103-107`, `:305-319` | `:87-93` (gained `Reason`), `:163`, `:104-111`, `:245-247`, `:38`, `:41`, `:143-147`, `:346-360` |
+| `gobble/errorlimit.go:31-45`, `:46`; `section.go:26` | same (`:46` reads `KindRateLimited`) |
+| `gobble/gobble.go:40`; `:85` at `14200b6e` | `:47`; `:92` |
+| `gobble/gobble_test.go:242` (`rate-limited`) | `:242` reads `rate_limited` (0249) |
+| `gobble/fixture_test.go:156-161` at `14200b6e`; `gobble/auth_test.go:21-52` | `:158-163`; starts `:25` (changed by 0179 A9.2) |
+| `internal/provider/acpagent/elicitation.go:34-36`, `:45-48`, `:112-114` | `:44-46`, `:55-58`, `:122-124` |
+| `acpagent/acpagent.go:41-43`, `:758`, `:789`, `:801`, `:90-93`, `:1401`, `:416-419`; `extensions.go:152-157`; `host.go:178`; `neutral_test.go:16`, `:22` | same |
+| `acpagent/session.go:826-836` at `14200b6e` | `:840-850` |
+| `internal/event/event.go:748-751`, `retention.go:140`, at `14200b6e` | `:684-687`, `:87` |
+| `internal/provider/auth.go:126`, `:263`; `auth_conformance_test.go:20-25`, `:26` | `:127`, `:264`; `:21-26`, `:27` (gobble's case `:71`) |
+| `internal/provider/grok/sdk_boundary_test.go:17`, `:23-26`, `:32`, `:60-65`, `:72`, `:76-77`, `:78-79`, `:100` | same |
+| `internal/provider/grok/section.go:139-145` | the coordinated choice is `:157` |
+| `internal/provider/httpagent/authcatalog.go:259-260` | gone; the reason is `provider.AuthReasonHostOAuth`, `:283` |
+| `httpagent/deviceauth.go:38-40`, `:59-62`, `:63-67`, `:79-83`, `:126-170` | `:37-39`, `:60-63`, `:64-68`, `:78-82`, `:125-169` |
+| `httpagent/authcatalog_honesty_test.go:45`, `:52`; `kilo/auth_test.go:136` | renamed, as the MADR's D10 notes say |
+| `internal/provider/opencode/acp_auth.go:69-73`, `:383-415`, `:658-661`, `:662-670`, `:731-743` | `hostOnlyReason` `:83-84`; `:425-457`, `:700-703`, `:704-712`, `:777-789` |
+| `internal/provider/codex/device_auth.go:107-109` | gone with the legacy flow (`6c8f2623`); the lifetime is `codexDeviceCodeLifetime`, `owned_device_auth.go:14`; grok's `CodeLifetime`, `grok/owned_device_auth.go:86` |
+| `codex/logout.go:30-34`, `adapter.go:150-159`, `auth.go:136-154` | `:49-53`, `:153-162`, `:173-191` |
+| `apps/mobile/lib/data/protocol/models.dart:1522`; `mcremote_client.dart:411` | `:1562`; `:414` |
+| `provider_detail_screen.dart:581`, `:609-612`, `:644-649`, `:726-729` | gone (`confirmDestructiveSignIn`, 0074 P24); `:604-607`; `DeviceFlowSheet` at `:649`; `:721-724` |
+| go-llmprovider-sdk `v1.29.0` `oauth_loopback.go:25`, `oauth_device.go:24`, `kilo_device.go:29`; `3f87e2b` `oauth_loopback.go:66`, `oauth_plan.go:77` | at `v1.35.2`: `:27`, `:23`, `:29`; `:69`, `:83` |
+| acp-go-sdk2 `v1.35.0` `connection.go`, `middleware.go` | byte-identical at `v1.38.0` (`diff -q`), so T7's and D8's cites hold |
+
+**Gates.**
+
+* **G1: met** (its note of this date).
+* **G2, read at gobble `v0.12.0`:** `acpext@v0.5.0` resolves (and `v0.6.0`, the pin); a release at or above `v0.7.0`
+  is published and installed (`gobble --version`: `0.12.0`, commit `c447458`); `_meta.gobble.methods` at `initialize`
+  (the `0.12.0` fixture, frame 1); `AuthenticateMeta.Fresh` and `.Remote` (`acpext/auth.go:47-48` at `acpext/v0.6.0`);
+  R2's rule in gobble (`acpserver/authsignin.go:159`, `:168`; `TestAuthenticateRemoteRefusesLoopbackOnly`,
+  `TestAuthenticateOnlyRemoteMethods`); R1's `sessionKind`, `consents`, `consentTerms` (`internal/cli/auth.go:587-589`;
+  `internal/cli/testdata/auth-status-plan.json.golden:14-15`); `auth consent` accepting the id
+  (`internal/cli/auth.go:458`) with D13's exits (its doc comment, `:403-410`); `ErrorData.Consent` (`acpext/types.go:421`) set on a
+  refused turn (`acpserver/prompt.go:297`); the plan's consent text and link in `_meta.gobble.methods` (frame 1); R4's
+  `sessionCapabilities.systemPrompt` (frame 1). **Unmet: gate 3** (`v1.36.0` against `v1.38.0`), OPEN-2. G2 is
+  closed.
+* **0179's D14 gate 3, at P7 step 3:** the same reading; OPEN-2.
+* **Rollout steps 0 to 3:** done (the tags above).
+
+**Rows whose outcome changes, by phase.**
+
+* P1: step 1 only makes `authcontract` direct; Confirmation 1's `go list -m all` line already holds, so its test is the
+  `go.mod` requirement and the boundary test. Steps 3, 4 and 6 wait on OPEN-4.
+* P2: steps 3 and 4's `app_contract` parts, and `TestAppContractMismatchRefused` and `TestPairClaimAppContractRefused`,
+  wait on OPEN-3. Each new request and response type also needs its schema def (Conventions below).
+* P3: step 6a's dual send is struck (the deviation in that step). The codex and grok lifetimes it names already exist
+  in code (`codexDeviceCodeLifetime`, `CodeLifetime`), as `0074-MADR-remote-provider-auth-from-phone.md` D33 put them.
+* P4: step 1 is done (its note). Step 4's `KnownGoodVersion` move is done (`0.12.0`). Step 6's recapture is done
+  for `0.12.0`, and runs again only if OPEN-2 picks a later release. Gobble's Grok browser method is `browser_paste`
+  at `v0.12.0`, so it is listed available (the MADR's D7 note of this date); `TestGobbleLoopbackMethodIsHostOnly`
+  keeps its fake catalog and its rule.
+* P4a: nothing moved but the lines above; `acpext v0.6.0` already has `ErrorData.Consent`.
+* P5: step 1's `app_contract` waits on OPEN-3; step 7's first search on OPEN-6. One of D9's two `providerId == 'codex'`
+  is gone (`provider_detail_screen.dart:724` remains).
+* P6: `keyring_managed`, `AuthStatusQuota` and `confirm_destructive` are gone already, so step 3's search is met for
+  them and still distinguishes the rest.
+* P7: L4 is 0249's live capture at `0.12.0` if OPEN-2 is (b), and a new run otherwise. L3 may add a gobble Grok browser
+  sign-in by paste, which the owner may name; nothing here adds it.
+
+**Phases now unnecessary or merged.** P4 step 1 (the acpext pin and its respelling) is unnecessary. P4 step 4's
+`KnownGoodVersion` move and step 6's recapture are done unless OPEN-2 (a). P2's and P5's `app_contract` work merges
+into 0251's stamp under OPEN-3 (a). P1 steps 3, 4 and 6 merge into `scripts/wiregen.py` under OPEN-4 (a). Rollout
+steps 0 to 3 are done. No phase is added.
+
+**Compatibility-only rows.** P3 step 6a's dual send, struck by the dated deviation in that step, quoting the owner. The
+MADR's More Information says why the other candidate rows are not under the rule.
+
+**Conventions every phase now also meets (0251, `AGENTS.md`).** A new request or response type gets its payload def
+and `x-mcr-request` or `x-mcr-response` in `schema/mcremote-wire.schema.json`, then `make wiregen` (held by
+`TestRequestTypesMapped` and `TestResponseTypesMapped`); a test that builds a `ws.Server` or `session.Manager` calls
+`wiretest.Track(t)`; a changed payload type regenerates `testdata/wire-payloads/` (`-update-corpus`); an edit to
+`transcript_reducer.dart` (P4a, P5 step 5a) is followed by `python3 scripts/recite_wire_ops.py` and
+`make wiregen-check-dart`; each schema change changes the stamp's hash. `make markdownlint-records` covers 0251's
+records only, so this pair is linted with `MARKDOWNLINT_RECORDS` set to its four files.
+
+**OPEN rows** (the MADR's More Information has each with its three options):
+
+| Row | Case | Phases it holds |
+| :--- | :--- | :--- |
+| OPEN-1 | the phone's gobble device sign-in fails on every supported gobble (legacy path, `gobble/auth.go:458-478`) | none of this plan's; a 0179 amendment before P2 if (a) or (c). *(2026-12-06, later: **decided outside this plan**; the owner: "Fix now via a 0179 amendment (Recommended)". The amendment is drafted separately; P4 step 5 later removes the fixed path.)* |
+| OPEN-2 | gate 3 unmet at gobble `v0.12.0` | G2, P4, P4a, P7 step 3 |
+| OPEN-3 | D6's `app_contract` beside 0251's stamp | P2 steps 3 and 4, P5 step 1, Confirmation 7 |
+| OPEN-4 | two schemas and two Dart generators | P1 steps 3, 4, 6; P2 onward (schema defs) |
+| OPEN-5 | the order against 0251's remaining phases | P2 to P6 |
+| OPEN-6 | P5 step 7's search finds a non-auth branch | P5 step 7 |
+
+**Not done here.** No state table was added (the MADR's "Not added here"); `docs/README.md` is unchanged, since no
+title changed; nothing was staged. *(2026-12-06, later: the state table was added; the entry below.)*
+
+### State table and missing-case review, 2026-12-06
+
+*Records only, by the owner's rulings of 2026-12-06, relayed by the coordinator: OPEN-1, "Fix now via a 0179
+amendment (Recommended)", and for the records, "State tables, review, then rule (Recommended)". The MADR now carries
+"State table (2026-12-06)" (rows S0 to S71, OPEN-2 to OPEN-6, OPEN-8 to OPEN-15) and "Other records this changes
+(2026-12-06)". The MADR and this PLAN stay `proposed`; the owner rules the open rows next.*
+
+**Tests the review added, by the phase that builds them** (each seen failing on its plant, C3; the MADR's rows name the
+plants):
+
+| Phase | Test or assertion | Row |
+| :--- | :--- | :--- |
+| P2 | `TestAuthSessionsAfterReconnect`: another device's `provider.auth_sessions` lists none of this device's | S15 |
+| P3 | `TestMethodEntriesOnTheWire`: a method above the pinned `schema_version` is `app_unsupported`; no entry carries `_meta`; codex's `browser` is `host_only` until 0247's P5 | S7, S8; 0247's R17 |
+| P3 | `TestOpencodeCancelDeletesAttempt` (new): a cancelled session `DELETE`s its attempt | S29 |
+| P3 | `TestGrokDeviceSignInSteps`: the uncoordinated case runs the Spec's CLI flow | S33 |
+| P3 | `TestOpencodeCodeAttemptUnsupported` (new): `mode: "code"` ends `failed` `unsupported` | S37 |
+| P4 | `TestSignInRefusesAnUndecodableStep` (new): an absent or non-strict `_meta.gobble.step` is cancelled and declined | S45 |
+| P4 | `TestSignInRefusesAForeignRequestID`: a permission request, URL mode and an `Other` mode on a sign-in connection are refused | S46 |
+| P4a | `TestGobbleStatusCarriesSessionKindAndConsents`: an `oauth` row with no `sessionKind` sends none | S63 |
+| P5 | `sign_in_resume_test.dart`: an event for a session with no sheet open is not rendered; opening the sheet restores it | S58 |
+| P6 | step 3's search seen failing on a kept `oauth.device_flow` literal in a scratch clone | S61 |
+
+**Open rows the review added** (options in the MADR's table, recommended first, with cost):
+
+| Row | Case | Phases it holds |
+| :--- | :--- | :--- |
+| OPEN-8 | an answer or cancel the session cannot take (unknown or answered `seq`, ended or unknown session) | P2 step 4 and its tests |
+| OPEN-9 | malformed or unacceptable requests on the five new messages | P2 step 4, P4a step 5 |
+| OPEN-10 | `provider.auth_start` for an unavailable or `value` method | P2 step 4 |
+| OPEN-11 | a sign-in ending with no contract kind (process exit, transport loss, `initialize` failure, no `ErrorData.Kind`) | P2, P3, P4 |
+| OPEN-12 | gobble's catalog when `_meta.gobble.methods` is absent, undecodable, too new, or the run fails | P4 step 4 |
+| OPEN-13 | a status row whose new members are malformed | P4a step 2 |
+| OPEN-14 | `auth consent` exits 0 and the re-read is the error object | P4a step 3 |
+| OPEN-15 | the phone's copy for an unknown `error.kind` | P5 step 5 |
+
+**Paths checked and found decided.** The other providers on each changed surface (codex, grok, kilo, opencode and
+gobble on `SignInStarter`, the method entries, cancel and the deadline: S21 to S38); ACP against CLI (gobble's ACP
+sign-in, S43 to S51; its CLI key writes, logout, status and consent, S20, S62 to S67; grok coordinated or not, S33);
+phone against daemon (each wire row has a Go and a Dart test, S19, S57 to S60, S70); failure and cancellation (S16,
+S26, S29, S44 to S47, S64 to S66), except OPEN-8, OPEN-11 and OPEN-14.
+
+### Owner rulings, 2026-12-06
+
+*Records only; no phase started; the MADR and this PLAN stay `proposed`. The owner ruled every open row of the MADR's
+state table and eight cases of an independent missing-case review (M1 to M8) on 2026-12-06, relayed by the
+coordinator. The MADR's "Owner rulings, 2026-12-06" quotes each label; its state table holds each as a decided row
+(S0 to S89, none open). This entry amends the phases, files, tests and order to match. Where it and a step above
+disagree, this entry holds.*
+
+**Order (S75).** P1 after 0217's SDK pin commit (C1 reads `go.mod` first); P2 onward after
+`0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md` is `complete`; G2 at the next gobble release cut from
+gobble-cli's `main` (S72). C5's window, no release from P2 until P6, stands.
+
+**Conventions (standing rules, no ruling needed).** C3 and C4 as their bullet of this date says. The disclosure guard is
+fed its ref line from `scripts/prepush_guard.py`, committed in P1 with `scripts/prepush_guard_test.py` (a `unittest`,
+the `git` calls patched), which reads `git rev-parse` through `subprocess` argument lists and writes the line to
+`~/.global-git-hooks/github-disclosure.py`'s stdin; the `echo |` line under Verification is no longer run.
+
+**P0.** Step 2 also gains: a note in `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md` for `wiregen.py`'s
+contract import and keywords (S74); and, for P4 step 5's removal check, the helper names
+`0179-MADR-gobble-native-acp-provider.md` A11 adds, written in once A11 lists them
+(*2026-12-07, from 0179-MADR A11's "What 0246's P4 step 5 deletes and keeps":* `startDeviceAuth`, `firstDeviceCode`, `scanDeviceCode`, `deviceCodeScanTimeout`, `errNoDeviceCode`, `loginMethod`, `refusedError`, `noCodeError`, `eventMethod`, `methodKindDeviceCode`, `authContractSchema`, `stepShowCode`, `stepWaiting`, `stepDone`, `stepOpenURL`, `stepPaste`, `stepConfirm`, `stepForm`, `TestCutOverNamesExist`, `testdata/login/0.12.0/device.jsonl` and `device.stderr`, and `loginStep`'s `URL`, `Code` and `ExpiresAt` members; kept: `loginLine`, `loginStep{Kind, Error}`, `loginFailure`, `failure`, `failedError`, `eventStep`, `stepFailed`), with the argv literal `"--method", "device"` (M8). The two 0251 pointer notes for
+S73 and S88 were added on 2026-12-06.
+
+**P1 (S74).** Step 1, step 2 and step 5 stand. Steps 3, 4 and 6 are replaced:
+
+1. `scripts/wiregen.py` imports `authcontract.schema.json`'s `$defs` from the directory `go list -m -f '{{.Dir}}'
+   github.com/maccavelli/go-llmprovider-sdk/authcontract` names (an argument list, never a shell) into
+   `schema/mcremote-wire.schema.json`, refusing any keyword outside D9's list by name; its keywords gain `x-open-enum`,
+   `x-nullable` and `x-enum-labels`; it emits the contract's Dart types into `wire_gen.dart` with D9's rules (open
+   enums as extension types with `isKnown`, `label`, `none`, `toJson`'s members, `dart format`-stable), and copies the
+   vectors to `internal/protocol/testdata/authcontract/` and `apps/mobile/test/fixtures/authcontract/`. `make wiregen`,
+   and `make wiregen-check-go` and `make wiregen-check-dart`, already in `make preflight`, CI and `make ci-windows`,
+   hold it; `ci.yml` and the `Makefile` gain no target.
+2. Tests: P1's table stands but for two rows: `gen_authcontract_dart.py --self-test` reads `scripts/wiregen_test.py`'s
+   contract cases (the same asserts and plants), and `make check-authcontract` reads the two `wiregen-check` targets
+   (plants: a hand edit to an imported def; one vector byte). The schema's hash changes at P1, and its `rev` does not.
+3. `scripts/prepush_guard.py` and its test (Conventions above), seen failing on a planted ref line.
+   *(2026-12-06, the owner's ruling "Keep it in P1 (Recommended)": the script stays a small, tested wrapper committed
+   in this phase, with Python ignore rules added in the same change if the repository lacks them. `.gitignore:37`
+   holds `__pycache__/` at `3d50e10a`; P1 adds `*.py[cod]` beside it unless it is there by then. The test,
+   `scripts/prepush_guard_test.py` (`unittest`, standard library, `subprocess.run` patched, run by
+   `make test-scripts`), asserts that the ref line written to the guard's stdin is
+   `refs/heads/master <HEAD> refs/heads/master <origin/master>` from argument-list `git rev-parse` calls, that the
+   guard is called with `pre-push origin <remote URL>` and never through a shell, and that the guard's exit status is
+   returned unchanged. Plants, through `scripts/plant.py` on a scratch clone: the two SHAs swapped in the ref line; the
+   guard's exit 1 turned into 0.)*
+
+**P2.** Struck, as MADR D6 is retired (S73): step 3's `AuthPayload.AppContract`, `PairClaimPayload.AppContract`,
+`Caps.AppContract` and `AppContract = 1`; step 4's two `app_contract` refusals and `pair_ok`'s member; `app_outdated`
+among the codes; `TestAppContractMismatchRefused` and `TestPairClaimAppContractRefused`. Added: each new message's
+payload def and `x-mcr-request` or `x-mcr-response` in the wire schema; the handlers' outcomes of S77, S78 (code
+`no_such_method`), S79 (code `method_unavailable`) and S89; the session's terminal step of S86 (`Wait` after `Cancel`,
+10 s); the failure table of S87, in a new `internal/providerauth/failures.go`; S85's sweep in `DisconnectDevices`
+(`internal/ws/server.go:468`); S30's shutdown. Tests added: `TestAuthRequestsRefuseMalformed`,
+`TestAuthStartRefusesUnavailableMethod`, `TestAuthAnswerOkBeforeTheAgentAnswers`, `TestRevokeCancelsSignIns`,
+`TestCancelledSignInReportsWhatWaitSays` (the fake's case), `TestSignInChildrenDieWithTheDaemon`,
+`TestNoGeneratedAnswerMirror`, `TestRetainedFailureHoldsNoAgentText` over S87's table, and S77's four cases; each with
+its MADR row's plant.
+
+**P3.** Step 7 adds `TestSignInEndsOtherWithoutAKind`'s and `TestCancelledSignInReportsWhatWaitSays`'s codex, grok,
+kilo and opencode cases (S80, S86), beside the review's additions of the entry above.
+
+**G2 and P4 (S72, M8).** G2 is read at S72's release. Step 6 captures it into `testdata/wire/<that version>/`, and step
+4 moves `KnownGoodVersion` to it. Step 5's `git grep` also names A11's helpers and `"--method", "device"`. Step 7 adds
+the gobble cases of S80 and S86, and `TestGobbleCatalogUnreadable` (S81).
+
+**P4a.** Step 8 adds `TestGobbleStatusMalformedMembers` (S82) and `TestGobbleConsentExitStatus`'s exit-0 error-object
+case (S83).
+
+**P5.** Struck: step 1's `app_contract` send and checks, and step 6's `app_contract_test.dart` row. Step 7's `rg`
+search is replaced by `auth_ui_provider_id_test.dart` (S76). Step 6 adds `sign_in_sheet_test.dart`'s unknown-kind case
+(S84) and `sign_in_resume_test.dart`'s interrupted case (S30); step 5's copy covers `no_such_method` and
+`method_unavailable`.
+
+**P6 (S73).** A step before step 4: the schema's `$id` integer is raised in this commit, then `make wiregen`;
+`TestAuthCutOverRaisedSchemaRev` (`internal/wire`) holds it, with `revBeforeAuthCutOver` set to the parent commit's
+`rev`, seen failing with the `rev` left as it was; 0251's `TestVersionMismatchRefused` and `wire_version_test.dart`
+pass unchanged.
+
+**P7.** L4 runs against S72's release. Confirmation 7 is read as S73, held by P6's test.
+
+**Verification table.** Row 7 reads "P6; `TestAuthCutOverRaisedSchemaRev`"; row 3 reads the two `wiregen-check`
+targets.
+
+### Record pass 3, 2026-12-06
+
+*record pass 3, 2026-12-06: record failure — delta-review blockers; owner: 'Apply, confirm, then accept (Recommended)'.
+ Records only; no phase started; the MADR and this PLAN stay `proposed`. Where this entry and an
+earlier one disagree, this entry holds.*
+
+* **P1 (B3, S90).** `scripts/wiregen.py` maps each imported `authcontract` def to the `authcontract` Go type and
+  writes no struct, validator type or alias for it; `scripts/wiregen_test.py` gains the contract-mapping case, and
+  `TestNoGeneratedAnswerMirror` moves here from P2, each seen failing on its plant (`wiregen.py` emitting a struct for
+  an imported def; a generated `Answer` mirror).
+* **P2 (B1, S30).** Files added: `internal/procutil/watchdog.go` and `watchdog_darwin.go` (the helper's two ends),
+  `cmd/mcremote/main.go` (the hidden `__signin-watchdog` mode), `internal/procutil/watchdog_test.go`. Every sign-in
+  child is started through `procutil`'s platform rule: `Pdeathsig` on Linux, the job object on Windows, the watchdog
+  on macOS. Tests: `TestSignInChildrenDieWithTheDaemon` and `TestWatchdogExitsWithTheChild`, with S30's three plants.
+  Gates: the crash test runs in the Mac gate (`make preflight` through `run-heavy`), and its Linux and Windows cases in
+  their gates through `run-on-host`. `TestNoGeneratedAnswerMirror` leaves P2 (P1 above).
+* **P2 (B2).** S86's fallback takes the cause's kind (`expired` for the deadline, `canceled` for a phone cancel or a
+  revoke); `TestCancelledSignInReportsWhatWaitSays` gains one never-returning case per cause. S87's table gains the
+  `unsupported` entries with `retryable` false.
+* **Every phase (S73).** Each phase's gates run `python3 scripts/wiregen.py --check-rev <the parent's schema>`
+  (0251's rule of this date); P3, whose method entries old builds cannot read, raises `SchemaRev`, and P6 raises it
+  again at the cut-over. `TestAuthCutOverRaisedSchemaRev` stays P6's.
+* **Verification.** The printed `echo |` guard line is struck (a comment in the block), so nobody runs it.
+
+### Record pass 4, 2026-12-07
+
+*record pass 4, 2026-12-07: record failure — watchdog process-group blocker; owner: 'Apply, confirm, accept (Recommended)'.
+Records only; no phase started; the MADR and this PLAN stay `proposed`. Where this entry and an earlier one
+disagree, this entry holds.*
+
+* **P2 (S30).** On macOS the watchdog is started in its own process group and the child stays in it. Tests added, as
+  two darwin cases of `TestSignInChildrenDieWithTheDaemon`, on the Mac gate: S86's grace-expiry group kill
+  (`KillProcessGroup`, `internal/procutil/procutil_unix.go:47-51`) leaves no child; killing the daemon's whole process
+  group leaves no child, the watchdog surviving it, reading the pipe's EOF and killing its group. Plants (S30's (d)
+  and (e)): the child in a process group of its own; the watchdog left in the daemon's group.
+* **P1 (S73).** P1 builds `python3 scripts/wiregen.py --check-rev <the parent's schema>`, the first phase of 0246 or
+  0251 to run under OPEN-5's ruling. `scripts/wiregen_test.py` gains its cases: a removed property, a property added
+  to `required`, a changed `type`, and a value added to a closed enum, each with `rev` unchanged, fail; the same with
+  `rev` raised, and a new optional property with `rev` unchanged, pass. Plant: the check returning success when the
+  hash changed, seen failing on the removed-property case. Later phases, this plan's and 0251's, only run it.

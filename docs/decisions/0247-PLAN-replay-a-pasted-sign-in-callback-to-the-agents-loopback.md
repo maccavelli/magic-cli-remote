@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-10
+status: accepted
+date: 2026-12-07
 associated-madr: "0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -8,6 +8,11 @@ associated-madr: "0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopb
 # Implement replaying a pasted sign-in callback to the agent's loopback
 
 Associated MADR: [0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md](0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md)
+
+**Approved 2026-12-07.** The owner's ruling, quoted exactly: "Accept; P1 before P9r (Recommended)". `accepted` here
+means approved and not started, as `0255-PLAN-re-pin-opencode-to-2.4.4.md` uses it; it moves to `in-progress` at P0.
+P1's probes ask the owner first; P2 to P5 follow 0246's P3 (its MADR row S75). Text below that reads "This record is
+`proposed`" is kept as written then.
 
 ## Goal
 
@@ -48,6 +53,9 @@ sign-in or quota outside P1 and P6.
 1. The MADR `accepted`, dated; this PLAN `in-progress`.
 2. Dated notes, quoting what they amend: `0074-MADR-remote-provider-auth-from-phone.md` D7 and W3;
    `0086-MADR-phone-provider-auth-completion.md` D6's SuperGrok row.
+   *(2026-12-06, the missing-case review: and `0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`
+   D7's kilo, opencode and codex rows, whose `failed` `unsupported` and `host_only` give way to this record's R1 and R2
+   as each phase lands; the MADR's "Other records this changes".)*
 3. `python3 scripts/check_records.py --write-index`; `make check-records markdownlint-docs`; the redact preview.
    **Stage** the records and `docs/README.md` only.
 
@@ -180,9 +188,10 @@ python3 ~/.global-git-hooks/github-disclosure.py redact
 
 Before any push the owner asks for, the guard over the outgoing commits (`AGENTS.md`, "Host identifiers never appear
 in records"):
+*(2026-12-06, a standing rule: the line below is no longer run; the guard is fed its ref line by `scripts/prepush_guard.py`, a Python file 0246's P1 commits, which calls `git rev-parse` through argument lists and writes to the guard's stdin.)*
 
 ```bash
-echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse origin/master)" | python3 ~/.global-git-hooks/github-disclosure.py pre-push origin "$(git remote get-url origin)"
+# struck 2026-12-06, do not run; use python3 scripts/prepush_guard.py: echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse origin/master)" | python3 ~/.global-git-hooks/github-disclosure.py pre-push origin "$(git remote get-url origin)"
 ```
 
 | MADR Confirmation | Phase | Check |
@@ -206,3 +215,101 @@ echo "refs/heads/master $(git rev-parse HEAD) refs/heads/master $(git rev-parse 
 ## Execution record
 
 Not started. The MADR is `proposed`.
+
+### Re-ground at `3d50e10a`, 2026-12-06
+
+*Records only; no phase started; the MADR and this PLAN stay `proposed`. By the owner's ruling of 2026-12-06,
+"Re-ground after 0251 P9 (Recommended)", relayed by the cross-repository coordinator. The MADR's More Information,
+"Re-ground at `3d50e10a`, 2026-12-06", states the premises and OPEN-7;
+`0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`'s entry of the same name holds the
+proxy checks and the shared evidence.*
+
+**What moved.**
+
+| Cited in this pair | At `3d50e10a` |
+| :--- | :--- |
+| `HEAD` `912b9aa1` | `3d50e10a`; `git status --porcelain` showed none of this pair's files before this entry |
+| base: 0246's P3 committed | 0246 not started; its P3 waits on 0246's OPEN rows |
+| `internal/provider/httpagent/deviceauth.go:38-40`, `:63-67`, `:79-83` | `:37-39`, `:64-68`, `:78-82` |
+| `internal/provider/opencode/acp_auth.go:658-661`, `:662-670`, `:731-743` | `:700-703`, `:704-712`, `:777-789` |
+| `internal/provider/codex/auth.go:136-154` | `:173-191` |
+| `internal/provider/kilo/testdata/kilo-spike-7.4.23/openapi-paths.txt:17`, `:188` | same; kilo is pinned `7.8.18` (`internal/provider/kilo/version.go:25`) |
+| `grok/owned_device_auth.go`'s `ownedGrokEnv` | `:106` |
+| codex-cli `0.167.0`'s login help | pin unchanged (`codex/version.go:20`); installed `0.172.0`, no paste flag either |
+| go-llmprovider-sdk `v1.29.0` `oauth_loopback.go:38`, `:369`, `:471-474` | at `v1.35.2`: `:42`, `:551` (message reworded), `:679` onward |
+| gobble's Grok browser `browser_loopback`, the SDK's Grok paste probe pending | the probe passed (2026-11-13); gobble `v0.12.0` lists it `browser_paste` |
+
+**Gates.** P2 to P5's base, 0246's P3, is not met. P1's probes need no other gate and still ask the owner first.
+P5's gate, U13 recorded, is not met.
+
+**Rows whose outcome changes.** The MADR's Confirmation 5 has its gobble half: the `browser_loopback` row moved to
+agent-native paste (its note of this date). U5's offline read uses kilo `7.8.18`'s OpenAPI document, as P1 step 1
+already says ("for the installed version"). U13 waits on OPEN-7.
+
+**Phases now unnecessary or merged.** None. No step was planned for gobble's Grok browser sign-in, so its move to
+agent-native paste removes no step.
+
+**Compatibility-only rows.** None.
+
+**Conventions.** `0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`'s C1 to C8 still
+apply, with that plan's entry of this date, "Conventions every phase now also meets (0251)", for any phase that
+touches a wire type (this plan's P3 to P5 add methods to the contract's types only).
+
+**Not done here.** No state table was added; `docs/README.md` is unchanged, since no title changed; nothing was
+staged. *(2026-12-06, later: the state table was added; the entry below.)*
+
+### State table and missing-case review, 2026-12-06
+
+*Records only, by the owner's ruling of 2026-12-06, "State tables, review, then rule (Recommended)", relayed by the
+coordinator. The MADR now carries "State table (2026-12-06)": rows R1 to R19, OPEN-7, OPEN-16 and OPEN-17. 0246's
+OPEN-1 is decided outside both records (the owner: "Fix now via a 0179 amendment (Recommended)") and touches nothing
+here. The MADR and this PLAN stay `proposed`.*
+
+**Tests the review added, by phase** (each seen failing on the MADR row's plant):
+
+| Phase | Test or assertion | Row |
+| :--- | :--- | :--- |
+| P2 | `TestCheckRefusesEachMismatch`: a bare code is a bad paste | R6 |
+| P2 | `TestSendTimesOutAt10s` (new; the bound shortened through a test seam) | R10 |
+| P2 | `TestPasteForEndedSessionIsNoSuchSignIn` (new) | R13 |
+| 0246 P3 | `TestMethodEntriesOnTheWire`: codex's `browser` is `host_only` until P5 | R17 |
+
+**Open rows the review added:** OPEN-16 (a paste with repeated or conflicting `state`, `code` or `error`; holds P2
+step 1) and OPEN-17 (a replay sent and the sign-in not finished; holds P2 step 1 and P3 to P5's session endings).
+Their options are in the MADR's table.
+
+**Paths checked and found decided.** Each agent on the replay surface (codex, kilo, opencode: R1, R2, R15, R16;
+grok's and gobble's: R3, R4); malformed pastes (R5 to R8, R12); failure and cancellation (R7, R12, R13, R15, R16),
+except OPEN-17; phone against daemon: no phone change, the steps being 0246's (its S57).
+
+### Owner rulings, 2026-12-06
+
+*Records only; no phase started; the MADR and this PLAN stay `proposed`. The MADR's "Owner rulings, 2026-12-06"
+quotes each label; its state table holds rows R1 to R26, none open. This entry amends the phases to match; where it
+and a step above disagree, this entry holds.*
+
+* **Order.** P2 to P5 follow 0246's P3, which follows `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`
+  `complete` (0246's S75). P1's probes ask the owner first and may run earlier.
+* **Conventions (standing rules).** 0246's C3 and C4 as amended on 2026-12-06: plants through go-shared's
+  `scripts/plant.py`; every heavy run through `run-heavy` or `run-on-host`; every code phase, P2 included, passes
+  `make preflight` on the Mac, `go test -race -count=1 ./...` through `run-on-host --need linux --race`, and
+  `make ci-windows` through `run-on-host` on the Windows test host. The Verification commands run the same way, and
+  the disclosure guard is fed by 0246's `scripts/prepush_guard.py`, not `echo |` (the note under Verification).
+* **P1 step 3 (R20).** U13 runs the host's codex and records `codex --version` with its result.
+* **P2.** Step 1's `Check` also trims ASCII whitespace (R23), refuses userinfo, a fragment (R24) and a repeated or
+  conflicting `state`, `code` or `error` as `replay: ambiguous` (R21), and compares scheme and host without regard to
+  case (R25); `Send` forwards `RawQuery` byte for byte (R26), and a refused connection or a timeout ends the session
+  `failed` `other` (R22). Step 3's held-port ending is kind `unavailable`, 0246's S87 message (R15). The re-ask counter
+  is 0246's session's (R12), held by `TestSessionCountsBadPastes`. Tests added: `TestCheckRefusesAmbiguousQuery`,
+  `TestCheckTrimsWhitespace`, `TestCheckRefusesUserinfoAndFragment`, `TestCheckFoldsSchemeAndHostCase`,
+  `TestSendForwardsRawQuery`, `TestSessionCountsBadPastes`, and R22's two cases; each with its MADR row's plant.
+* **P3, P4, P5.** `TestKiloBrowserBadPasteAsksAgain` (P3), `TestOpencodeBrowserBadPasteAsksAgain` (P4, new) and
+  `TestCodexBrowserBadPasteAsksAgain` (P5, new) each end the third bad paste `failed` `invalid_request` (R12). P5's
+  `host_only` on Windows is held by R17's `GOOS=windows` case on the Windows test host.
+
+### Record pass 3, 2026-12-06
+
+*record pass 3, 2026-12-06: record failure — delta-review blockers; owner: 'Apply, confirm, then accept (Recommended)'.
+ Records only; no phase started. R22's fallback now defers to 0246's S86 (`Wait` decides; the deadline
+gives `expired`); P2's tests add `TestCancelledSignInReportsWhatWaitSays`'s replay case. The printed `echo |` guard line
+under Verification is struck (a comment in the block).*

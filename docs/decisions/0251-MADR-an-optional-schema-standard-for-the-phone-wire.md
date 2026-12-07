@@ -711,6 +711,14 @@ Struck above: K10, O4, O9 (3).
 | O13 | The rest of 0250's M1 UX | Out of scope: the ruling names only the plan path; a record of its own | none | none |
 | O14 | 0250's "another ACP session root" rule | Out of scope: Magic records no additional roots | none | none |
 
+*(2026-12-06, a pointer on GF4 (the PLAN's P18) added at the request of
+`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`, whose case M5 the owner ruled that
+day, "Note on 0251 + gate (Recommended)". When the protocol payload structs are generated, the two that carry a
+secret, `AuthAnswerPayload` (0246's) and `SetCredentialPayload`, embed the contract's types as they are
+(`authcontract.Answer`, not a generated mirror of it) and keep their `String`, `GoString` and `LogValue` masking
+methods in a hand-written file beside the generated one. 0246's state table holds a gate that fails on a generated
+mirror of `Answer`. No decision of this record changes.)*
+
 Rows now: 124 live (88 − 3 struck + 39 above). Open: none. *(2026-11-29, Amendment C: the count is in Amendment C.)*
 
 ### Amendment C, 2026-11-29: the version is `seq`, and the delta check's findings
@@ -1979,6 +1987,14 @@ The other three are quoted exactly, with their option text where one was given.
 * **AD98. `rev` and `schema_sha256` (case 5).** `scripts/wiregen.py` emits `SchemaRev`, the integer that ends the
   schema's `$id`, and `SchemaSHA256`, the lowercase hex SHA-256 of the schema file's bytes with CRLF read as LF. Both
   go into `internal/wire/validate_gen.go` and `wire_gen.dart`. A Go test recomputes both from the file.
+  *(2026-12-06, a pointer added at the request of
+  `0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`, whose OPEN-3 the owner ruled
+  that day, "Bump the schema rev at cut-over". The rule it asks of this record: a commit that cuts the phone wire over
+  in one release, so that a phone and a daemon from either side of it must not talk, raises `SchemaRev` (the `$id`'s
+  integer) in that same commit. The first such commit is 0246's P6. The hash alone still decides a refusal (AD117);
+  the raised `rev` makes AD125's message name the side to update. 0246's state table holds it with a test that the
+  cut-over commit raises `SchemaRev`. No decision of this record changes.)*
+  *(2026-12-06, later, the owner's ruling "Every wire-breaking phase (Recommended)": the rule is wider than the cut-over. Any phase, of any record, that changes the phone wire in a way an older build cannot read raises `SchemaRev` in its own commit, so the refusal always names the right side; 0246's P6 is one such phase. The PLAN's dated line after its phase table defines "cannot read" and the per-phase check.)*
 * *(2026-12-05, Amendment AD: retired, row W35, AD105.)* **~~AD99. The answer (case 6).~~** On a v2 connection whose `auth` or `pair.claim` carried a valid offer, `caps.wire` is
   `{"rev": SchemaRev, "schema_sha256": SchemaSHA256, "features": [...]}`. `features` is always a list, `[]` when
   nothing is common, never `null` or absent. No offer, or an invalid one (D8's list), gives no `caps.wire`.

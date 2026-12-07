@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-10
+status: accepted
+date: 2026-12-07
 decision-makers: Project Owner
 consulted: "this repository at 912b9aa1 (master), where the pin commit of 0217-PLAN-update-every-pin-to-its-current-release.md landed (acp-go-sdk2 v1.35.0, go-llmprovider-sdk v1.29.0), read from code; first drafted at 995d442b, and every file this record cites for auth is identical at both; 0179-PLAN-gobble-native-acp-provider.md P4's unstaged files, none of which this record reads for auth; two independent reviews of these drafts, 2026-11-10; docs/reports/0245-REPORT-non-api-key-auth-across-magic-gobble-and-the-sdk.md and the Magic audit behind it; the owner's answers of 2026-11-10 to that report's Q1-Q22 and to the drafts' open questions; go-llmprovider-sdk's proposed 0073 to 0076 pairs (untracked in that repository) and its v1.28.0 and v1.29.0 module sources; gobble-cli's proposed 0051 and 0052 pairs (untracked there), its tags v0.5.0, acpext/v0.2.0, acpext/v0.3.0 and acpext/v0.4.0, read with git show; acp-go-sdk2 v1.35.0 read from the module cache"
 informed: "go-llmprovider-sdk, which publishes the auth contract module; gobble-cli, which relays its sign-in steps through ACP elicitation to this repository"
@@ -8,6 +8,12 @@ informed: "go-llmprovider-sdk, which publishes the auth contract module; gobble-
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
 
 # Take provider auth types from the SDK's auth contract, relay every sign-in as contract steps, and cut the daemon and the app over together
+
+**Accepted 2026-12-07.** The owner's ruling, quoted exactly: "Accept; P1 before P9r (Recommended)", after the delta
+review approved record pass 4. The decision is the state table under Decision Outcome (S0 to S90, none open) with the
+owner's rulings of 2026-12-06; the PLAN is approved, and its P1 runs before
+`0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`'s P9r. Text below that reads "this record is
+`proposed`" is kept as written then.
 
 ## Context and Problem Statement
 
@@ -68,6 +74,12 @@ differs in the working tree.
 changes `internal/provider/httpagent/authcatalog.go`, `deviceauth.go` and `internal/provider/opencode/acp_auth.go`, so
 lines cited in those three files move (D7's `host_oauth` literal at `authcatalog.go:259-260` is at `:285`). This
 section is re-anchored once P23's commit series lands, before P1 starts; nothing else cited has changed.*
+*(2026-12-06: re-grounded at `3d50e10a` (0251 P9), records only. Bullets below moved: an owned flow's code lifetime
+is now enforced (`0074-MADR-remote-provider-auth-from-phone.md` D33, `f6e99522`), `keyring_managed`, `AuthStatusQuota`
+and the phone's `confirmDestructiveSignIn` are gone (0074 P23 and P24), gobble's device catalog is a table of ids
+(`0179-MADR-gobble-native-acp-provider.md` A9.2), and D6's check now exists as 0251's schema stamp. More Information,
+"Re-ground at `3d50e10a`, 2026-12-06", says each; the PLAN's entry of that date has the line table. Nothing here is
+rewritten.)*
 
 * **The wire is device-code-shaped.** Five auth messages: `provider.start_auth`, `oauth.device_flow`,
   `oauth.device_flow_result`, `oauth.device_flow_update` and `oauth.cancel` (`internal/protocol/messages.go:112-116`).
@@ -398,6 +410,11 @@ the record awaits the owner's review. O5 (More Information) accepted the three n
   | `app_unsupported` | a `schema_version` or `feature` this build cannot render (D2) | — |
 
   `keyring_managed` and the status `quota` have no producer and go (F4).
+  *(2026-12-06, re-ground at `3d50e10a`: both are already gone, with the keyring code, by
+  `0074-PLAN-remote-provider-auth-from-phone.md` P23 (`6c8f2623`). `provider.AuthReasonHostOAuth` now exists
+  (`internal/provider/auth.go:33`), and `protocol.AuthReasonHostOAuth` is an alias of it
+  (`internal/protocol/messages.go:806`), so the constants-in-`internal/provider` rule above has its precedent. The
+  `host_only` row's "gobble's grok browser method included" no longer holds: D7's note of this date.)*
 * **No central annotation by type.** `upstreamAuthPayload`'s switch (`server.go:2384-2397`) goes: each mapper says why
   a method is unavailable, from its facts. `provider.UpstreamAuth.Methods` (`internal/provider/auth.go:126`, today
   `[]provider.AuthMethod`) carries `{authcontract.Method, available, reason, configured}` instead, so the payload
@@ -473,6 +490,17 @@ the record awaits the owner's review. O5 (More Information) accepted the three n
 * V1 clients (a `Bearer` upgrade, `server.go:657-659`) get no provider auth today and are unaffected.
 * `authcontract.SchemaVersion` is separate and checked per object (D2): a contract change the module allows is not an
   app-contract change unless Magic's envelope changes with it.
+* *(2026-12-06, re-ground at `3d50e10a`.)* 0251 P9 built this check as the schema stamp `wire`: an `auth` or
+  `pair.claim` whose `schema_sha256` differs, or that has none, is refused `version_mismatch` before the token is
+  checked, with no strike, and before the pairing code is spent (`internal/ws/server.go:1284-1294`, `:1414-1417`;
+  `internal/ws/version.go:57-84`; `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md` AD117, AD124, AD125),
+  and the phone sends `wire` and treats the refusal as permanent (`apps/mobile/lib/data/ws/mcremote_client.dart:456-457`,
+  `apps/mobile/lib/data/ws/mc_exception.dart:114-131`). Whether D6 stays beside it is OPEN-3 (More Information,
+  "Re-ground at `3d50e10a`, 2026-12-06"). D6 is not changed here.
+* *(2026-12-06, later: **D6 is retired** by the owner's ruling "Bump the schema rev at cut-over" (Decision Outcome,
+  "Owner rulings, 2026-12-06"; state-table row S73). No `app_contract`, `protocol.AppContract`, `app_outdated` or phone
+  check of it is built; the cut-over commit raises the wire schema's `rev` instead, and 0251's stamp refuses a
+  mismatched pair with `version_mismatch`. The bullets above are kept as written.)*
 
 ### D7. Thin mappers, and one quarantined scraper
 
@@ -486,6 +514,16 @@ Under go-llmprovider-sdk `0074-MADR-one-sign-in-handle-and-method-facts.md` D11 
 | kilo | `GET /provider/auth`: each `api` entry `value`; each `oauth` entry `kind` `oauth`, `completion` `at_start` (O1, below); ids by label (`0074-MADR-remote-provider-auth-from-phone.md` §16 D31) | a `form` first when the method has prompts (the inputs `authorize` takes, `deviceauth.go:59-62`); then by the authorize URL: `show_code` and `waiting`, or `open_url` with `accepts` and a `paste` answered through kilo's callback route (probe U5) or the replay (`0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md`), else `failed` `unsupported` |
 | opencode | `GET /api/integration`: `key` → `value`; `oauth` → `kind` `oauth`, `completion` `at_start` (O1); `command` and `external` → `kind` `host_only`, `completion` `host_command`, the command in `Method.command` (O3) | `form` for the attempt's string fields; by the attempt: `show_code` and `waiting`; `mode: "code"` a `paste` with `accepts: code` once probe U6 names its submit route, else `failed` `unsupported` |
 | gobble | `_meta.gobble.methods` from gobble's `initialize` (gobble-cli `0051-MADR-sign-in-through-acp-elicitation-on-the-sdk-auth-contract.md` D4), as gobble states them; a method whose `completion` is `browser_loopback` (gobble's grok browser sign-in, which gobble drives only when named and which completes only where the browser reaches gobble's host, that record's D4 step 3) is listed `host_only` (D4). *(2026-11-11, R2: every phone sign-in carries `_meta.gobble.remote: true` (D8), and gobble then offers no method without a paste, so the phone is never offered Grok's browser sign-in through gobble as one it can start. If `_meta.gobble.methods` at `initialize`, which carries no `remote`, still lists it, it stays listed `host_only` as above, "Finish on the host"; which methods gobble lists there is gobble-cli 0051 D4's.)* *(2026-11-13: it does list it. gobble-cli 0051-MADR D2's note of 2026-11-11 says that `Offered`, and so `_meta.gobble.methods`, does not change with `remote`, and grok's `browser_oauth` is offered (`acceptedBorrowed = {"grok"}`), so "If … still lists it" is settled: it stays listed `host_only`, "Finish on the host".)* *(2026-11-13, later, the owner's ruling "Probe Grok paste; keep 0247": D8's note of this date, under "The phone never starts Grok's browser sign-in through gobble", says what would change this row.)* | passed through from `_meta.gobble.step` (D8) |
+
+*(2026-12-06, re-ground at `3d50e10a`: the gobble row's Grok browser sign-in is no longer `browser_loopback`.
+go-llmprovider-sdk's live Grok paste probe passed on 2026-11-13 (`TestLive_0074GrokPaste`, recorded in its
+`0074-PLAN-one-sign-in-handle-and-method-facts.md`, now `complete`), the SDK gives Grok's `browser_oauth` the `Paste`
+fact (`llmprovider/x/signin/methods_0074_test.go:46` at `v1.35.2`), and gobble `v0.12.0`'s `_meta.gobble.methods` lists
+it with `completion` `browser_paste` and `paste` `url_or_code` (this repository's
+`internal/provider/gobble/testdata/wire/0.12.0/frames.jsonl`, frame 1). By D8's note of 2026-11-13 it is therefore listed
+as gobble states it, available, completed by paste through `NoLoopback`, never by 0247's replay. No method in gobble
+`v0.12.0`'s catalog has `browser_loopback`; the rule that lists such a method `host_only` stands. codex's and grok's own
+browser rows are unchanged.)*
 
 * **The scraper is quarantined** in one package, `internal/providerauth/scrape`: the ANSI, URL and code patterns of
   `cli.go:18-27` and `classify.go:52-59`, `:108-125`. No auth file may compile a regular expression over agent output:
@@ -635,6 +673,13 @@ mode** stays unadvertised, so the SDK refuses it." Its D6 reads: "**D6. Magic ad
   note on session-kind labels). Two more facts of the tagged schema the generator meets: `Paste` has the known value
   `""` (`PasteNone`), which gets a named constant of its own (`none`) rather than an unnamed one; and the open enums
   are eleven, `Feature` and `SessionKind` among them.)*
+  *(2026-12-06, the owner's ruling "One generator (Recommended)", state-table rows S53, S54 and S74: read "the
+  generator" in this section as `scripts/wiregen.py` (0251's), which imports `authcontract.schema.json`'s `$defs` into
+  `schema/mcremote-wire.schema.json` and emits the contract's Dart types into `wire_gen.dart`; read "the drift gate"
+  and `make check-authcontract` as `make wiregen-check-go` and `make wiregen-check-dart`.
+  `scripts/gen_authcontract_dart.py` and `authcontract.g.dart` are not made. Every rule of this section for what the
+  Dart types do (open enums, `label`, `none`, `toJson`'s members, `dart format`-stable output, the vectors) holds for
+  `wiregen.py`'s output.)*
 * **When `toJson` writes a member, from the schema alone** (go-llmprovider-sdk
   `0073-MADR-publish-an-auth-contract-module.md` D4, "When a member is on the wire"). A required member always; a
   member marked `"x-nullable": true` (`Step.default`, `Step.error`, `Answer.secret`, `Answer.confirm`) whenever it is
@@ -917,6 +962,188 @@ section's line numbers in this repository are read at `14200b6e`, and re-read at
   (the PLAN's C5), so no daemon or app build carries an auth block without these members, or a phone without the
   handler for `provider.auth_consent`. `protocol.AppContract` stays 1, as D6 set it for this cut-over.
 
+### Owner rulings, 2026-12-06
+
+*Relayed by the cross-repository coordinator. The open rows of the state table below (OPEN-2 to OPEN-6 and OPEN-8 to
+OPEN-15; the options as put are in More Information and in this record's history) and eight cases an independent
+missing-case review found (M1 to M8) were ruled together. Each label is quoted exactly; each ruling is a decided row of
+the state table (its id in brackets), and the PLAN is amended to match by its entry "Owner rulings, 2026-12-06".*
+
+* **OPEN-1:** "Fix now via a 0179 amendment (Recommended)" [S0]: decided outside this record.
+* **OPEN-2:** "Next gobble release (Recommended)" [S72]: G2 reads the next gobble release cut from gobble-cli's `main`,
+  on acp-go-sdk2 `v1.38.0`; one fixture capture and one `live-gobble` run against it.
+* **OPEN-3:** "Bump the schema rev at cut-over", not the recommended option [S73]: D6's `app_contract` is retired, and
+  the wire schema's `rev` rises in the cut-over commit (the PLAN's P6), so a phone and a daemon from either side of
+  the cut-over refuse each other with `version_mismatch`. A dated note under AD98 of
+  `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md` states the rule as this record asks it.
+* **OPEN-4:** "One generator (Recommended)" [S74]: `scripts/wiregen.py` imports the contract's `$defs` into this
+  repository's wire schema; D9 and the PLAN's P1 are rewritten (D9's note of this date).
+* **OPEN-5:** "P1 soon, P2 after 0251 (Recommended)" [S75]: P1 runs after 0217's pin commit; P2 onward after
+  `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md` is `complete`.
+* **OPEN-6:** "Scope to the auth code (Recommended)" [S76].
+* **OPEN-8:** "Distinct codes (Recommended)" [S77]. **OPEN-9:** "Specific codes (Recommended)" [S78]. **OPEN-10:**
+  "Refuse: method_unavailable (Recommended)" [S79]. **OPEN-11:** "failed / other, fixed text (Recommended)" [S80].
+  **OPEN-12:** "error status, retried (Recommended)" [S81]. **OPEN-13:** "Whole read fails (Recommended)" [S82].
+  **OPEN-14:** "consent_store_unreadable (Recommended)" [S83]. **OPEN-15:** "Generic line + kind (Recommended)" [S84].
+  Each is its option (a).
+* **M1, a revoked or re-paired device's sign-ins:** "Revoke cancels its sign-ins (Recommended)" [S85].
+* **M2, the terminal step after a cancel:** "Truth from Wait (Recommended)" [S86]. The bound, which the ruling leaves
+  to this record: 10 s after `Cancel`, as `commandTimeout` and 0247's replay request are bounded.
+* **M3, a daemon that stops or dies mid-sign-in:** "Interrupted + children die (Recommended)" [S30, replaced].
+* **M4, the failures Magic makes itself:** "One table (Recommended)" [S87].
+* **M5, secret-bearing payloads once 0251 generates payload structs:** "Note on 0251 + gate (Recommended)" [S88]; a
+  dated note on 0251's GF4 (its PLAN's P18).
+* **M6, paste normalisation:** "Trim, strict, raw query (Recommended)": 0247's, decided in its rulings.
+* **M7, what `provider.auth_answer`'s `ok` means:** "ok = accepted for the session (Recommended)" [S89].
+* **M8, the removal check after the 0179 fix:** "0179 lists its names (Recommended)" [S0, amended; the PLAN's P0 and P4
+  step 5].
+* **The disclosure-guard runner the re-ground proposed:** "Keep it in P1 (Recommended)": `scripts/prepush_guard.py`
+  stays a small, tested wrapper committed in the PLAN's P1, with Python ignore rules added in the same change if the
+  repository lacks them.
+* OPEN-7, OPEN-16 and OPEN-17 are 0247's, ruled in that record.
+
+* **Record pass 3 (2026-12-06), a failure of the record:** the delta review's blockers; the owner: "Apply, confirm,
+  then accept (Recommended)". B1, "Watchdog per child", not the recommended option [S30]; B2, the fallback after
+  `Wait` takes the cause's kind [S26, S29, S86, S87; 0247's R22]; B3, "Rule + guard in 0246 P1 (Recommended)" [S90,
+  S88]; the rev trigger, "Every wire-breaking phase (Recommended)" [S73]; S87 gains the `unsupported` failures with
+  `retryable` false.
+
+No row of the state table is open after these rulings.
+
+### State table (2026-12-06)
+
+*Added on 2026-12-06 by the owner's ruling of that day, "State tables, review, then rule (Recommended)", relayed by
+the coordinator. Built from D1 to D13 as amended by their dated notes, the re-ground of `3d50e10a` (More Information)
+applied, then put to the reviewer's question "which case is missing?" (malformed input on every new message and CLI
+stream; the other paths into each changed code path; failure and cancellation; the other records this changes). A row
+marked "review" was added by that question: a test or assertion so marked joins the PLAN's phase that its column
+names. An owner ruling is a row. Tests are the PLAN's; each is seen failing on its plant first (the PLAN's C3).*
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S0 | the legacy gobble device sign-in before P4, on gobble `0.12.0` (OPEN-1, M8) | **decided outside this record**, the owner, 2026-12-06: "Fix now via a 0179 amendment (Recommended)"; P4 step 5 removes the fixed path, and its removal check also names the helpers the 0179 amendment adds and the `--method device` argv ("0179 lists its names (Recommended)") | the 0179 amendment's tests; P4 step 5's `git grep` for `deviceSignIn`, `noPhoneSignIn`, the names 0179's A11 lists, and `"--method", "device"`, finding nothing | one of A11's helpers kept in a scratch clone |
+| S1 | `go.mod` after P1 | `authcontract v0.1.0` required directly; no `replace`, no committed `go.work` (D1) | P1 step 1's `go list -m -json` read (no `Replace`) | a `replace` in a scratch clone's `go.mod` |
+| S2 | `authcontract` imported from D1's packages | allowed (D1) | `TestSDKIsImportedOnlyByGrok` | `internal/session` importing `authcontract` |
+| S3 | `llmprovider/x/signin` imported anywhere | refused (D1) | `TestSDKIsImportedOnlyByGrok` | `internal/ws` importing it |
+| S4 | `llmprovider/auth` imported anywhere, grok included | refused (D1, "Both packages") | `TestSDKIsImportedOnlyByGrok` | `internal/ws` importing it |
+| S5 | a grok production file naming an SDK name outside `sdkAllowed` | refused (D1) | `TestSDKIsImportedOnlyByGrok` | a `catalog` name outside the three |
+| S6 | a `Step` whose `schema_version` is above the pin | the session fails `unsupported` (D2) | `TestSignInStepTooNew` | the check removed |
+| S7 | a `Method` whose `schema_version` is above the pin | listed `available: false`, `reason: app_unsupported` (D2) | `TestMethodEntriesOnTheWire`, case added (review) | the check removed |
+| S8 | a `Method`, `Step` or `Answer` Magic writes | no `_meta` in it (D2) | `TestMethodEntriesOnTheWire` golden, assertion added (review) | `_meta` planted in one entry |
+| S9 | `provider.auth_start`, admitted | `ok{session_id}` before the first step; steps as `provider.auth_event` to the owning device's current connection (D3) | `TestAuthSignInOverWire` | the ownership check removed |
+| S10 | `provider.auth_start`'s op context ends | the session runs on, under the server's lifetime (D5) | `TestSessionOutlivesItsStartRequest` | the session run under the op context |
+| S11 | an answer naming a shown step's `seq` | `invalid_answer`; nothing reaches the `SignIn` (D3, D8) | `TestAnswerToAShownStepRefused` | the shown-step check removed |
+| S12 | an answer for another device's session | `no_such_sign_in` (D3) | `TestAuthSignInOverWire` | the ownership check removed |
+| S13 | `provider.auth_cancel` twice for one live session | both `ok`; the agent's `Cancel` runs once (D3) | `TestAuthCancelIsInlineAndIdempotent` | a second cancel erroring |
+| S14 | a session ends while its device is away | its terminal step is in `finished` once, then drained (D3) | `TestAuthSessionsAfterReconnect`, `TestTerminalStepsDrainOnce` | `PendingResults` not called; `Drain` not deleting |
+| S15 | `provider.auth_sessions` from another device | lists none of this device's sessions or results (D3, device scoping) | `TestAuthSessionsAfterReconnect`, case added (review) | the device filter removed |
+| S16 | a retained `failed` step | its `error.kind` and a fixed message per kind, never the agent's text (D3) | `TestRetainedFailureHoldsNoAgentText` | the agent's message kept |
+| S17 | a paste or a field value, in any log, error frame or retained record | masked; `secret` set from the relayed step, never the phone's (D3) | `TestAuthAnswerNeverLogged` | `LogValue` printing `paste`; the phone's `secret` kept |
+| S18 | `SetCredentialPayload` under `%#v`, `%v`, `%+v`, `%s` | masked (D3) | `TestSetCredentialPayloadGoString` | `GoString` removed |
+| S19 | the op-timeout rows of D3 and D13 | `asyncOpTimeout` equals the table; the phone's is the daemon's plus the margin | `TestAsyncOpTimeoutMatchesSharedTable`, `op_timeout_ladder_test.dart` | a row's value changed; `provider.auth_answer` left out of `opTimeoutFor` |
+| S20 | a `value` method (`api_key`, `token_paste`) | written by `provider.set_credential`, unchanged (D3) | `TestSetCredentialReachesProvider` (`internal/ws/credential_write_test.go:82`), unchanged | the handler answering `ok` without calling the provider's `SetCredential` |
+| S21 | a method entry on the wire | `{method, available, reason?, configured?}`, copied from the mapper; no type switch; one case per reason (D4) | `TestMethodEntriesOnTheWire` | the old switch restored |
+| S22 | an agent with no way to start a sign-in | its methods `not_wired`, from `SignInWired` (D4, D5) | `TestProviderAuthInterfaceConformance` (`wantSignInWired`) | grok's Spec hook set nil |
+| S23 | admission past 2 per device or 8 in all | `too_many_sign_ins`; nothing started (D5) | `TestSessionAdmitsBeforeStart` | admission after `Attach` |
+| S24 | a second session for one (provider, upstream) | `provider_auth_busy`; another upstream admitted (D5) | `TestOneSessionPerProviderUpstream` | the check removed |
+| S25 | no step yet carries `expires_at` | deadline `DefaultTTL` from admission; recomputed to `expires_at` + 60 s at the first that does (D5) | `TestSessionDeadlineFromFirstExpiringStep` | the deadline read from the first step only |
+| S26 | the deadline passes | the session is cancelled and ends `failed`, kind `expired`, unless `Wait` reports `done` within S86's 10 s (D5; B2, 2026-12-06) | `TestSessionDeadlineCancels`; `TestCancelledSignInReportsWhatWaitSays`'s deadline cases | the timer not armed; the kind left `canceled` on a deadline |
+| S27 | `ready_to_activate` | the deadline paused; `ActivationGrace` ends it (D5) | `TestSessionDeadlinePausedWhileActivating` | the pause removed |
+| S28 | the phone disconnects | the session lives to its own deadline; its terminal step retained (D5) | `TestDetachedSessionLivesToItsDeadline` | `Detach` arming the resume window |
+| S29 | a phone cancel, per agent | gobble: pending form `cancel`, `$/cancel_request`, `failed` `canceled`; codex and grok: the owned flow cancelled, the candidate aborted; opencode: the attempt `DELETE`d; kilo: polling stops, the engine's code runs to expiry; in every case `failed` `canceled` unless `Wait` reports `done` (S86) (D5, D8; B2, 2026-12-06) | `TestSignInCancelSendsCancelRequest`; `TestOwnedFlowCancelIsIdempotentAndOrderFree`; `TestOpencodeCancelDeletesAttempt` (review); `TestAwaitCredentialStopsOnCancel`; `TestCancelledSignInReportsWhatWaitSays` | the context not passed; the `DELETE` skipped; `canceled` reported over a `done` from `Wait` |
+| S30 | the daemon stops, or dies, mid-sign-in (M3; B1, the owner's ruling "Watchdog per child", 2026-12-06, not the recommended option) | `CancelAll`, `WaitAll` on a stop. Every child a sign-in starts (`gobble acp`, `codex login`, `grok login`; kilo's and opencode's sign-ins run in their shared engines, which the engine registry and `ReapOrphanEngines`, `internal/procutil/reap.go:120`, already cover, and which start under the same rule when a sign-in starts one) dies with the daemon, on a crash too: Linux by `Pdeathsig` (`internal/procutil/owner_linux.go:26`), Windows by its kill-on-close job object (`internal/procutil/procutil_windows.go:271`), and macOS, where `SetDeathSignal` is a no-op (`owner_darwin.go:14`), by a watchdog per child. **The watchdog, decided:** a re-exec of the `mcremote` binary in a hidden helper mode (`mcremote __signin-watchdog`), not a separate binary. It holds one pipe to the daemon (an extra file descriptor; the daemon keeps the write end, close-on-exec), ~~starts the child in its own process group (`SetProcessGroup`, `procutil_unix.go:29`)~~ *(2026-12-07, record pass 4: the watchdog is started in a process group of its own (`SetProcessGroup`, `procutil_unix.go:29`), and the child stays inside that group, with no group of its own; so the daemon's group kill (`KillProcessGroup`, `procutil_unix.go:47-51`) at S86's grace expiry reaches both, while launchd's or systemd's cleanup of the daemon's own group reaches neither, leaving the watchdog alive to read the pipe's EOF and kill its group)* with the daemon's stdio for it passed through unchanged, kills that group when the pipe reads EOF, and exits with the child's status when the child exits. Chosen because the binary is already installed, signed and version-matched; cost: a hidden argv branch in `cmd/mcremote/main.go` and one more process per sign-in. A separate tiny binary was not chosen: a second artifact in every release, install and signature, and a version that can drift from the daemon's. Then: sessions and retained results are in memory and gone; a phone whose session is in neither `sessions` nor `finished` of `provider.auth_sessions` shows "interrupted, start again"; LIVE stays untouched and a pending candidate is aborted at the next start, as `0074-PLAN-remote-provider-auth-from-phone.md` P22 step 5's forced-death case asks (the PLAN's L1, L2) | `TestSignInChildrenDieWithTheDaemon` (new, `internal/procutil`): a test daemon process starts a fake child that ignores stdin EOF and `SIGHUP`, through the platform's mechanism; the test kills the daemon process hard (`SIGKILL`; `TerminateProcess` on Windows) and asserts no fake child remains after 10 s; run on the Mac gate, and on the Linux and Windows gates through `run-on-host`. `TestWatchdogExitsWithTheChild` (new, darwin). *(2026-12-07, record pass 4, two darwin cases of `TestSignInChildrenDieWithTheDaemon`:)* S86's grace-expiry group kill leaves no child; killing the daemon's whole process group leaves no child, the watchdog surviving that kill, reading EOF and killing its group. `sign_in_resume_test.dart`, interrupted case | (a) the watchdog not started, the child spawned directly; (b) the pipe held open by a leaked duplicate of the daemon's end; (c) the sheet keeping its spinner; *(2026-12-07)* (d) the child put in a process group of its own, so the grace-expiry kill misses it; (e) the watchdog left in the daemon's group, so the group kill takes it before it can kill the child |
+| S31 | codex `device_code` | `show_code` with `expires_at` 15 min, `waiting` (with `coordinator_state`), `done` or `failed` (D7) | `TestCodexDeviceSignInSteps` | `expires_at` from the reservation |
+| S32 | codex `token_paste` | by `provider.set_credential`, token on stdin only; built only after probe P-C (D7) | `TestCodexAccessTokenOnStdin` | the token in argv |
+| S33 | grok `device_code`, coordinated or not | `expires_at` 600 s; no code within 30 s fails; the Spec's CLI flow when no coordinator exists (D7, PLAN P3 step 3) | `TestGrokDeviceSignInSteps`, uncoordinated case added (review) | the scan bound removed; the coordinator assumed |
+| S34 | a kilo `oauth` entry | `oauth`, `at_start`; device URL → `show_code`, loopback URL → `failed` `unsupported` until 0247; no label read (D7) | `TestKiloOAuthDecidedAtStart` | the label rule restored |
+| S35 | a kilo method with prompts | one `form` step first, its answer `authorize`'s `inputs` (D7) | `TestKiloPromptsAreAFormFirst` | the form skipped |
+| S36 | an opencode `command` or `external` method | `host_only`, `host_command`, the command in `Method.command` (D7, O3) | `TestOpencodeCommandIsHostOnly` | `Command` empty |
+| S37 | an opencode attempt of `mode: "code"` | `failed` `unsupported` until U6 (D7) | `TestOpencodeCodeAttemptUnsupported` (review) | the attempt relayed as a `paste` |
+| S38 | slots | codex's four methods share `openai`; grok's key and OAuth share none (D7) | `TestCodexMethodsShareASlot` | `token_paste` without a `slot` |
+| S39 | a regular expression over agent output in an auth file | none outside `internal/providerauth/scrape` (D7) | `TestOnlyScrapeCompilesOutputPatterns` | a `regexp.MustCompile` in `grok/signin.go` |
+| S40 | gobble's catalog | `_meta.gobble.methods` from `initialize`, strict, kept per gobble version (D7, D8) | `TestGobbleCatalogFromInitializeMeta` | `Login` read instead |
+| S41 | a gobble method with `completion` `browser_loopback` | listed `host_only` (D7) | `TestGobbleLoopbackMethodIsHostOnly` | listed as sent |
+| S42 | gobble's Grok browser method, `browser_paste` at `v0.12.0` | listed available as gobble states it, completed by paste (D7's note of 2026-12-06) | `TestGobbleLoopbackMethodIsHostOnly`'s `browser_paste` case | listed `host_only` |
+| S43 | a request-scoped form on a sign-in connection, all three D8 conditions met | relayed as its step; the answer as its content (D8) | `TestSignInRelaysRequestScopedForms` | `SignInAnswer` skipped |
+| S44 | such a form with another `requestId` | `cancel`, declined `elicitation.request_scope` (D8) | `TestSignInRefusesAForeignRequestID` | the id check removed |
+| S45 | such a form whose `_meta.gobble.step` is absent or does not decode strictly | `cancel`, declined as S44 (D8's third condition) | `TestSignInRefusesAnUndecodableStep` (review) | the decode made lenient |
+| S46 | any other request on a sign-in connection (a permission, URL mode, an `Other` mode) | refused as a session client refuses it (D8) | `TestSignInRefusesAForeignRequestID`, cases added (review) | the relay widened |
+| S47 | a shown step (`open_url`, `show_code`) | empty `accept` once its event is written; no `Answer` (D8) | `TestSignInAcknowledgesShownSteps` | the form left open |
+| S48 | a sign-in held past `Spec.StartTimeout`; a form past `PermissionTimeout` | completes (D8) | `TestSignInOutlivesTheHandshakeBound`; `TestSignInHasNoQuestionTimeout` | `authenticate` under `initCtx`; the form through `awaitQuestion` |
+| S49 | a request-scoped form outside a sign-in connection | cancelled, as 0191 D1 (D8) | `TestSessionRequestScopedFormStillCancelled` | the relay applied to sessions |
+| S50 | every `authenticate` on a sign-in connection | `_meta.gobble` `{method, fresh: true, remote: true}` (D8, O2, R2) | `TestGobbleSignInIsFresh`, `TestGobbleSignInIsRemote` | `fresh` omitted; `remote` from `completion` |
+| S51 | gobble's content keys and names | in gobble's Spec hooks only (D8) | `TestSignInKeysAreTheSpecs`, `TestNoProviderIsNamedInAcpagent` | `"callback"` or `_meta.gobble` in `signin.go` |
+| S52 | gobble's retry notice | prints the contract word, `rate_limited` | `gobble_test.go:242` (done by 0249) | the expectation `rate-limited` |
+| S53 | the contract's schema through the generator | `scripts/wiregen.py` refuses `oneOf`, an enum without `x-open-enum`, and a keyword outside D9's list by name; `label` getters from `x-enum-labels`; `Paste`'s `""` as `none`; stable output (D9, S74) | `scripts/wiregen_test.py`'s contract cases (OPEN-4 ruled) | the keyword check removed; `x-enum-labels` dropped |
+| S54 | an imported def, a generated file or a copied vector edited | the drift gate fails (D9, S74) | `make wiregen-check-go`, `make wiregen-check-dart` | a hand edit to an imported def; one vector byte |
+| S55 | each golden vector | Go: same compact bytes; Dart: equal value, `"confirm":false` kept, `expires_at` as received (D9) | `TestAuthContractVectorsRoundTrip`, `authcontract_vectors_test.dart` | a `seq` as a string; `confirm` omitted when false; `expires_at` through `DateTime` |
+| S56 | each `forward/` vector | the unknown value kept; an unknown field dropped (D9) | `TestAuthContractForwardVectors` | the unknown kind replaced by `done` |
+| S57 | the sign-in sheet | every step kind renders; secret paste obscured and cleared; `open_url` with `accepts` and its `paste` on one sheet; `confirm` defaults to no with three outcomes; an unknown kind as its text with Cancel (D9) | `sign_in_sheet_test.dart` | the `seq` from the session; a secret in clear; "decline" sending a cancel |
+| S58 | a reconnect, or the sheet opened, with a session running or ended | `provider.auth_sessions` restores the last step or the outcome; an event for a session with no sheet open is not rendered (D9) | `sign_in_resume_test.dart`, closed-sheet case added (review) | `auth_sessions` not sent on open |
+| S59 | the provider screen's methods | no provider-id branch; slot copy; `at_start` label; `host_only` command with copy; `client_identity` lines (D9) | `provider_detail_screen_test.dart` | `providerId == 'codex'` restored |
+| S60 | the generated Dart under `flutter analyze` | clean (D9) | `flutter analyze` | an unused import in a scratch copy |
+| S61 | the cut-over commit | D11's list gone from daemon and app together | P6 step 3's `git grep` | a kept `oauth.device_flow` literal in a scratch clone (review) |
+| S62 | a status row with `sessionKind`, `consents`, `consentTerms` | the contract's session-kind type, unknown kinds kept; consents from `consentTerms` with answers; an answered id alone with no text (D13) | `TestGobbleStatusCarriesSessionKindAndConsents` | `statusRow` without `Consents`; the catalog read; a kind dropped |
+| S63 | an `oauth` row with no `sessionKind` | no `session_kind`, no "Stored sign-in" line (D13's note of 2026-11-13) | `TestGobbleStatusCarriesSessionKindAndConsents`, case added (review) | the absent kind sent as `""` |
+| S64 | the status error object | every upstream `consents_unreadable`, state `error`; a change refused `consent_store_unreadable`, no command, from a fresh read and the cache (D13) | `TestGobbleConsentStoreUnreadable` | the old mapping; the check after `no_such_consent` |
+| S65 | a consent change | `gobble auth consent <upstream> <id> allow\|deny`, no stdin, under `commandTimeout` (D13) | `TestGobbleConsentRunsTheCLI` | `background` passed; `allow` and `deny` swapped |
+| S66 | its exit | 0 and re-read shows it: `ok`; 0 and old answer: `consent_failed`; 1: `consent_store_unreadable`; 2: `consent_refused`; other, signal, timeout: `consent_failed`; stderr's last line to the log only (D13) | `TestGobbleConsentExitStatus` | exit 1 as `consent_failed`; stderr in the message; no re-read |
+| S67 | `allow` for a consent with no `text`; an unknown consent; no `ConsentSetter` | `no_such_consent`, nothing run; `deny` runs (D13) | `TestConsentAllowNeedsText`, `TestAuthConsentOverWire` | the text check removed; the `ok` carrying the cached block |
+| S68 | a prompt error with `not_permitted` and `consent` | the error event carries `consent_upstream` and `consent`; without `consent`, neither (D13) | `TestErrorConsentReadsNotPermitted`, `TestPromptErrorCarriesConsent` | the kind check removed; `bindSpec` not copying `ErrorConsent` |
+| S69 | the error event's retained size | counts the two members (D13) | `TestEventSizeCountsConsent` | `retention.go` not counting them |
+| S70 | the phone's consent rows, sheet and chat prompt | label or verbatim kind; answer copy; allow only through the sheet after text and links; decline with no sheet; no-text decline only; unreadable line; "Allow…" only for a known consent with text (D13) | `provider_consent_test.dart`, `consent_sheet_test.dart`, `chat_consent_prompt_test.dart` | each test's plants |
+| S71 | the owner-run acceptance | L1 to L7 recorded (D12) | the PLAN's P7 step 2 | — (live, owner-run) |
+| S72 | the G2 release (OPEN-2) | the next gobble release cut from gobble-cli's `main` after `c7b3bc3`, on acp-go-sdk2 `v1.38.0` as this repository; one fixture capture (`testdata/wire/<that version>/`) and one `make live-gobble` run against it; `KnownGoodVersion` moves to it; G2 and 0179's gate 3 read there | G2's reads; `fixture_test.go` against the new fixture; P7's L4 | a release whose `go.mod` names another acp-go-sdk2 tag stops G2 (C6) |
+| S73 | a phone and a daemon from either side of the cut-over, or of any 0246 phase that changes the wire in a way old builds cannot read (OPEN-3; the owner's ruling "Every wire-breaking phase (Recommended)", 2026-12-06) | D6's `app_contract` retired. Each such phase raises `SchemaRev` above its parent's (`1` at `3d50e10a`, `schema/mcremote-wire.schema.json:7241`), the cut-over commit (P6) among them, so 0251's stamp refuses the pair with `version_mismatch` and AD125 names the right side; "cannot read" is 0251's PLAN rule of 2026-12-06 (its note after the phase table) | `TestAuthCutOverRaisedSchemaRev` (new, `internal/wire`: with `provider.auth_event` in the schema, `SchemaRev` exceeds `revBeforeAuthCutOver`, a constant set at P6 to the parent's `rev`); `scripts/wiregen.py --check-rev` against the parent's schema in every phase's gates (0251's rule); 0251's `TestVersionMismatchRefused`; `wire_version_test.dart` | the cut-over schema with `rev` not raised; P3's method-entry change with `rev` not raised |
+| S74 | the contract's types on the phone wire (OPEN-4) | `scripts/wiregen.py` imports `authcontract.schema.json`'s `$defs` from the pinned module (`go list -m -f '{{.Dir}}'`) into `schema/mcremote-wire.schema.json`, copies the vectors, and emits the Dart types into `wire_gen.dart`; its keyword list gains `x-open-enum`, `x-nullable` and `x-enum-labels`; `gen_authcontract_dart.py`, `authcontract.g.dart` and `make check-authcontract` are not made | `scripts/wiregen_test.py` (import, label getters, `none`, refusals); `make wiregen-check-go`, `make wiregen-check-dart` | an imported def edited by hand; the keyword check removed |
+| S75 | when the phases run (OPEN-5) | P1 after 0217's pin commit; P2 onward after `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md` is `complete` | each phase's C1 start check reads both | a start with 0251's PLAN `in-progress` is a stop (C6) |
+| S76 | provider ids in the auth UI (OPEN-6) | none in `sign_in_sheet.dart`, `consent_sheet.dart` and the methods and removal section of `provider_detail_screen.dart`; the session-mode floor (`:407`) is outside this record | `auth_ui_provider_id_test.dart` (new: reads those files, and that section between its markers) | `providerId == 'codex'` restored in the removal copy |
+| S77 | an answer or a cancel the session cannot take (OPEN-8) | an answer with an unknown or already-answered `seq`: `invalid_answer`; for an ended or unknown session: `no_such_sign_in`; nothing forwarded. A cancel of this device's ended session: `ok`; of an unknown or another device's session: `no_such_sign_in`, the two indistinguishable | `TestAuthSignInOverWire`, `TestAuthCancelIsInlineAndIdempotent`, four cases added | an unknown `seq` forwarded; an ended session's cancel erroring |
+| S78 | a malformed or unacceptable request on `provider.auth_start`, `_answer`, `_cancel`, `_sessions` or `_consent` (OPEN-9) | `bad_payload` for an undecodable payload or a missing member; `unknown_provider`; `no_such_method` (new, registered under 0241) for an upstream or method the auth block does not list; `unsupported` without `provider_auth`; a paste or field set bounded by the connection's read limit | `TestAuthRequestsRefuseMalformed` (new: each message against each case) | `no_such_method` answered `bad_payload` |
+| S79 | `provider.auth_start` for an unavailable or a `value` method (OPEN-10) | refused before admission with `method_unavailable` (new, registered under 0241), its message the entry's reason, or for a `value` method naming `provider.set_credential`; nothing started | `TestAuthStartRefusesUnavailableMethod` (new) | the check after admission, so the fake's start runs |
+| S80 | a sign-in ending with no contract kind: the agent exits or crashes, the transport drops, `initialize` fails, or an error carries no `ErrorData.Kind` (OPEN-11) | `failed`, kind `other`, `retryable` true, a fixed message (S87); the agent's text to the log only | `TestSignInEndsOtherWithoutAKind` (new; codex, grok, kilo, opencode and gobble cases) | the agent's text in the step's message |
+| S81 | gobble's catalog unreadable (OPEN-12) | an entry above the pin `app_unsupported` (S7); an absent or undecodable `_meta.gobble.methods`, or a failed `initialize`-only run, lists no gobble sign-in method, sets the auth block's status `error` with a logged reason, and is retried on the next list | `TestGobbleCatalogUnreadable` (new) | the stale catalog kept; no retry |
+| S82 | a status row whose new members are malformed (OPEN-13) | the whole read fails, as an undecodable status does (`internal/provider/gobble/auth.go:163`): state `error`, no consents | `TestGobbleStatusMalformedMembers` (new) | a lenient decode keeping the other members |
+| S83 | `gobble auth consent` exits 0 and the re-read is the error object (OPEN-14) | `consent_store_unreadable`; the phone shows the upstream in the unreadable state | `TestGobbleConsentExitStatus`, case added | mapped to `consent_failed` |
+| S84 | a `failed` step whose `error.kind` the pinned contract does not know, on the phone (OPEN-15) | a generic failure line with the kind verbatim | `sign_in_sheet_test.dart`, case added | the kind dropped |
+| S85 | a device revoked or re-paired (M1) | the sweep (`DisconnectDevices`, `internal/ws/server.go:468`) cancels that device's sign-ins and drops their retained results | `TestRevokeCancelsSignIns` (new) | the sweep skipping sessions |
+| S86 | a session cancelled, by the phone, its deadline or a revoke (M2; B2, 2026-12-06) | its terminal step is `SignIn.Wait`'s result after `Cancel`, never made up before it, so an agent that saved shows `done`; if `Wait` has not returned 10 s after `Cancel`, the child is killed and the step takes the cause's kind: the deadline `expired`, a phone cancel or a revoke `canceled` | `TestCancelledSignInReportsWhatWaitSays` (new; a fake that saves on cancel, one case per agent: codex, grok, kilo, opencode, gobble; and a fake that never returns, one case per cause) | the terminal step set at `Cancel`; every fallback `canceled` |
+| S87 | a failure Magic makes itself (M4; B2, 2026-12-06) | one table in `internal/providerauth`, each entry a kind, a fixed message and `retryable`. `retryable` true: the deadline `expired` (S26, S86); a phone cancel or a revoke `canceled` (S29, S86); OPEN-11's `other` (S80); 0247's pasted denial `denied` and other provider error `other` (its R7), three bad pastes `invalid_request` (R12), a refused or timed-out replay `other` (R22), and a held loopback port `unavailable`, its message naming the port (R15). `retryable` false: `unsupported`, for a step above the pin (S6), a kilo loopback URL before 0247 (S34) and an opencode `mode: "code"` attempt (S37). A retained step keeps its entry's message (S16); a re-asked `paste` step carries the reason in `Step.error` (kind `invalid_request`, `retryable` true) | `TestRetainedFailureHoldsNoAgentText`, extended over every entry of the table | one entry's `retryable` flipped; a message holding the agent's text |
+| S88 | the secret-bearing payloads once 0251 generates payload structs (M5) | `AuthAnswerPayload` and `SetCredentialPayload` embed the contract's types as they are and keep `String`, `GoString` and `LogValue` in a hand-written file; nothing generates a mirror of `authcontract.Answer` (S90) | `TestNoGeneratedAnswerMirror` (new, `internal/protocol`, built in P1 with S90: the embedded field's type is `authcontract.Answer`, and no generated struct has the member set of any imported contract def); S17's tests | a generated `Answer` mirror in a scratch clone |
+| S89 | `provider.auth_answer`'s `ok` (M7) | sent once the answer passes S11, S77 and S78 and is handed to the session; the agent's result arrives later as a step | `TestAuthAnswerOkBeforeTheAgentAnswers` (new; a fake `SignIn` whose `Answer` blocks) | `ok` written after `Answer` returns |
+| S90 | an imported `authcontract` def in `wiregen.py`'s Go output (B3, the owner's ruling "Rule + guard in 0246 P1 (Recommended)", 2026-12-06) | maps to the `authcontract` Go type of the same name; no generated struct, validator type or alias is written for it | `scripts/wiregen_test.py`, contract-mapping case (new); `TestNoGeneratedAnswerMirror` (S88), both in P1 | `wiregen.py` emitting a struct for an imported def |
+
+### Other records this changes (2026-12-06)
+
+*Added by the missing-case review. Each record whose outcome this one changes, with the amendment that carries it;
+"P0" is the PLAN's P0 step 2 on acceptance.*
+
+* `0179-MADR-gobble-native-acp-provider.md`: P0's list (D3, D12 items 8 and 10, D13, D14 gate 3, D16); the OPEN-1
+  amendment the owner ruled on 2026-12-06, drafted separately; D14 gate 3 by OPEN-2's ruling; its PLAN's P6 closes at
+  this record's P7 step 3, and its P5 (the icon) stays independent. *(Later on 2026-12-06: gate 3 is read at the next
+  gobble release (S72); the amendment, A11, lists the helper names P4 step 5's removal check adds (S0, M8).)*
+* `0074-MADR-remote-provider-auth-from-phone.md`: P0's list (D5, D6, D16, D27, D28, W3; D33, D34, D42 carried), and
+  **D35** (review): its `provider.AuthReasonHostOAuth` becomes D4's `host_only`, a note added to P0.
+* `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md`: no amendment under OPEN-3 (a), which relies on its
+  AD117 as written; under OPEN-4 (a), an amendment of its generator decisions for `wiregen.py`'s contract import and
+  keywords; under OPEN-5, a note on the order. *(Later on 2026-12-06, the rulings: two dated pointer notes in 0251,
+  under AD98 (the rule that the cut-over commit raises `SchemaRev`, S73) and after its GF rows (secret-bearing payloads
+  keep hand-written masking, S88), added this day; a note in 0251 for its generator's contract import (S74) at this
+  record's P0; the order is S75.)*
+* `0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`: a note at P0 that its "0246's 'no release
+  until P6' does not bind" (`:337-338`) binds from this record's P2.
+* `0217-MADR-update-every-pin-to-its-current-release.md`: none; its SDK move lands before P1 (C1), and a later pin
+  commit inside the P2 to P6 window ships no release.
+* `0241-MADR-register-every-sent-error-code.md`: none; the codes of D3, D13 and OPEN-8 to OPEN-10 are registered under
+  its rule, and `app_outdated` only if OPEN-3 keeps D6. *(Later on 2026-12-06: `no_such_method` and
+  `method_unavailable` are registered (S78, S79); `app_outdated` is not, D6 being retired.)*
+* `0191`, `0083`, `0107`, `0086`, `0095`, `0185`: P0's list, unchanged.
+* gobble-cli `0051`, `0052`: none; both PLANs are `complete` and this record reads their released behaviour. gobble-cli
+  0085 (SDK `v1.35.2`): none.
+* go-llmprovider-sdk `0073-MADR-publish-an-auth-contract-module.md`: under OPEN-4 (a), a note in that repository that
+  its D4 consumer check is `wiregen.py`, not `gen_authcontract_dart.py`. `0074-MADR-one-sign-in-handle-and-method-facts.md`:
+  none; its Grok paste result is consumed (S42).
+
 ### Consequences
 
 * Good, because Magic stops defining sign-in vocabulary: methods, steps, answers and error kinds are the contract's,
@@ -940,6 +1167,11 @@ section's line numbers in this repository are read at `14200b6e`, and re-read at
   and the wire fixture go from `0.4.0` straight to `v0.7.0` at the PLAN's P4, one recapture instead of two. The
   contract tag, `authcontract/v0.1.0`, also exists now (`38e17de`); the cut-over still waits for gobble `v0.7.0` and
   `acpext/v0.5.0`, neither tagged at gobble-cli `8fa0b73`, whose acpext tags end at `v0.4.0`.)*
+  *(2026-12-06, re-ground at `3d50e10a`: every tag named here now exists and resolves through the module proxy:
+  `authcontract/v0.1.0`, `acpext/v0.5.0` to `v0.7.0`, gobble `v0.7.0` to `v0.12.0`. This repository already pins
+  `acpext v0.6.0` and names gobble `0.12.0` its minimum
+  (`0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`, `e76732ba` and R7). What the cut-over still
+  waits on is OPEN-2 and OPEN-5 of More Information, "Re-ground at `3d50e10a`, 2026-12-06".)*
 * Bad, because D7's kilo and opencode rows depend on `oauth`, `at_start` and `command`, which the owner's O1 and O3
   put into the contract before its first tag: the cut-over cannot start until that tag holds them (PLAN gate G1).
 * Bad, because a sign-in holds a gobble process for up to 16 minutes, one per session, within the 8-session limit.
@@ -987,6 +1219,9 @@ section's line numbers in this repository are read at `14200b6e`, and re-read at
    refused `provider_auth_busy`.
 7. A V2 client with another `app_contract`, through `auth` or through `pair.claim`, is refused `app_outdated`, not
    counted as a failed auth, and a pairing code is not consumed.
+   *(2026-12-06: 0251 P9's schema stamp already refuses a mismatched pair this way, with `version_mismatch`; whether
+   this item stays is OPEN-3.)* *(2026-12-06, later, OPEN-3 ruled: read "a phone and a daemon from either side of the
+   cut-over refuse each other with `version_mismatch`, and the cut-over commit raises `SchemaRev`" (S73).)*
 8. No log line, error, retained record or wire capture holds a planted paste sentinel.
 9. `make preflight`, `make race`, the Linux test host's `go test -race ./...`, `make ci-windows` on the Windows test
    host, and the disclosure guard pass.
@@ -1234,6 +1469,183 @@ kept as they were put.
   PLAN's P3 step 0 runs it before `token_paste` is built, and its result sets the method's `yields` and `refreshable`;
   an access-only result amends D7 for whether the coordinator adopts it. Owner-run; asks first; scratch `CODEX_HOME`;
   a dummy value fails, so a real token is needed; quota: none.
+
+### Re-ground at `3d50e10a`, 2026-12-06
+
+*Records only, by the owner's ruling of 2026-12-06, "Re-ground after 0251 P9 (Recommended)", relayed by the
+cross-repository coordinator, after which the pair goes to the owner for acceptance. Read at this repository's
+`3d50e10a` (`master`, 0251 P9), gobble-cli's `main` (`c7b3bc3`) and its tags, go-llmprovider-sdk `v1.35.2`
+(`71742d6`), and acp-go-sdk2 `v1.38.0`, all read-only; the proxy checks ran from a scratch directory outside any
+module, with an empty module cache. No decision above is rewritten: the dated pointers above name this section, and
+the PLAN's execution-record entry of this date holds the table of moved citations, the gates and the phases. The
+record stays `proposed`.*
+
+**Premises that moved.**
+
+1. **Pins.** This repository requires acp-go-sdk2 `v1.38.0` (`go.mod:11`), go-llmprovider-sdk `v1.35.0` (`:12`) and
+   `gobble-cli/acpext v0.6.0` (`:15`) since `e76732ba`
+   (`0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`), and no `authcontract`. The SDK pin is
+   moving to `v1.35.2` under `0217-PLAN-update-every-pin-to-its-current-release.md`, in flight by another agent and not
+   committed at `3d50e10a`; D1's "the root SDK module's requirement stays as 0235 set it" is unaffected, and the PLAN's
+   P1 starts after that commit (its C1). `authcontract v0.1.0` is already in the module graph, through the SDK root's
+   own requirement (go-llmprovider-sdk `go.mod` at `v1.35.2`; this repository's `go.sum:94-95`), so P1's `go get`
+   only makes it direct, and Confirmation 1's `go list -m all` line already holds.
+2. **gobble.** gobble-cli has released `v0.7.0` (the sign-in redesign, `0055-MADR-release-v0-6-0-now-and-the-sign-in-redesign-as-v0-7-0.md`) through
+   `v0.12.0` (latest, the version installed on the owner's Mac), and `acpext/v0.5.0`, `v0.6.0` and `v0.7.0`; its
+   `0051-PLAN-sign-in-through-acp-elicitation-on-the-sdk-auth-contract.md` and
+   `0052-PLAN-finish-the-chatgpt-plan-sign-in-on-the-sdk-engine.md` are `complete`. gobble `v0.12.0`'s `go.mod` pins
+   acp-go-sdk2 `v1.36.0` (`:15`), go-llmprovider-sdk `v1.35.0` (`:16`), `authcontract v0.1.0` (`:17`) and
+   `acpext v0.6.0` (`:20`); gobble-cli's `main` pins acp-go-sdk2 `v1.38.0`, go-llmprovider-sdk `v1.35.1` (moving to
+   `v1.35.2` under gobble-cli's 0085, staged) and `acpext v0.7.0`. This repository's `KnownGoodVersion` is `"0.12.0"`
+   (`internal/provider/gobble/gobble.go:25`) and its fixture `testdata/wire/0.12.0/`, since `5e61a57d` (0249's R7,
+   released in `v0.27.0`); the `0.4.0` fixture is deleted.
+3. **acpext.** `v0.6.0`, the pin, already carries all D8 and D13 read from acpext: `AuthenticateMeta{Method, Fresh,
+   Remote}` (`acpext/auth.go:45-48`), `MetaMethods` and `MetaStep` (`:54-60`), `KindRateLimited` and
+   `KindNotPermitted` (`types.go:352`, `:357`), and `ErrorData.Consent` (`:421`). `v0.7.0` adds minion and stream
+   members only; its `auth.go` is unchanged. The respelling P4 step 1 waited for is in this repository already
+   (`internal/provider/gobble/errorlimit.go:46`; `gobble_test.go:242` reads `rate_limited`).
+4. **gobble's ACP sign-in, as released.** At gobble `v0.12.0`: `_meta.gobble.methods` at `initialize`, with the plan's
+   consent text and link, and `sessionCapabilities.systemPrompt` (the fixture's frame 1); `remote` honoured
+   (`acpserver/authsignin.go:159`, `:168`; `TestAuthenticateRemoteRefusesLoopbackOnly`); `auth status --json`'s
+   `sessionKind`, `consents` and `consentTerms` (`internal/cli/auth.go:587-589`, golden
+   `internal/cli/testdata/auth-status-plan.json.golden:14-15`); `auth consent` takes the consent id or its word, exit 0, 1 and 2
+   as D13 maps them (`:411`, `:458`); a turn refused for a consent carries `ErrorData.Consent`
+   (`acpserver/prompt.go:297`).
+5. **gobble's `auth login --json` changed shape.** From gobble-cli `17f2d6c` (2026-11-16; first released in `v0.7.0`)
+   it prints `{"event":"method",…}` and `{"event":"step","step":<authcontract.Step>}` lines only
+   (`internal/cli/auth.go:159-210`, `:293` at `v0.12.0`). This repository's legacy device path still scans for a
+   `device_code` event (`internal/provider/gobble/auth.go:458-478`), and its test stub prints the old line
+   (`helpers_test.go:72`). Hazard H2 of the fleet sequence record
+   `0006-PLAN-sequence-the-auth-contract-effort-across-four-repositories.md`, now archived ("Do not install gobble
+   `v0.6.0` on a host that runs Magic until T7 is installed there", `v0.7.0` by its note of 2026-11-12; "Magic's
+   `KnownGoodVersion` moves only at the cut-over"), was overtaken by 0249's R7, which the owner ruled on 2026-11-27
+   ("Raise it to current gobble (Recommended)"). OPEN-1.
+6. **Grok's browser paste.** go-llmprovider-sdk's probe passed; gobble lists Grok's browser sign-in as
+   `browser_paste` (D7's note of this date).
+7. **0251 P9.** The schema stamp is D6's check, built (D6's note of this date). Every phone-wire payload, the auth
+   messages included (`schema/mcremote-wire.schema.json`, `provider.start_auth` and `oauth.device_flow*` among its
+   `x-mcr-request` and `x-mcr-response` lists), is now described by that schema, validated in every test binary, and
+   generated into `apps/mobile/lib/data/protocol/wire_gen.dart` by `scripts/wiregen.py` (`AGENTS.md`, "Generated code
+   (0251)" and "Wire validation in tests (0251 P8)"). D3's and D13's messages, and the contract types they embed,
+   join that schema. OPEN-3, OPEN-4, OPEN-5.
+8. **The daemon's own facts.** An owned flow's code lifetime is enforced (`f6e99522`;
+   `internal/providerauth/deadline_test.go:60`; `codexDeviceCodeLifetime`, `internal/provider/codex/owned_device_auth.go:14`; grok's
+   `CodeLifetime`, `internal/provider/grok/owned_device_auth.go:86`), while the owner goroutine still waits on
+   `context.Background()` (`internal/providerauth/reservation.go:231`) and a legacy flow keeps its registry deadline
+   (`registry.go:114-120`). `PendingResults` (`registry.go:283`) still has no non-test caller. The phone's
+   `confirmDestructiveSignIn` and the start payload's `confirm_destructive` are gone (`6c8f2623`, `d78d42ea`); one
+   `providerId == 'codex'` remains (`provider_detail_screen.dart:724`). `TestProviderAuthInterfaceConformance` has
+   a gobble case (`internal/provider/auth_conformance_test.go:71`, 0179 P4), so D10's "no gobble case" no longer holds.
+9. **Citations outside this repository.** acp-go-sdk2's `connection.go` and `middleware.go` are byte-identical at
+   `v1.35.0` and `v1.38.0`, so T7's and D8's cites hold at the pin. go-llmprovider-sdk at `v1.35.2`:
+   `oauth_loopback.go:25` is `:27`, `oauth_device.go:24` is `:23`, `kilo_device.go:29` is unchanged, and `3f87e2b`'s
+   `oauth_loopback.go:66` and `oauth_plan.go:77` are `:69` and `:83`.
+
+**Rows whose outcome changes.** G1 is met (the PLAN's entry). G2's target release is gobble `v0.12.0`, not `v0.7.0`,
+and every gobble-side bullet of G2 is met there except gate 3 (OPEN-2). D7's gobble row and D8's note on Grok's
+browser sign-in resolve to "listed as gobble states it" (D7's note). D4's `keyring_managed` and `quota`, and D9's
+`confirmDestructiveSignIn` and one of its two `providerId == 'codex'`, are already removed, so D11 removes the rest
+only. D6 and Confirmation 7 wait on OPEN-3; D9's generator waits on OPEN-4.
+
+**Compatibility-only rows.** The owner's standing rule: "There is no need for backwards compatibility engineering i am
+the only user currently"; and "we do not need to design for backwards compatibility. always be forward-thinking and
+consider future-proof solutions." One row falls under it: the PLAN's P3 step 6a, "The old `AuthMethodPayload` is still
+sent beside it until P6, from the same entries, so the phone of this commit keeps working", which keeps an old wire
+member live for a phone build no release carries (C5). It is struck by a dated deviation in the PLAN. Not under the
+rule: P2 to P5 leaving the current path in place until P6 (staging inside one unreleased window, D11); D2's and D9's
+handling of an unknown enum value or a higher `schema_version` (the contract's own stated rule, go-llmprovider-sdk
+`0073-MADR-publish-an-auth-contract-module.md` D6); D13's absent `sessionKind` (an absent member left absent; no code
+is built for it).
+
+**OPEN rows, for the owner before acceptance.** Each is a case this record does not decide at `3d50e10a`.
+*(2026-12-06, later: all ruled; Decision Outcome, "Owner rulings, 2026-12-06". The options below are kept as put.)*
+
+* **OPEN-1. The phone's gobble device sign-in fails on every supported gobble.** *(2026-12-06, later: **decided
+  outside this record.** The owner ruled "Fix now via a 0179 amendment (Recommended)", relayed by the coordinator; the
+  fix is an amendment of `0179-MADR-gobble-native-acp-provider.md`, drafted separately. This record's P4 step 5 later
+  removes the fixed path with the rest of the CLI sign-in. State-table row S0.)*
+  * *Condition:* a phone starts a grok or kilo device sign-in through gobble on a host with gobble `v0.7.0` or later,
+    which the daemon's minimum, `0.12.0`, requires.
+  * *Reachable:* the daemon lists both (`internal/provider/gobble/auth.go:67`, `:201`) and runs
+    `gobble auth login <id> --method device --json` (`:362-431`), whose output has no `device_code` line (premise 5),
+    so the scan ends at its 30 s bound (`:47`, `:438-456`) with `errNoDeviceCode`. Inferred from both sources; not
+    run, since running it starts a real device sign-in.
+  * *Options:* (a) *Recommended:* a defect fix now, as an amendment of `0179-MADR-gobble-native-acp-provider.md`
+    landed before this record's P2, as the owner's DF answer of 2026-11-10 landed 0074 P23 and 0179 P7: the scan
+    reads gobble's `step` lines (`show_code` becomes the device flow, `failed` the error, `done` the end), the stub
+    prints the `v0.12.0` shape, and P4 step 5 still deletes the path at the cut-over. Cost: one small phase and a
+    patch release; code that lives until P4. It reads only the supported minimum's shape, so it is not compatibility
+    work. (b) No fix: the phone's gobble device sign-in stays broken from `v0.27.0` until this record's release, and
+    is done on the host meanwhile. Cost: a shipped route fails for the whole P1 to P7 window. (c) List gobble's device
+    methods unavailable, "Finish on the host", until the cut-over. Cost: a change to `methods` and its test, removed
+    at P4; the phone loses the route instead of failing on it.
+* **OPEN-2. Gate 3 is unmet at the G2 release.**
+  * *Condition:* `0179-MADR-gobble-native-acp-provider.md` D14 gate 3, "Both repositories on one acp-go-sdk2 tag",
+    read at G2 and at the PLAN's P7 step 3.
+  * *Reachable:* gobble `v0.12.0` pins `v1.36.0` (its `go.mod:15`); this repository pins `v1.38.0` (`go.mod:11`);
+    gobble-cli's `main` pins `v1.38.0` but is unreleased. 0249 recorded the capture on `v1.36.0`
+    (`0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md:326-330`) and left 0179's gate as it was.
+  * *Options:* (a) *Recommended:* G2 reads the first gobble release cut from gobble-cli's `main` after `c7b3bc3`,
+    which pins `v1.38.0` as this repository does; P4 step 6's recapture and P7's L4 run against it. Cost: a wait on a
+    gobble release (the owner's tag), and one more capture and `live-gobble` run (0249's model, about $0.005).
+    (b) A dated waiver of gate 3 for `v0.12.0` in 0179 D14: G2 reads `v0.12.0`, and the committed `0.12.0` fixture
+    and 0249's live capture serve P4 step 6 and L4. Cost: the daemon is tested against a gobble built on another
+    acp-go-sdk2 tag until the next release; only `connection.go` and `middleware.go` are shown equal across
+    `v1.36.0` to `v1.38.0`. (c) Retire gate 3 in 0179 D14. Cost: the two repositories' acp-go-sdk2 lockstep is checked
+    nowhere; drift shows only in live runs.
+* **OPEN-3. D6's `app_contract` beside 0251's schema stamp.**
+  * *Condition:* the cut-over changes the phone wire; a phone and a daemon built either side of it meet.
+  * *Reachable:* D3's and D13's messages enter `schema/mcremote-wire.schema.json` (premise 7), so the schema hash
+    changes, and 0251 P9 refuses the pair with `version_mismatch` before D6's check would run (D6's note of this
+    date). This record predates 0251 and does not say whether D6 stays.
+  * *Options:* (a) *Recommended:* retire D6 by amendment and rely on the stamp: `AppContract`, its three members, the
+    two refusals, `app_outdated`, the phone's checks, `TestAppContractMismatchRefused`, `TestPairClaimAppContractRefused`
+    and `app_contract_test.dart` are struck; Confirmation 7 becomes "a cut-over daemon refuses a pre-cut-over phone,
+    and the reverse, with `version_mismatch`", held by 0251's `TestVersionMismatchRefused` and a phone test. Cost: an
+    amendment pass; less code. (b) Keep D6 as written beside the stamp. Cost: two refusals, two codes and two phone
+    paths for one condition, and an order between them to decide. (c) Fold it into the stamp: raise the schema's
+    `rev` at the cut-over and name that in D6, with no new member. Cost: a rule tying `rev` to incompatible changes,
+    which 0251 does not define (the hash alone decides).
+* **OPEN-4. Two schemas and two Dart generators.**
+  * *Condition:* D3's payloads embed `authcontract.Method`, `Step` and `Answer`, which D9 generates into
+    `authcontract.g.dart` with `scripts/gen_authcontract_dart.py`; 0251 requires every payload in the wire schema,
+    validated, and generates the phone's wire types with `scripts/wiregen.py`.
+  * *Reachable:* the first P2 commit adds `provider.auth_event`; without a schema def for its `step`, the wire
+    validation of 0251 P8 fails the test that sends it (`AGENTS.md`, "Wire validation in tests (0251 P8)").
+  * *Options:* (a) *Recommended:* one generator: `wiregen.py` imports `authcontract.schema.json`'s `$defs` from the
+    pinned module into the wire schema, its keyword list gains `x-open-enum`, `x-nullable` and `x-enum-labels`, its
+    drift gate holds the import and the copied vectors, and `gen_authcontract_dart.py` is not written. Cost: P1 steps
+    3, 4 and 6 and D9 rewritten; `wiregen.py` grows an import step. (b) Two generators, with the contract types opaque
+    in the wire schema (an object of any members). Cost: 0251's validation does not cover the contract members on
+    the wire; two drift gates. (c) Two generators over a vendored copy: the wire schema holds a copy of the contract's
+    defs kept equal to the module's by a gate, and `wiregen.py` is told not to emit Dart for them. Cost: the most
+    moving parts.
+* **OPEN-5. The order against 0251's remaining phases.**
+  * *Condition:* 0251's PLAN is `in-progress`: P9r (retire the built compatibility code) and the phases after it
+    (`0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`'s phase table, `:525` onward) change
+    `internal/protocol/messages.go`, `internal/ws/server.go`, the wire schema and the phone's models, which this
+    record's P2 to P6 rewrite inside a window with no release (C5).
+  * *Reachable:* the PLAN's Scope orders this record after 0074 P23, 0179 P7 and 0217 P3j, all landed, and names no
+    order against 0251.
+  * *Options:* (a) *Recommended:* P1 may run once 0217's pin commit lands (it touches `go.mod`, the boundary test and
+    new files); P2 starts after 0251's PLAN is `complete`. Cost: the cut-over waits for 0251. (b) Interleave: P1 to P6
+    between two named 0251 phases, 0251 releasing nothing during this freeze. Cost: two plans alternating on the same
+    files, each phase re-grounded against the other; 0251's releases wait. (c) This record first; 0251 pauses after
+    P9r until this record's release. Cost: 0251's critical path waits on OPEN-2 and the live runs.
+* **OPEN-6. P5 step 7's search cannot pass.**
+  * *Condition:* `rg -n "providerId == '" apps/mobile/lib` must find nothing.
+  * *Reachable:* it finds `apps/mobile/lib/features/settings/provider_detail_screen.dart:407`, `providerId == 'kilo'`,
+    the session-mode floor (MADR 0075 and 0076, there since 2026-08-12 and at `912b9aa1`), which is not auth and not
+    in P5's scope.
+  * *Options:* (a) *Recommended:* scope the assertion to the auth code P5 touches (the sign-in sheet, the consent
+    sheet, and the methods and removal section of `provider_detail_screen.dart`), with a plant. Cost: a narrower
+    check. (b) Widen P5 to move kilo's default mode to the daemon. Cost: scope outside auth, which belongs to its own
+    record. (c) Keep the search and exempt `:407` by name. Cost: an exemption list to keep.
+
+~~**Not added here.** This record has no state table, which `madr-and-plan-writing` requires before `accepted`; the
+OPEN rows above are the cases found at `3d50e10a`, not a full table.~~ *(2026-12-06, later: the owner ruled "State
+tables, review, then rule (Recommended)". The state table is under Decision Outcome, "State table (2026-12-06)"; the
+missing-case review added OPEN-8 to OPEN-15 there.)*
 
 ### Related
 
