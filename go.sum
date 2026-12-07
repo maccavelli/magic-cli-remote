@@ -89,8 +89,8 @@ github.com/lucasb-eyer/go-colorful v1.4.1 h1:1EO+WB73+EH8EVbzlrG3KLAfEypQWVHIBql
 github.com/lucasb-eyer/go-colorful v1.4.1/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
 github.com/maccavelli/acp-go-sdk2 v1.38.0 h1:cBxDvDO2JlzpM4lMuWcfDZEv0Z9ENyZkc87R1qvSTQk=
 github.com/maccavelli/acp-go-sdk2 v1.38.0/go.mod h1:Gzr1jyDvX3QoWdryavZRQahJLDNPI6EkjXk0qrxq3zU=
-github.com/maccavelli/go-llmprovider-sdk v1.35.0 h1:bidThl2Z6roElcS77b0n/pMeRM5j2UF/wbNFQ4ZTW8Q=
-github.com/maccavelli/go-llmprovider-sdk v1.35.0/go.mod h1:QZNX382M/DdyJVtlGyNdW1XkjaqcyoqCBumVwYRV6U8=
+github.com/maccavelli/go-llmprovider-sdk v1.35.2 h1:bBxhgGf0Gf3e0zByxIBlg4Van7oDzlZvE6eBMR6KuDE=
+github.com/maccavelli/go-llmprovider-sdk v1.35.2/go.mod h1:QZNX382M/DdyJVtlGyNdW1XkjaqcyoqCBumVwYRV6U8=
 github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0 h1:CTT0MX7awBzOMfuAo32vdF4Lj1m4rvyvW98A83ogABo=
 github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0/go.mod h1:xwd9YePix/SG+RErPL4hU85uI8R04uXt6duJ0ZbY5b0=
 github.com/maccavelli/go-selfupdate-lib v1.26.3 h1:sfEYQa6jG28Q673gH4f0HYgW7V+4UEg4Ng1dlK5zQjA=

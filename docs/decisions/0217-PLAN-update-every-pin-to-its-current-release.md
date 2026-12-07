@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-11-11
+date: 2026-12-06
 associated-madr: "0217-MADR-update-every-pin-to-its-current-release.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -2971,6 +2971,115 @@ before any filter. Go was `go1.27.4` on this Mac and on both test hosts.
   accepted). Gate 3 is met when it is published. The ACP sign-in redesign is now gobble `v0.7.0`.)*
 * Sending a system prompt or any other v1.36.0 API, `acpext` v0.4.0, the `authcontract` module, the
   non-sibling modules above, and gobble's `v0.6.0`. No live agent ran and no quota was spent (C9).
+
+### P3k — `go-llmprovider-sdk` v1.35.2
+
+#### Deviation 30 (2026-12-06): `go-llmprovider-sdk` v1.35.1 and v1.35.2 are tagged after the v1.35.0 pin
+
+**Found** at `3d50e10a` (0251 P9's commit). `go.mod` requires `go-llmprovider-sdk v1.35.0`, set by
+[0249-PLAN-move-the-sibling-library-pins-to-their-current-releases.md](0249-PLAN-move-the-sibling-library-pins-to-their-current-releases.md).
+`git ls-remote --tags` on the library shows v1.35.1 (peeled `2e1c8112…`) and v1.35.2 (tag object
+`7ae640bc…`, peeled `71742d6f…`; its release was published 2026-12-07T01:15Z, which is 2026-12-06 in
+the owner's day). The owner asked whether to move the pin and by what record.
+
+**Decision (owner, 2026-12-06): "A dated phase in 0217 (Recommended)".** Declined: a new MADR/PLAN pair.
+The pin moves after the v1.35.2 tag exists and after 0251 P9's commit (`3d50e10a`).
+
+**What the two releases change, read from the library's `CHANGELOG.md` and its source, read-only.**
+Magic imports two packages of the library and no others (not `auth`, not `authcontract`): `llmprovider`
+and `llmprovider/catalog`, both only in `internal/provider/grok/grok.go`. It calls `catalog.Static`,
+`catalog.SortByRank` and `catalog.LabelName` with `llmprovider.ProviderGrok`, to build the picker's
+floor. Nothing else of the library is named (`TestSDKIsImportedOnlyByGrok` holds that).
+
+* **API: none.** `apidiff` of `llmprovider` and of `llmprovider/catalog`, v1.35.0 against v1.35.2, each
+  built from `git archive` of the tag in a scratch directory: both print nothing and exit 0. The
+  release's own `apidiff` against v1.35.1 was empty too. The library's `go.mod` is unchanged between
+  the two tags, so `go.sum` changes only the library's two lines.
+* **v1.35.1** (the `[v1.35.1]` section): a request's `Reasoning` that names a `Budget` and no `Effort`
+  no longer inherits `WithReasoning`'s `EffortNone`, on eight providers; and the Messages wire yields
+  its items in block order at `message_stop`. Both are provider and wire behaviour. Magic calls no
+  provider, makes no request and decodes no stream with the library, so none reaches it.
+* **v1.35.2** (the `[v1.35.2]` section, the library's 0100 MADR): nested stream `error` events are
+  classified from the nested object (a spent ChatGPT plan limit becomes `ErrQuotaExhausted` with
+  code and message); `catalog.List`, `LookupModel` and `CachedModel` list an OpenAI ChatGPT or plan
+  session from its own catalog and carry its per-model facts (FS1 to FS8); `auth.LoginChatGPTPlan`
+  revokes a refused grant. All of it is OpenAI session behaviour in `catalog.List`, the request
+  path and `auth`. Magic calls none of those, and never lists, so none reaches it.
+* **The one change inside a package Magic calls into** is in `catalog`'s ranking: `agentBand` sorts
+  with `slices.SortStableFunc`, and an id that is no candidate follows the candidates (a case only
+  an OpenAI session's uncovered slug creates), and a covered-only variant of `metadataCurate` is
+  added. `models_catalog.go` (where `Static` and `LabelName` live) and `version_reading.go` (where
+  `SortByRank` lives) are byte-identical between v1.35.0 and v1.35.2 (`git diff` empty). The grok
+  list, its ranking and its labels are therefore unchanged.
+
+**No behaviour change that Magic's code depends on is untested.** The grok floor is pinned by
+`TestStaticModelsFloor` (`internal/provider/grok/grok_test.go:69`: exact ids, labels, group and default,
+and equal to `SortByRank` of `Static`), `TestTheFloorIsInTheKnownGoodCapture` (`:104`: every floor id
+is in the newest grok capture), the label check at `:155`, and `TestSDKIsImportedOnlyByGrok`
+(`internal/provider/grok/sdk_boundary_test.go:32`: the three calls and `ProviderGrok` are all the
+library Magic may use). A move that changed the list, its order or a name fails there. So there is no
+stop (C8), and this phase adds no test and no check.
+
+**Steps** (the phase's own, as P3i's, with one commit for the owner to make):
+
+1. **P0.** `git -c core.fsmonitor=false status --porcelain` is empty; record `HEAD` (`3d50e10a`).
+   Re-read the library's tags with `git ls-remote`: the newest must still be `v1.35.2^{}`
+   (`71742d6f…`); any newer tag is a stop. Copy `go.mod` and `go.sum` aside.
+2. **The pin.** `go get github.com/maccavelli/go-llmprovider-sdk@v1.35.2`, then `go mod tidy`.
+   `go.mod` changes that one line; `go 1.27.4` stays and no `toolchain` line appears. `go.sum`
+   changes that module's two lines and no other. Any other moved line is a stop.
+3. **Docs.** `CHANGELOG.md`'s `[Unreleased]` entry "Built with the current sibling libraries" names
+   go-llmprovider-sdk v1.35.0: it says v1.35.2. No README or guide names the library's version
+   (`README.md:1047` and `:1600` name the library, not a tag), so no other row is due. The gobble
+   fixture note that says gobble 0.12.0's `go.mod` requires v1.35.0 is a recorded fact about that
+   release and stays.
+4. **Gates,** each a log with its exit status taken before any filter:
+   * `make check-libs GO_SHARED=<go-shared checkout>`: `go-llmprovider-sdk` "pinned v1.35.2, checking
+     v1.35.2", "0 failing checks";
+   * `make check-records`;
+   * `make preflight` on this Mac, through `run-heavy`, under `timeout -k 60 5400`;
+   * `make preflight` on a Linux machine with `--race` through `run-on-host --need linux`;
+   * `make ci-windows` on the Windows machine through `run-on-host --need windows`.
+   The named tests above must pass in the Mac run's output. A failing gate stops the phase: it is not
+   fixed under it.
+5. **Stage.** None. The owner stages and commits with `git commit --no-edit` (C1). Nothing is pushed.
+
+**Acceptance.** `go list -m github.com/maccavelli/go-llmprovider-sdk` prints v1.35.2; no other module
+moved; every gate of step 4 exits 0; no file under any `testdata` changed; no quota was spent (C9).
+
+**Scope.** `go.mod`, `go.sum`, `CHANGELOG.md`, this PLAN and the 0217 MADR's D4 note. No source, test,
+fixture or workflow change.
+
+**Rollback.** Restore `go.mod` and `go.sum` from step 1's copy, or revert the phase's commit.
+
+**Not in P3k:** the library's `auth` and `authcontract` packages (0246), any use of its OpenAI session
+listing, and the non-sibling modules (D4's 2026-11-04 amendment).
+
+#### P3k, executed (2026-12-06)
+
+The tree was clean at `3d50e10a`. Each gate wrote a log, and its exit status was taken before any filter.
+The gates ran on the tree as it stands, with this phase's own files modified.
+
+* **Step 1, P0.** `git ls-remote --tags` gave v1.35.2 peeled `71742d6f…` as the library's newest `v1.*` tag.
+  `go.mod` and `go.sum` were copied aside.
+* **Step 2, the pin.** `go get` printed "upgraded github.com/maccavelli/go-llmprovider-sdk v1.35.0 =>
+  v1.35.2"; `go mod tidy` exit 0. `go.mod` changed that one line, `go 1.27.4` stayed, no `toolchain` line
+  appeared. `go.sum` changed the module's `h1:` line; its `/go.mod` hash (`QZNX382M…`) is unchanged, as
+  the library's `go.mod` is. No other line moved.
+* **Step 3, docs.** `CHANGELOG.md`'s `[Unreleased]` "Built with the current sibling libraries" entry now says
+  go-llmprovider-sdk v1.35.2 and links this PLAN's P3k. No README or guide names the version.
+* **Step 4, gates:**
+
+  | Gate | Result |
+  | :--- | :--- |
+  | `make check-libs GO_SHARED=<go-shared checkout>` | exit 0, "0 failing checks; scratch removed". It reads the pin from the committed `go.mod`, so its first line says "pinned v1.35.0, checking v1.35.2": every `go-llmprovider-sdk` check (get and tidy, version, modules, build, vet on three GOOS, test, api, govulncheck, advisories) ran against v1.35.2 and passed. "pinned v1.35.2" prints when the owner's commit is checked |
+  | `make check-records` | exit 0 |
+  | `make preflight` on this Mac, `run-heavy`, `timeout -k 60 5400` | exit 0, "preflight passed"; `flutter test` "+2195 ~3: All tests passed!"; `internal/provider/grok` and `internal/provider/gobble` `ok`; no FAIL line |
+  | `make preflight`, Linux machine, `--race`, `run-on-host --need linux` | exit 0, "preflight passed"; `flutter test` "+2198: All tests passed!"; `internal/provider/grok` `ok`; no FAIL line |
+  | `make ci-windows`, `run-on-host --need windows` | exit 0, "ci-windows-local: ALL SELECTED CHECKS PASSED"; 54 `ok` lines |
+
+* **Not done in P3k:** the owner's commit, the push and the push's CI run id; the committed-`HEAD`
+  `make check-libs` that prints "pinned v1.35.2". No live agent ran and no quota was spent (C9).
 
 ## Status note — 2026-11-08
 

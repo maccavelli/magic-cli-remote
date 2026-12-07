@@ -1082,6 +1082,10 @@ Chosen option: **"B — Tiered by risk"**, because:
     (gobble-cli `0055-MADR-release-v0-6-0-now-and-the-sign-in-redesign-as-v0-7-0.md`, accepted), gobble `v0.6.0` is cut now
     from gobble-cli's `main`, which pins v1.36.0 since its `f441c73`, and the ACP sign-in redesign becomes `v0.7.0`.
     F3k's notes of this date.)*
+    *Amended again 2026-12-06 (PLAN Deviation 30), by the owner: "A dated phase in 0217 (Recommended)".*
+    Then `go-llmprovider-sdk` to v1.35.2 (P3k), after the v1.35.2 tag and after 0251 P9's commit. Magic
+    imports only `llmprovider` and `llmprovider/catalog`, and neither's API nor the grok list it
+    reads changed; the PLAN's P3k records what v1.35.1 and v1.35.2 change and the tests that cover it.
   * `make vulncheck` must stay "clear" apart from `GO-2026-5932`.
 * **D5 — `go-selfupdate-lib` ~~v1.23.0~~ v1.23.1, as an amendment to 0207 (F3, F3a).**
   *Amended 2026-10-30 by the owner, before phase 3: "pin go-selfupdate-lib to current v1.23.1".*

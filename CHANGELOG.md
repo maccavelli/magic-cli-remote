@@ -120,10 +120,13 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   [0131-PLAN-replace-golint-with-golangci-lint.md](docs/decisions/0131-PLAN-replace-golint-with-golangci-lint.md).
 - Example addresses in `--help` output, the phone's Host field hint and the guides were replaced with placeholders. See
   [0248-PLAN-bring-the-docs-current-and-keep-them-so.md](docs/decisions/0248-PLAN-bring-the-docs-current-and-keep-them-so.md).
-- Built with the current sibling libraries: acp-go-sdk2 v1.38.0, go-llmprovider-sdk v1.35.0, go-selfupdate-lib v1.26.3
+- Built with the current sibling libraries: acp-go-sdk2 v1.38.0, go-llmprovider-sdk v1.35.2, go-selfupdate-lib v1.26.3
   (and its release workflows at that tag), go-tui-lib v2.12.1 and gobble's `acpext` v0.6.0. gobble's error and retry
   words now follow gobble 0.7.0 and later. See
-  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md).
+  [0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md](docs/decisions/0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md)
+  and, for go-llmprovider-sdk v1.35.2,
+  [0217-PLAN-update-every-pin-to-its-current-release.md](docs/decisions/0217-PLAN-update-every-pin-to-its-current-release.md)
+  (P3k).
 - An ACP agent's plan held in a file is no longer shown as a file path. ACP schema 1.35.0 dropped that plan shape, so
   an agent's `file` plan is declined, and the `identified_plan` event no longer has a `file` kind or a `plan_uri`. A
   Markdown plan is shown from its text, whether or not it names a file; one whose file path is not absolute on the
