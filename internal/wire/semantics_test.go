@@ -236,6 +236,10 @@ func closedEnums(t *testing.T) map[string][]string {
 	return map[string][]string{
 		"$defs/protocol.Envelope/properties/type":     envelopeTypes(t),
 		"$defs/protocol.ErrorPayload/properties/code": protocol.ErrorCodes(),
+		// The join plane's type enum is closed, and its values are compared with
+		// the relay's Type… constants by TestWireSchemaCoversRelayFrames (RL1),
+		// so S7 lists it with no registry of its own.
+		"$defs/relay.Envelope/properties/type": nil,
 	}
 }
 

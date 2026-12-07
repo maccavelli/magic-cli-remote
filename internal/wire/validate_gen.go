@@ -2,6 +2,14 @@
 
 package wire
 
+const (
+	// SchemaRev is the schema's revision: the integer ending its $id
+	// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD98).
+	SchemaRev = 1
+	// SchemaSHA256 is the SHA-256 of the schema file with CRLF read as LF, in lower-case hex.
+	SchemaSHA256 = "6d9d24be586e7e2cd16764f57c293bafa8f17cf5e25fa3d82dd57f790a389992"
+)
+
 // defCheckers maps each $defs entry to its checker
 // (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD52).
 var defCheckers = map[string]func(*checker, string, any){
@@ -83,6 +91,7 @@ var defCheckers = map[string]func(*checker, string, any){
 	"protocol.ReceiptsListResultPayload":        (*checker).d_protocol_ReceiptsListResultPayload,
 	"protocol.ResumeCaps":                       (*checker).d_protocol_ResumeCaps,
 	"protocol.ResumedPayload":                   (*checker).d_protocol_ResumedPayload,
+	"protocol.SchemaStamp":                      (*checker).d_protocol_SchemaStamp,
 	"protocol.SeqBoundsPayload":                 (*checker).d_protocol_SeqBoundsPayload,
 	"protocol.SessionCreatePayload":             (*checker).d_protocol_SessionCreatePayload,
 	"protocol.SessionDiagnosticsResultPayload":  (*checker).d_protocol_SessionDiagnosticsResultPayload,
@@ -148,6 +157,12 @@ var defCheckers = map[string]func(*checker, string, any){
 	"receipt.ChainLink":                         (*checker).d_receipt_ChainLink,
 	"receipt.ResourceDescriptor":                (*checker).d_receipt_ResourceDescriptor,
 	"receipt.Statement":                         (*checker).d_receipt_Statement,
+	"relay.Envelope":                            (*checker).d_relay_Envelope,
+	"relay.ErrorPayload":                        (*checker).d_relay_ErrorPayload,
+	"relay.JoinPayload":                         (*checker).d_relay_JoinPayload,
+	"relay.RegisterPayload":                     (*checker).d_relay_RegisterPayload,
+	"relay.SessionPayload":                      (*checker).d_relay_SessionPayload,
+	"relay.TunnelPayload":                       (*checker).d_relay_TunnelPayload,
 	"request.Empty":                             (*checker).d_request_Empty,
 	"session.Meta":                              (*checker).d_session_Meta,
 	"session.ReceiptEntry":                      (*checker).d_session_ReceiptEntry,
@@ -1533,6 +1548,7 @@ func (c *checker) d_protocol_AuthPayload(p string, v any) {
 	if !ok {
 		return
 	}
+	c.required(p, m, "wire")
 	for _, k := range sortedKeys(m) {
 		x := m[k]
 		q := c.at(p, k)
@@ -1551,6 +1567,8 @@ func (c *checker) d_protocol_AuthPayload(p string, v any) {
 			c.integer(q, x)
 		case "token":
 			c.str(q, x)
+		case "wire":
+			c.d_protocol_SchemaStamp(q, x)
 		default:
 			c.unknown(p, k)
 		}
@@ -1589,6 +1607,7 @@ func (c *checker) d_protocol_Caps(p string, v any) {
 	if !ok {
 		return
 	}
+	c.required(p, m, "wire")
 	for _, k := range sortedKeys(m) {
 		x := m[k]
 		q := c.at(p, k)
@@ -1619,6 +1638,8 @@ func (c *checker) d_protocol_Caps(p string, v any) {
 			c.d_protocol_ResumeCaps(q, x)
 		case "tls_resumed":
 			c.boolean(q, x)
+		case "wire":
+			c.d_protocol_SchemaStamp(q, x)
 		case "ws_ping_resets_deadline":
 			c.boolean(q, x)
 		default:
@@ -2231,7 +2252,7 @@ func (c *checker) d_protocol_ErrorPayload(p string, v any) {
 		switch k {
 		case "code":
 			if s, ok := c.str(q, x); ok {
-				c.enum(q, s, false, "agent_sessions_list_failed", "already_authed", "auth_failed", "bad_agent", "bad_json", "bad_payload", "bad_version", "binary_content", "client_key_mismatch", "client_key_required", "codex_execution_read_failed", "codex_execution_write_failed", "codex_threads_read_failed", "codex_threads_write_failed", "collaboration_mode_invalid", "collaboration_mode_unsupported", "config_write_failed", "confirm_required", "create_failed", "credential_conflict", "credential_failed", "credential_not_accepted", "deadline_exceeded", "devices_list_failed", "diagnostic_failed", "engine_unavailable", "expired", "instance_busy", "invalid_code", "invalid_command", "invalid_key", "invalid_path", "invalid_query", "invalid_token", "method_unsupported", "native_unavailable", "not_found", "outcome_unknown", "path_escape", "path_symlink", "permission_denied", "permission_failed", "persist_failed", "projects_list_failed", "provider_auth_busy", "provider_busy", "provider_not_ready", "provider_unavailable", "question_failed", "question_invalid", "rate_limited", "receipts_list_failed", "recovery_required", "result_too_large", "retry_no_result", "session_cancel_failed", "session_cancel_timeout", "session_claim_failed", "session_close_failed", "session_create_failed", "session_delete_failed", "session_diagnostics_failed", "session_diff_failed", "session_forbidden", "session_fork_failed", "session_history_failed", "session_limit", "session_list_failed", "session_not_live", "session_not_released", "session_prompt_failed", "session_refresh_skills_failed", "session_release_failed", "session_rename_failed", "session_revert_failed", "session_set_config_failed", "session_set_mode_failed", "session_share_failed", "session_shell_failed", "session_unrevert_failed", "set_collaboration_mode_failed", "share_disabled", "shell_disabled", "shutting_down", "too_many_sign_ins", "tool_output_not_found", "turn_busy", "unauthorized", "unavailable", "unknown_provider", "unknown_type", "unsupported", "unsupported_backend", "workspace_failed")
+				c.enum(q, s, false, "agent_sessions_list_failed", "already_authed", "auth_failed", "bad_agent", "bad_json", "bad_payload", "bad_version", "binary_content", "client_key_mismatch", "client_key_required", "codex_execution_read_failed", "codex_execution_write_failed", "codex_threads_read_failed", "codex_threads_write_failed", "collaboration_mode_invalid", "collaboration_mode_unsupported", "config_write_failed", "confirm_required", "create_failed", "credential_conflict", "credential_failed", "credential_not_accepted", "deadline_exceeded", "devices_list_failed", "diagnostic_failed", "engine_unavailable", "expired", "instance_busy", "invalid_code", "invalid_command", "invalid_key", "invalid_path", "invalid_query", "invalid_token", "method_unsupported", "native_unavailable", "not_found", "outcome_unknown", "path_escape", "path_symlink", "permission_denied", "permission_failed", "persist_failed", "projects_list_failed", "provider_auth_busy", "provider_busy", "provider_not_ready", "provider_unavailable", "question_failed", "question_invalid", "rate_limited", "receipts_list_failed", "recovery_required", "result_too_large", "retry_no_result", "session_cancel_failed", "session_cancel_timeout", "session_claim_failed", "session_close_failed", "session_create_failed", "session_delete_failed", "session_diagnostics_failed", "session_diff_failed", "session_forbidden", "session_fork_failed", "session_history_failed", "session_limit", "session_list_failed", "session_not_live", "session_not_released", "session_prompt_failed", "session_refresh_skills_failed", "session_release_failed", "session_rename_failed", "session_revert_failed", "session_set_config_failed", "session_set_mode_failed", "session_share_failed", "session_shell_failed", "session_unrevert_failed", "set_collaboration_mode_failed", "share_disabled", "shell_disabled", "shutting_down", "too_many_sign_ins", "tool_output_not_found", "turn_busy", "unauthorized", "unavailable", "unknown_provider", "unknown_type", "unsupported", "unsupported_backend", "version_mismatch", "workspace_failed")
 			}
 		case "message":
 			c.str(q, x)
@@ -2358,6 +2379,7 @@ func (c *checker) d_protocol_PairClaimPayload(p string, v any) {
 	if !ok {
 		return
 	}
+	c.required(p, m, "wire")
 	for _, k := range sortedKeys(m) {
 		x := m[k]
 		q := c.at(p, k)
@@ -2374,6 +2396,8 @@ func (c *checker) d_protocol_PairClaimPayload(p string, v any) {
 					c.integer(c.index(q, i0), e0)
 				}
 			}
+		case "wire":
+			c.d_protocol_SchemaStamp(q, x)
 		default:
 			c.unknown(p, k)
 		}
@@ -2791,6 +2815,28 @@ func (c *checker) d_protocol_ResumedPayload(p string, v any) {
 					}
 				}
 			}
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_protocol_SchemaStamp checks protocol.SchemaStamp.
+func (c *checker) d_protocol_SchemaStamp(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "rev", "schema_sha256")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "rev":
+			c.integer(q, x)
+		case "schema_sha256":
+			c.str(q, x)
 		default:
 			c.unknown(p, k)
 		}
@@ -4538,6 +4584,150 @@ func (c *checker) d_receipt_Statement(p string, v any) {
 					}
 				}
 			}
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_Envelope checks relay.Envelope.
+func (c *checker) d_relay_Envelope(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "type", "v")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "id":
+			c.str(q, x)
+		case "payload":
+			_ = x // any JSON value (x-mcr-raw)
+		case "type":
+			if s, ok := c.str(q, x); ok {
+				c.enum(q, s, false, "dial", "error", "join", "join_error", "join_ok", "register", "register_error", "register_ok", "tunnel", "tunnel_error", "tunnel_ok")
+			}
+		case "v":
+			c.integer(q, x)
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_ErrorPayload checks relay.ErrorPayload.
+func (c *checker) d_relay_ErrorPayload(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "message")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "code":
+			c.str(q, x)
+		case "message":
+			c.str(q, x)
+		case "retry_after_ms":
+			c.integer(q, x)
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_JoinPayload checks relay.JoinPayload.
+func (c *checker) d_relay_JoinPayload(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "host_id")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "host_id":
+			c.str(q, x)
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_RegisterPayload checks relay.RegisterPayload.
+func (c *checker) d_relay_RegisterPayload(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "host_id", "secret")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "host_id":
+			c.str(q, x)
+		case "secret":
+			c.str(q, x)
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_SessionPayload checks relay.SessionPayload.
+func (c *checker) d_relay_SessionPayload(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "session_id")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "host_id":
+			c.str(q, x)
+		case "session_id":
+			c.str(q, x)
+		case "tunnel_token":
+			c.str(q, x)
+		default:
+			c.unknown(p, k)
+		}
+		_ = q
+	}
+}
+
+// d_relay_TunnelPayload checks relay.TunnelPayload.
+func (c *checker) d_relay_TunnelPayload(p string, v any) {
+	m, ok := c.object(p, v)
+	if !ok {
+		return
+	}
+	c.required(p, m, "host_id", "session_id")
+	for _, k := range sortedKeys(m) {
+		x := m[k]
+		q := c.at(p, k)
+		switch k {
+		case "host_id":
+			c.str(q, x)
+		case "secret":
+			c.str(q, x)
+		case "session_id":
+			c.str(q, x)
+		case "token":
+			c.str(q, x)
 		default:
 			c.unknown(p, k)
 		}

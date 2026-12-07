@@ -7,6 +7,7 @@ formatter and `go version` calls are passed in. This file stays parseable by old
 """
 
 import copy
+import hashlib
 import io
 import json
 import os
@@ -1026,6 +1027,51 @@ class EnvelopeMaps(unittest.TestCase):
         s = envelope_schema()
         s["$defs"]["request.Empty"]["x-mcr-response"] = ["ping"]
         self.assertEqual(wiregen.validate(s), [])
+
+
+class SchemaStamp(unittest.TestCase):
+    """Row NR1 (MADR AD98, AD117): the schema's rev and hash, in both targets."""
+
+    def test_hash_reads_crlf_as_lf(self):
+        lf = b'{"$id": "https://example.invalid/schema/mcremote-wire/7"}\n'
+        crlf = lf.replace(b"\n", b"\r\n")
+        rev, digest = wiregen.schema_stamp(crlf)
+        self.assertEqual(wiregen.schema_stamp(lf), (rev, digest), "[NR1] CRLF bytes hash differently from LF bytes")
+        self.assertEqual(digest, hashlib.sha256(lf).hexdigest(), "[NR1] the hash is not SHA-256 of the LF text")
+
+    def test_rev_is_the_id_integer(self):
+        rev, _ = wiregen.schema_stamp(b'{"$id": "https://example.invalid/schema/mcremote-wire/12"}')
+        self.assertEqual(rev, 12, "[NR1] rev is not the $id's integer")
+
+    def test_an_id_without_an_integer_is_refused(self):
+        for text in (b'{"$id": "https://example.invalid/mcremote-wire/x"}', b"{}", b'{"$id": "https://e/0"}'):
+            with self.assertRaisesRegex(wiregen.GenError, r"\$id"):
+                wiregen.schema_stamp(text)
+
+    def test_both_targets_emit_the_stamp(self):
+        schema = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+        stamp = (3, "ab" * 32)
+        go = wiregen.go_validators(schema, stamp)
+        self.assertIn("SchemaRev = 3", go, "[NR1] Go does not carry SchemaRev")
+        self.assertIn('SchemaSHA256 = "' + "ab" * 32 + '"', go, "[NR1] Go does not carry SchemaSHA256")
+        dart = wiregen.dart_wire(schema, stamp)
+        self.assertIn("const int wireSchemaRev = 3;", dart, "[NR1] Dart does not carry the rev")
+        self.assertIn("const String wireSchemaSha256 =", dart, "[NR1] Dart does not carry the hash")
+        self.assertIn("ab" * 32, dart, "[NR1] Dart's hash is not the stamp's")
+
+
+class RelayDefs(unittest.TestCase):
+    """Row RL9 (MADR AD120): the relay.* payloads are Dart payload roots beside protocol.*, with their own class names."""
+
+    def test_relay_classes_do_not_clash_with_protocol_ones(self):
+        self.assertEqual(wiregen.dart_def_class("relay.ErrorPayload"), "WireRelayErrorPayload", "[RL9] relay class name")
+        self.assertEqual(wiregen.dart_def_class("protocol.ErrorPayload"), "WireErrorPayload", "[RL9] protocol class name")
+
+    def test_relay_payloads_have_readers(self):
+        schema = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+        dart = wiregen.dart_wire(schema)
+        for name in ("JoinPayload", "RegisterPayload", "SessionPayload", "TunnelPayload", "ErrorPayload"):
+            self.assertIn(f"'relay.{name}': WireRelay{name}.fromWire,", dart, f"[RL9] no payload reader for relay.{name}")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,11 @@ const (
 	ErrBadJSON = "bad_json"
 	// ErrBadVersion is an envelope whose `v` is not the supported version.
 	ErrBadVersion = "bad_version"
+	// ErrVersionMismatch is an auth or pair.claim whose `wire` schema hash is
+	// not the daemon's, or that carries no usable `wire` (0251 P9, AD117). The
+	// message names both sides and which to update. Permanent: retrying with
+	// the same build cannot fix it.
+	ErrVersionMismatch = "version_mismatch"
 	// ErrUnauthorized is any request other than auth/pair.claim before the
 	// socket has authenticated.
 	ErrUnauthorized = "unauthorized"
@@ -282,6 +287,7 @@ func ErrorCodes() []string {
 	return []string{
 		ErrBadJSON,
 		ErrBadVersion,
+		ErrVersionMismatch,
 		ErrUnauthorized,
 		ErrUnknownType,
 		ErrBadPayload,

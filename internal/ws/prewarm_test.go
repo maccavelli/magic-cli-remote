@@ -102,7 +102,7 @@ func startPrewarmServer(t *testing.T, liveCount func(provider.ID) int) (*authWS,
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthOK {
@@ -243,7 +243,7 @@ func TestSetPrewarmMissingConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)

@@ -157,6 +157,7 @@ func (l LivenessSpec) caps(tlsResumed bool) *protocol.Caps {
 // the seq-lineage epoch when a session store exists (MADR 0068 P3).
 func (s *Server) capsFor(c *client) *protocol.Caps {
 	caps := s.livenessSpec().caps(c.tlsResumed)
+	caps.Wire = s.schema // the daemon's own rev and hash, on every v2 auth_ok and pair_ok (VM3)
 	if s.sessions != nil {
 		caps.Epoch = s.sessions.Epoch()
 		caps.Receipts = s.sessions.ReceiptsEnabled()

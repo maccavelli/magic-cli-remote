@@ -31,6 +31,19 @@ lifecycle. Design record: [MADR 0068](../decisions/0068-MADR-protocol-v2-reconne
   `"codex_surface_version": 1` on both `auth` and `pair.claim`. Absence means
   the generic v2 protocol only; it never opts an old client into Codex-specific
   operations.
+- Every `auth` and `pair.claim` also carries `wire`, the schema the client was
+  built from: `"wire": {"rev": <integer ending the schema's $id>, "schema_sha256":
+  "<64 lower-case hex>"}` (0251 P9). The daemon compares the hash. A different
+  hash, an absent `wire`, or one that does not decode or is invalid is refused with
+  `version_mismatch` (`error` for `auth`, `pair_error` for `pair.claim`), whatever
+  versions are offered, after `bad_version` and before the token is checked or the
+  pairing code is spent, and it counts as no failed-auth strike. The message names
+  both sides and the one to update: `version mismatch: phone schema rev <n> (<8 hex>),
+  host rev <m> (<8 hex>); update <the phone|the host|both>`; the side with the lower
+  `rev`, both when equal, and an absent `wire` reads `none` and names the phone. A
+  `pair.claim` payload that is not an object stays `bad_payload`. The phone treats
+  `version_mismatch` as permanent: it stops reconnecting and shows "Phone and host
+  run different versions" with the daemon's message.
 - On success, `auth_ok` / `pair_ok` carry `protocol: <picked>` (omitted
   for v1 clients, keeping the v1 response byte-identical). Both carry `caps`
   when v2 was picked, so a newly paired connection can use negotiated surfaces
@@ -64,6 +77,7 @@ built from the same specification the server enforces with
   "max_frame_bytes": 1048576,
   "tls_resumed": false,
   "epoch": "a1b2c3d4e5f60718",
+  "wire": {"rev": 1, "schema_sha256": "<64 lower-case hex>"},
   "codex_surface": {
     "version": 1,
     "operations": ["rpc:account/read"],
@@ -101,6 +115,11 @@ built from the same specification the server enforces with
 - `epoch` — the daemon's seq-lineage id (0068 P3); omitted when the
   daemon runs without a session store. Clients that see it change drop
   every cached seq.
+- `wire` — the daemon's own schema `rev` and `schema_sha256`, always present
+  (0251 P9): sent only to a client whose hash matched. The phone's Recent errors
+  screen shows both sides' `rev` and first 8 hex digits. The phone reads the four
+  limits above (`read_deadline_ms`, `ping_interval_ms`, `history_ring`,
+  `max_frame_bytes`) and `wire` as always sent: a `caps` missing one is not used.
 - `codex_surface` — present only when the authenticated v2 device advertised
   Codex surface version 1. Capability ids are bytewise sorted: the ids the running engine
   negotiated, or the installed manifest's before any engine has negotiated;
@@ -238,15 +257,16 @@ legacy ordered answer array remains decode-only compatibility.
     consecutive divergent observations; `make debug` builds expose
     `/debug/pprof/goroutineleak` (Go 1.26) on a loopback-only listener.
 
-## Compatibility matrix
+## Phone and daemon match versions
 
-| Client | Daemon | Result |
-| --- | --- | --- |
-| v1 (shipped Android) | v2 | Byte-identical v1 behaviour (0068 U1 golden test) |
-| v2 | v1 | `protocols` is an unknown payload field, ignored; no `protocol`/`caps` in auth_ok → client stays on v1 semantics |
-| v2 | v2 | Negotiated v2; capability block governs |
+The phone, the daemon and mcrelay ship together from one tag, and a daemon
+refuses a phone built from another schema (`version_mismatch`, above). There is
+no skew table: a phone of another schema is told which side to update. A v1
+client that sends the right `wire` still gets byte-identical v1 behaviour (0068
+U1 golden test).
 
-The relay (`mcrelay`) requires no upgrade for v2 itself: the inner
-protocol rides the splice opaquely. The only join-plane change 0068
-shipped is the additive `retry_after_ms` field (P6), which old clients
-ignore.
+The relay (`mcrelay`) carries the inner protocol opaquely. Its join plane is
+checked against the schema's `relay.*` defs (0251 P8a): a first frame that does
+not match is answered `error` `bad_payload` with `invalid <type> payload:
+<path>: <rule>` for its first violation (never a value), then closed 1008. See
+[ops-mcrelay.md](ops-mcrelay.md).

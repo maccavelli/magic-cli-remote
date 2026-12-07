@@ -301,6 +301,21 @@ journalctl --user -u mcrelay -n 100 --no-pager
 Useful log lines: `host registered`, `join ok`, `splice ended`, `register denied`, `join denied`, `join timeout`, `phone slot divergence corrected` (0068 P6 sweep — the symptom self-heals in ≤60 s,
 but a recurring line means a release-pairing bug worth reporting).
 
+### Refused join-plane frames (0251 P8a)
+
+mcrelay checks the first frame on `/v1/host` (`register`), `/v1/phone` (`join`) and `/v1/tunnel` (`tunnel`) against the
+wire schema's `relay.*` defs before it acts on it. A frame that does not match (an unknown key, a wrong type, a missing
+`host_id` or `session_id`, a `type` outside the join plane's closed list) is answered with an `error` envelope, code
+`bad_payload`, message `invalid <type> payload: <path>: <rule>` for the first violation only, and the connection is
+closed 1008 `bad_payload`. The message never carries a value, so a `register` refusal does not echo the secret.
+mcrelay counts each refusal by type and path, keeps at most 256 keys (the rest count under `(overflow)`), and logs at
+most one warning per frame, and at most one a minute for each type and path: `join-plane frame refused by the schema
+check`, with the type, the path, the rule and how many violations the frame held. The current phone, host and mcrelay
+send frames that match. A phone that gets `bad_payload` on its `join` retries once, then stops and shows the message.
+A phone refused with `version_mismatch` (a different build of the schema) reaches mcremote, not mcrelay: see
+[protocol-v2.md](protocol-v2.md), "Phone and daemon match versions". The mcremote daemon's refusal message names the
+side to update: `version mismatch: phone schema rev <n> (<8 hex>), host rev <m> (<8 hex>); update <the phone|the host|both>`.
+
 ### Goroutine-leak triage (debug builds only, 0068 P6)
 
 Release binaries contain no profiling surface. To chase a suspected goroutine

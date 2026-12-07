@@ -104,7 +104,7 @@ func pairDeviceSigning(ctx context.Context, t *testing.T, ts *httptest.Server, c
 		t.Fatal("client cert key is not ecdsa")
 	}
 	conn := dialWSS(ctx, t, ts, &cert)
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "pair-"+name, protocol.PairClaimPayload{Code: code.Display})
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "pair-"+name, protocol.PairClaimPayload{Wire: stamp(), Code: code.Display})
 	writeEnv(ctx, t, conn, claim)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypePairOK {

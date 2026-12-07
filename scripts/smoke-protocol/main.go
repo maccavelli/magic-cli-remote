@@ -24,6 +24,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/maccavelli/magic-cli-remote/internal/pairuri"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // Names this package repeats (MADR 0131, P4).
@@ -132,7 +133,7 @@ func main() {
 	// Offer v2 first, as the phone does, so the smoke run exercises the
 	// negotiated protocol and not only v1 (MADR 0201 D31). Frames keep
 	// v: 1, which a v2 server still accepts inbound.
-	authEnv, err := request(ctx, conn, inbox, "auth", map[string]any{"token": tok, "protocols": []int{2, 1}}, tok)
+	authEnv, err := request(ctx, conn, inbox, "auth", authPayload(tok), tok)
 	if err != nil {
 		fail("auth", err)
 	}
@@ -385,21 +386,9 @@ func request(ctx context.Context, conn *websocket.Conn, inbox <-chan envelope, t
 // requestWithEvents sends a request, returns the correlated response, and any
 // event pushes observed until deadline after the response (or only until response if wait==0).
 func requestWithEvents(ctx context.Context, conn *websocket.Conn, inbox <-chan envelope, typ string, payload map[string]any, waitAfter time.Duration) (envelope, []envelope, error) {
-	id := uuid.NewString()
-	var raw json.RawMessage
-	if payload != nil {
-		b, err := json.Marshal(payload)
-		if err != nil {
-			return envelope{}, nil, err
-		}
-		raw = b
-	}
-	out := envelope{V: protocolV, Type: typ, ID: id, Payload: raw, Token: tokenField(typ, payload)}
-	// Prefer token in payload for auth; also set top-level for auth convenience.
-	if typ == "auth" {
-		if t, ok := payload["token"].(string); ok {
-			out.Token = t
-		}
+	out, err := buildFrame(uuid.NewString(), typ, payload)
+	if err != nil {
+		return envelope{}, nil, err
 	}
 	b, err := json.Marshal(out)
 	if err != nil {
@@ -434,7 +423,7 @@ func requestWithEvents(ctx context.Context, conn *websocket.Conn, inbox <-chan e
 				}
 				continue
 			}
-			if env.ID == id {
+			if env.ID == out.ID {
 				resp = env
 				gotResp = true
 				if waitAfter <= 0 {
@@ -456,6 +445,45 @@ func requestWithEvents(ctx context.Context, conn *websocket.Conn, inbox <-chan e
 		return resp, events, nil
 	}
 	return envelope{}, events, fmt.Errorf("timeout waiting for response to %s", typ)
+}
+
+// authPayload is the body of the smoke run's auth request. It offers v2 first,
+// as the phone does, so the run exercises the negotiated protocol and not only
+// v1 (MADR 0201 D31).
+func authPayload(tok string) map[string]any {
+	// wire is the schema this run was built from; the daemon refuses an auth
+	// without it (0251 P9, AD126, row VM6).
+	return map[string]any{
+		"token":     tok,
+		"protocols": []int{2, 1},
+		"wire":      map[string]any{"rev": wire.SchemaRev, "schema_sha256": wire.SchemaSHA256},
+	}
+}
+
+// authFrame is the auth request frame for id and tok.
+func authFrame(id, tok string) (envelope, error) {
+	return buildFrame(id, "auth", authPayload(tok))
+}
+
+// buildFrame wraps payload in a request envelope. Frames keep v: 1, which a v2
+// server still accepts inbound.
+func buildFrame(id, typ string, payload map[string]any) (envelope, error) {
+	var raw json.RawMessage
+	if payload != nil {
+		b, err := json.Marshal(payload)
+		if err != nil {
+			return envelope{}, err
+		}
+		raw = b
+	}
+	out := envelope{V: protocolV, Type: typ, ID: id, Payload: raw, Token: tokenField(typ, payload)}
+	// Prefer token in payload for auth; also set top-level for auth convenience.
+	if typ == "auth" {
+		if t, ok := payload["token"].(string); ok {
+			out.Token = t
+		}
+	}
+	return out, nil
 }
 
 func tokenField(typ string, payload map[string]any) string {

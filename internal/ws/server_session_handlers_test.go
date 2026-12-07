@@ -84,7 +84,7 @@ func setupWSSessionWithProvider(t *testing.T, deviceName string, fp provider.Pro
 		t.Fatal(err)
 	}
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthOK {

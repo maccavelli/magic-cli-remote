@@ -3,20 +3,15 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/data/protocol/frame_budget.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
+import 'support/caps_fixture.dart';
 
 // MADR 0068 P0 (U2, dart side) — capability parsing and envelope stamping.
 void main() {
   group('ServerCaps.tryParse', () {
     test('parses the full v2 block', () {
-      final caps = ServerCaps.tryParse({
-        'protocol': 2,
-        'read_deadline_ms': 60000,
-        'ping_interval_ms': 10000,
-        'ws_ping_resets_deadline': false,
-        'history_ring': 800,
-        'max_frame_bytes': 1048576,
-        'tls_resumed': true,
-      });
+      final caps = ServerCaps.tryParse(
+        fullCaps(overrides: {'tls_resumed': true}),
+      );
       expect(caps, isNotNull);
       expect(caps!.protocol, 2);
       expect(caps.readDeadlineMs, 60000);
@@ -30,10 +25,13 @@ void main() {
     });
 
     test('parses a future resume block when present', () {
-      final caps = ServerCaps.tryParse({
-        'protocol': 2,
-        'resume': {'window_ms': 120000},
-      });
+      final caps = ServerCaps.tryParse(
+        fullCaps(
+          overrides: {
+            'resume': {'window_ms': 120000},
+          },
+        ),
+      );
       expect(caps?.resumeWindowMs, 120000);
     });
 
@@ -45,14 +43,9 @@ void main() {
       expect(ServerCaps.tryParse({'protocol': 1}), isNull);
     });
 
-    test('missing limit fields default to the v1 constants', () {
-      final caps = ServerCaps.tryParse({'protocol': 2});
-      expect(caps, isNotNull);
-      expect(caps!.readDeadlineMs, 60000);
-      expect(caps.pingIntervalMs, 10000);
-      expect(caps.historyRing, 800);
-      expect(caps.maxFrameBytes, 1 << 20);
-      expect(caps.tlsResumed, isFalse);
+    test('missing limit fields are not made up: a caps without them is null '
+        '(CR1; server_caps_test.dart holds the cases)', () {
+      expect(ServerCaps.tryParse({'protocol': 2}), isNull);
     });
   });
 

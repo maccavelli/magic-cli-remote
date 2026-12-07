@@ -69,7 +69,10 @@ func remoteHost(addr string) string {
 // logAuthRejection records one rejected authentication at warn: its code, the
 // remote host and, when the token was valid, the device. No token, and no part
 // of one, is ever passed here.
-func (s *Server) logAuthRejection(code, remoteAddr, deviceID string) {
+//
+// extra is more attributes for the line, which the caller guarantees carry no
+// client-chosen bytes (the version refusal's schema stamps, AD133).
+func (s *Server) logAuthRejection(code, remoteAddr, deviceID string, extra ...slog.Attr) {
 	host := remoteHost(remoteAddr)
 	now := time.Now
 	if s.now != nil {
@@ -85,6 +88,9 @@ func (s *Server) logAuthRejection(code, remoteAddr, deviceID string) {
 	}
 	if suppressed > 0 {
 		attrs = append(attrs, slog.Int("suppressed", suppressed))
+	}
+	for _, a := range extra {
+		attrs = append(attrs, a)
 	}
 	s.log.Warn("authentication rejected", attrs...)
 }

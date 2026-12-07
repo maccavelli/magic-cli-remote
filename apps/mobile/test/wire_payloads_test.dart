@@ -61,7 +61,11 @@ void main() {
       wirePayloadReaders.keys.toSet(),
       reason: '[D5] one fixture per root',
     );
-    expect(defs, hasLength(84), reason: '[D5] the record counts 84');
+    expect(
+      defs,
+      hasLength(89),
+      reason: '[D5] the record counts 89 (84 protocol, 5 relay)',
+    );
   });
 
   test('[D5] a map is written with its keys sorted, as Go writes it', () {
@@ -94,7 +98,7 @@ void main() {
         ..sort((a, b) => a.path.compareTo(b.path));
 
   test('[D5] every payload root has a zero-value fixture', () {
-    expect(zeros, hasLength(84), reason: '[D5] one zero fixture per root');
+    expect(zeros, hasLength(89), reason: '[D5] one zero fixture per root');
   });
 
   for (final f in zeros) {

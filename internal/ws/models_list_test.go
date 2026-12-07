@@ -159,7 +159,7 @@ func TestWSModelsListSessionForbidden(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Token: otherToken})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(), Token: otherToken})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)

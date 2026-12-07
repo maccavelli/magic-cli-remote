@@ -2222,6 +2222,7 @@ Where the coordinator relayed a label only, the option text is that option's tex
   * The daemon compares the hash. A different hash, an absent `wire`, or one that does not decode is refused with
     `error` code `version_mismatch`, registered in `protocol.ErrorCodes()` and documented. Its message names both
     sides: `version mismatch: phone schema rev <n> (<8 hex>), host rev <m> (<8 hex>)`. An absent side reads `none`.
+    *(2026-12-06, Amendment AG: the message gains a clause naming the side to update, AD125.)*
   * It is answered as `bad_version` is today (`internal/ws/server.go:1191-1195`): before the token is checked, and
     not a failed-auth strike. On `pair.claim` it comes before the pairing code is spent, so the code still works after
     the update. ~~This placement is a reading, recorded here; the owner may overrule it.~~ *(2026-12-05, Amendment
@@ -2229,7 +2230,7 @@ Where the coordinator relayed a label only, the option text is that option's tex
   * On a match, `auth_ok` and `pair_ok` carry `caps.wire: {"rev", "schema_sha256"}`, which ND1's line shows.
   * The phone treats `version_mismatch` as permanent. Auto-reconnect stops, and the connection shows "Phone and host
     run different versions" with both revisions and the side to update: the lower `rev`, or both when the `rev`s are
-    equal. An APK built before P9 sends no `wire`, so it is refused, and shows the message as its generic error.
+    equal. *(2026-12-06, Amendment AG: the daemon's message names the side; the phone shows it, AD125.)* An APK built before P9 sends no `wire`, so it is refused, and shows the message as its generic error.
 * **AD118. Saved data of another schema (case SD).**
   * `history.json` carries `schema_rev` and `schema_sha256` beside `events` and `state` (K7a amended).
   * On load, a file whose `schema_sha256` differs from the daemon's, or is missing (every file written before P10),
@@ -2296,9 +2297,9 @@ Where the coordinator relayed a label only, the option text is that option's tex
 | --- | --- | --- | --- | --- |
 | W36 | The rulings above, quoted | AD117 to AD122 | the rows below | theirs |
 | VM1 | P9: the phone's v2 `auth` and `pair.claim` | Each carries `wire` with the generated `rev` and `schema_sha256` | `wire_version_test.dart` offer cases | leave `wire` off `pair.claim` |
-| VM2 | P9: an `auth` or `pair.claim` whose `schema_sha256` differs, or whose `wire` is absent or does not decode | `error` `version_mismatch` naming both sides (`none` for an absent one); before the token check; no failed-auth strike; on `pair.claim` the pairing code is not spent | `TestVersionMismatchRefused` (new, `internal/ws`; one case each: different, absent, undecodable, `pair.claim` keeps its code) | accept an absent `wire` |
+| VM2 | P9: an `auth` or `pair.claim` whose `schema_sha256` differs, or whose `wire` is absent or does not decode | `error` `version_mismatch` naming both sides (`none` for an absent one); before the token check; no failed-auth strike; on `pair.claim` the pairing code is not spent | `TestVersionMismatchRefused` (new, `internal/ws`; one case each: different, absent, undecodable, `pair.claim` keeps its code; *(2026-12-06, Amendment AG: plus VM4's three side cases, AD125)*) | accept an absent `wire` |
 | VM3 | P9: a matching `schema_sha256` | `auth_ok` and `pair_ok` carry `caps.wire` with the daemon's `rev` and `schema_sha256` | `TestVersionMatchCaps` (new) | leave `caps.wire` off `pair_ok` |
-| VM4 | P9: the phone receives `version_mismatch` | Permanent: auto-reconnect stops; state `error`; the message names both revisions and the side to update | `wire_version_test.dart` refusal cases (lower phone `rev`, lower host `rev`, equal `rev`s) | treat `version_mismatch` as transient |
+| VM4 | *(amended, AD125)* P9: the phone receives `version_mismatch` | Permanent: auto-reconnect stops; state `error`; the phone shows "Phone and host run different versions", then the daemon's message *(2026-12-06, Amendment AG: the message names both revisions and the side; the side cases moved to `TestVersionMismatchRefused`)* | `wire_version_test.dart` refusal cases (permanent, and the message is shown) | treat `version_mismatch` as transient |
 | VM5 | P9: the code `version_mismatch` | Registered in `protocol.ErrorCodes()` and documented | `TestErrorCodesAreDocumented` (existing) | leave it out of the guide |
 | SD1 | P10: a `history.json` whose `schema_sha256` differs or is missing, loaded | Renamed to `history.<rev>-<hash8>.json.bak` (`history.unstamped.json.bak` without a stamp) and never read again; one warning naming both stamps; empty transcript and keyed state; `seq` continues past the record's `last_seq` | `TestHistoryOfAnotherSchemaSetAside` (new, `internal/session`) | load the file anyway |
 | SD2 | P10: a phone cache entry whose stamp differs or is missing | Dropped; the transcript refilled from `session.history` | `transcript_cache_stamp_test.dart` (new) | keep the entry |
@@ -2351,3 +2352,194 @@ The owner's rulings, as the coordinator relayed them on 2026-12-05, quoted exact
 | FO1 | *(amended, AD123)* F1, F4 and F5; F2's opt-in; F3's pre-ownership set-aside | Out of scope: ruled for retirement in a separate record after P9r. The directed-release leak is 0256's, built before P9 | none | none |
 
 Rows now: 232 live (231 plus W37; FO1 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AG, 2026-12-06: the daemon names the side; smoke-protocol sends `wire`
+
+The P9 re-ground at `f947dd39` (the PLAN's entry of that date) stopped on two open cases. The owner's rulings, 2026-12-06,
+quoted exactly:
+
+* Case P9-1 (how the phone learns the host's `rev` on a refusal, VM4): **"Daemon names the side (Recommended)"**.
+  Option text: the daemon's `version_mismatch` message becomes `version mismatch: phone schema rev <n> (<8 hex>), host
+  rev <m> (<8 hex>); update <the phone|the host|both>`; the phone shows "Phone and host run different versions", then
+  the daemon's message; `TestVersionMismatchRefused` gains VM4's three side cases (lower phone `rev`, lower host `rev`,
+  equal `rev`s); VM4's Dart cases check permanence and that the message is shown.
+* Case P9-2 (`scripts/smoke-protocol/main.go:135` sends `auth` without `wire`): **"Send wire, with row VM6
+  (Recommended)"**. Option text: smoke-protocol sends `wire` from `internal/wire`'s `SchemaRev` and `SchemaSHA256`; new
+  row VM6: the frame its `auth` builder returns carries `wire`, tested by a new `scripts/smoke-protocol` unit test;
+  plant: drop `wire`; `make live-supervisors` proves it at acceptance.
+
+#### The amended decisions
+
+* **AD125. The refusal names the side (case P9-1).** AD117's message gains a clause:
+  `version mismatch: phone schema rev <n> (<8 hex>), host rev <m> (<8 hex>); update <the phone|the host|both>`. The
+  daemon holds both `rev`s, so it names the side: the phone when its `rev` is lower, the host when the host's is lower,
+  both when they are equal. An absent `wire` reads `none` for the phone and names the phone. The phone shows "Phone and
+  host run different versions", then the daemon's message, and keeps the refusal permanent. VM4's side outcomes move to
+  `TestVersionMismatchRefused`; VM4's Dart cases check permanence and that the message is shown. No wire type changes:
+  `ErrorPayload` keeps `message` and `code`.
+* **AD126. `smoke-protocol` is a client (case P9-2).** `scripts/smoke-protocol/main.go` sends `auth` with `wire` from
+  `internal/wire`'s `SchemaRev` and `SchemaSHA256`, so VM2 does not refuse it. `make live-supervisors` builds and runs it,
+  and proves the change at acceptance. Row VM6 pins the builder.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W38 | The two rulings above, quoted | AD125, AD126 | VM2, VM4, VM6 | theirs |
+| VM2 | *(amended, AD125)* the refusal's message | Adds `; update <the phone\|the host\|both>`: the side with the lower `rev`, both when equal | `TestVersionMismatchRefused` side cases (lower phone `rev`, lower host `rev`, equal `rev`s) | name the wrong side |
+| VM4 | *(amended, AD125)* the phone receives `version_mismatch` | Permanent; shows "Phone and host run different versions", then the daemon's message | `wire_version_test.dart` refusal cases (permanent, message shown) | treat `version_mismatch` as transient |
+| VM6 | P9: the frame `scripts/smoke-protocol`'s `auth` builder returns | Carries `wire` with `SchemaRev` and `SchemaSHA256` from `internal/wire` | a new unit test in `scripts/smoke-protocol` (`main_test.go`) | drop `wire` from the builder |
+
+Rows now: 234 live (232, plus W38 and VM6; VM2 and VM4 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AH, 2026-12-06: the missing-case review of Amendment AG
+
+A missing-case review of Amendment AG found two missing cases and three ambiguous rows. The owner's rulings,
+2026-12-06, quoted exactly:
+
+* Undecodable `wire` (a wrong JSON type): **"version_mismatch on both (Recommended)"**. Both `handleAuth` and
+  `handlePairClaim` decode `wire` on its own, before the version check. An undecodable `wire` counts as `none`: refused
+  `version_mismatch`, naming the phone. A payload that is not an object at all stays `bad_payload`. Evidence:
+  `handlePairClaim` returns `pair_error` `bad_payload` on any decode error (`internal/ws/server.go:1375-1378`); `auth`
+  discards its decode error (`:1262`).
+* A `wire` that decodes but is invalid (`schema_sha256` not 64 lowercase hex, or `rev` absent or below 1, such as
+  `{"rev":99,"schema_sha256":""}` or `{"rev":3}`): **"Invalid counts as none (Recommended)"**. It is treated as `none`:
+  `version_mismatch` naming the phone; no unchecked client bytes go into the message or the log.
+* VM4's two permanent sets: **"Both sets, in handshakeErrorFrom (Recommended)"**. `version_mismatch` joins both
+  permanent sets in `mc_exception.dart` (auth `:109-115`, pair `:117-124`); the heading "Phone and host run different
+  versions" and the daemon's message are built in `handshakeErrorFrom` (`:151-182`).
+* The `wire` tag: **"Required everywhere (Recommended)"**. No `omitempty` on `wire` in `AuthPayload`,
+  `PairClaimPayload` and `Caps`.
+
+#### The amended decisions
+
+* **AD127. An undecodable `wire` is `none` (VM7).** Each handler decodes `wire` by itself, before the version check, so
+  a wrong type inside `wire` cannot fail the whole payload. `auth` no longer relies on its ignored decode error for
+  this, and `pair.claim` no longer reaches its `bad_payload` return for it. The answer is `version_mismatch` naming the
+  phone (AD125). A payload that is not a JSON object stays `bad_payload` on `pair.claim`, as today.
+* **AD128. An invalid `wire` is `none` (VM8).** One validity check: `wire.schema_sha256` is exactly 64 lowercase hex
+  digits and `wire.rev` is present and at least 1. A `wire` that decodes but fails it is `none`. For an invalid or
+  undecodable `wire`, the message and the log carry only the daemon's own values and `none`, never the client's bytes.
+  *(2026-12-06, pass 3: scoped.)* A valid but different `wire` keeps AD117 and AD125's message, with the phone's `rev`
+  and hash prefix.
+* **AD129. VM2 holds whatever versions are offered (VM9).** Reading 1 of the PLAN's re-ground entry: VM2 has no
+  protocol qualifier, so an `auth` offering `protocols: [1]` with no `wire` is refused too.
+* **AD130. The phone's refusal is built in `handshakeErrorFrom` (VM4).** `version_mismatch` joins both permanent sets,
+  so an `error` refusal (auth) and a `pair_error` refusal (pair) are each permanent. The heading and the daemon's
+  message are built there, and `lastErrorCode` is `version_mismatch`.
+* **AD131. `wire` is always sent (VM10).** `AuthPayload`, `PairClaimPayload` and `Caps` carry `wire` with no
+  `omitempty`. CR1's always-sent list gains `wire`, with a case. The inbound report (`server.go:848-851`) then counts
+  each `auth` that lacks `wire`.
+* **AD132. VM6's builder is extracted.** `scripts/smoke-protocol` has no separate `auth` builder: the payload is inline
+  (`main.go:135`) and the frame is built in `requestWithEvents` (`:387-403`). A small extraction of the builder is part
+  of P9.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W39 | The four rulings above, quoted | AD127 to AD132 | VM2, VM4, VM6, VM7 to VM10, CR1 | theirs |
+| VM7 | P9: an `auth` or `pair.claim` whose `wire` is not decodable (wrong JSON type); and a `pair.claim` payload that is not an object | `version_mismatch` naming the phone, on `error` for `auth` and `pair_error` for `pair.claim`, the pairing code unspent; a non-object `pair.claim` stays `bad_payload` | `TestVersionMismatchRefused` (VM2's undecodable case on `auth`; a new `pair.claim` undecodable case; a non-object `pair.claim` case) | `pair.claim` answers `bad_payload` for an undecodable `wire` |
+| VM8 | P9: a `wire` that decodes but is invalid: `schema_sha256` empty, short, upper-case or non-hex, or `rev` absent or below 1 | Treated as `none`: `version_mismatch` naming the phone; no client byte in the message or the log | `TestVersionMismatchRefused` (cases `{"rev":99,"schema_sha256":""}` and `{"rev":3}` assert the message reads `none` and names the phone; a case with a 64-character non-hex or upper-case `schema_sha256` asserts neither the refusal message nor the daemon's log line contains any of the client's bytes; one validity check) | accept an empty `schema_sha256`; check the length only |
+| VM9 | P9, reading 1: an `auth` with `protocols: [1]` and no `wire` | Refused `version_mismatch`; VM2 holds whatever versions are offered | `TestVersionMismatchRefused` case `protocols:[1]` | check only when v2 is negotiated |
+| VM10 | *(amended CR1, AD131)* P9: `AuthPayload`, `PairClaimPayload` and `Caps` | `wire` has no `omitempty`; always sent; the inbound report counts each `auth` lacking `wire` | `server_caps_test.dart` (CR1's always-sent case with `wire`); `TestAuthWithoutWireIsCounted` (new, `internal/ws`); `TestWireSchemaMatchesGoTypes` (`internal/wire/schema_test.go:458`) catches the plant, since the tag becomes `x-mcr-omit` (`:366-369`). `wire` is a value struct, not a pointer (the extractor refuses a nil-able field without `omitempty`, `:374`), so an absent and a zero `wire` both read `rev` 0, which is `none` under VM8 | put `omitempty` back on `Caps.wire` |
+| CR1 | *(amended, AD131)* `ServerCaps` from `WireCaps` | As before, and `wire` joins the always-sent list: a `caps` missing it gives null | `server_caps_test.dart` (the always-sent case includes `wire`) | default `wire` to a made-up rev |
+| VM4 | *(amended, AD130)* the phone receives `version_mismatch` | Permanent in both sets; heading and the daemon's message built in `handshakeErrorFrom`; `lastErrorCode` `version_mismatch` | `wire_version_test.dart` (an `error` refusal and a `pair_error` refusal, each checking permanence, `lastErrorCode` and `lastError`) | leave `version_mismatch` out of the pair set |
+| VM6 | *(amended, AD132)* the frame `scripts/smoke-protocol`'s `auth` builder returns | Unchanged; the builder is extracted from `main.go:135` and `requestWithEvents` (`:387-403`) so it can be tested | `scripts/smoke-protocol/main_test.go` | drop `wire` from the builder |
+
+Rows now: 239 live (234, plus W39 and VM7 to VM10; VM4, VM6 and CR1 amended in place), by
+`scripts/count_record_rows.py`. Open: none.
+
+### Amendment AI, 2026-12-06: P9's code-review findings ruled
+
+Two code reviews of the P9 build approved it with no Critical finding. Their findings put four cases to the owner,
+2026-12-06, quoted exactly:
+
+* The version refusal's log line (`internal/ws/version.go`, `versionRefusal`, called at `internal/ws/server.go:1286`
+  and `:1407`) is written on every refusal, so a client that retries logs without bound: **"Fix in P9 via the limiter
+  (Recommended)"**.
+* mcrelay's refusal log carries `first.Path`, which holds a client-chosen key name when the violation is an unknown
+  property: **"Log the counted path (Recommended)"**.
+* `pair.claim` decodes the whole payload once and accepts the error only when it is a wrong type inside `wire`, so
+  with `wire` wrong and another field wrong too, the answer depends on which key the decoder met first:
+  **"Decode the rest first (Recommended)"**.
+* RL4's schema-side plant fails the three join cases of RL2 and nine real-flow tests as well: **"Both"** (keep the
+  schema-side plant and record its overlap by design, AD67; add a golden-side plant that fails RL4 alone).
+
+The coordinator also named a fifth, record-only fix: CR1's test column names `codex_runtime_test.dart` as the test
+that catches the "drop `codex_surface`" plant, because `server_caps_test.dart` compares `null` with `null` for the
+fixture's `codex_surface` (the fixture's version is not the one the phone speaks).
+
+#### The amended decisions
+
+* **AD133. The version refusal logs through the auth limiter (VM11).** `versionRefusal` logs through
+  `logAuthRejection` (`internal/ws/authlog.go`, MADR 0201 D1), keyed by `(code, remote host)`: one line a minute for
+  each, with the number suppressed. The line carries the daemon's own values and `none`, as AD128 says; when the
+  phone's `wire` was valid it carries the phone's rev and hash prefix, never the bytes of an invalid one.
+* **AD134. mcrelay logs the counted path (RL10).** The warning names `countPath(first)`, the parent path of an
+  unknown property, so no client-chosen key name reaches the log. The count (AD119) and the refusal message to the
+  client are unchanged: the message still names the key to the client that sent it.
+* **AD135. `pair.claim` decodes the rest first (VM12).** The payload is decoded with `wire` set aside. A type error in
+  any other field is `bad_payload`, whatever the key order, with no failed-claim strike; VM7 then applies to `wire`
+  alone, read on its own.
+* **RL4's plants.** Two plants, both for the one row. The schema-side plant ("the schema requires a key today's `join`
+  frame lacks", made by mapping `join` to a def that needs `session_id`) also fails RL2's three join cases and nine
+  real-flow tests of `internal/relay` (`TestE2EHostClientPhoneSplice`, `TestE2EPhaseESecurity`,
+  `TestE2EShutdownDrainsSplices`, `TestE2ESpliceIdleTimeout`, `TestE2ETunnelRejectsWrongToken`,
+  `TestPostAuthSpliceKeepsFullLimit`, `TestRelayRegisterJoinSplice`, `TestSpliceCarriesTwoMiBUnderDefaults`,
+  `TestJoinPlaneSendsAreChecked`). That overlap is by design (AD67 and its 2026-12-03 extension): an enforcing relay
+  makes every flow depend on the def. The golden-side plant changes a golden's key and fails RL4's test alone.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W40 | The four rulings above, quoted, and the CR1 record fix | AD133 to AD135; RL4 and CR1 amended | VM11, VM12, RL10, RL4, CR1 | theirs |
+| VM11 | P9: N version refusals from one remote host in a minute | One log line through the auth limiter, with the suppressed count; only the daemon's values, `none` and a valid phone stamp | `TestVersionRefusalLogIsLimited` (new, `internal/ws`) | log with `s.log.Warn` directly |
+| RL10 | P9: a join-plane frame whose violation is an unknown key with an odd name | The relay's log line names the counted parent path; the key's name is absent from the log | the `[RL10]` subtest of `TestRelayRefusalCountIsBounded` (`internal/relay/validate_internal_test.go`) *(2026-12-06, Amendment AJ: corrected, the first text named a test that does not exist)* | log `first.Path` |
+| VM12 | P9: a `pair.claim` payload with a wrong type in a field other than `wire`, and `wire` wrong or not, in either key order | `bad_payload`, no failed-claim strike; VM7 applies to `wire` alone | `TestVersionMismatchRefused` (cases `{"wire":5,"code":123}` and `{"code":123,"wire":5}`, and a following valid claim) | today's single decode |
+| RL4 | *(amended, AD67, row W40)* the frames the current phone and host send, at an enforcing relay | Unchanged | `TestRelayAcceptsTodaysJoinPlaneFrames` | schema side: map `join` to a def needing `session_id` (overlap by design, listed in AD135's entry above); golden side: change a golden's key (RL4 alone) |
+| CR1 | *(amended, row W40)* `ServerCaps` from `WireCaps` | Unchanged | `server_caps_test.dart`; `codex_runtime_test.dart` ("parses exact version and limits") catches the "drop `codex_surface`" plant | default `wire` to a made-up rev; drop `codex_surface` from the mapping |
+
+Rows now: 243 live (239, plus W40, VM11, RL10 and VM12; RL4 and CR1 amended in place), by
+`scripts/count_record_rows.py`. Open: none.
+
+### Amendment AJ, 2026-12-06: the delta review found VM11 half built
+
+The delta review of pass 2 found that VM11's limiter line is not the only log line of an auth version refusal:
+`writeError` (`internal/ws/server.go:3749-3754`) writes an unlimited INFO "ws error frame" line with the client's
+`req_id` on each one. This was a third build pass on P9, so it was put to the owner as a deviation. The owner's
+rulings, 2026-12-06, quoted exactly:
+
+* **"Pass 3: frame without the log (Recommended)"**. The auth version refusal is sent without `writeError`'s log: its
+  frame is built directly, as `writeAuthError` builds its frame, so the limiter line from `versionRefusal` is the only
+  log line.
+* **"Any case (Recommended)"**. `decodePairClaim` sets aside every key equal to "wire" case-insensitively
+  (`strings.EqualFold`), as Go's struct decode matches keys.
+
+#### The amended decisions
+
+* **AD136. The limiter line is the refusal's only log line (VM11, amends AD133).** The `error` frame of an auth
+  `version_mismatch` is built and written without `writeError`'s log. This is a stated exception to MADR 0069 D7
+  ("phone-visible errors are operator-visible"): the limiter line, one a minute for each (code, remote host) with the
+  suppressed count, is the operator-visible record, and it carries no client-chosen byte (the `req_id` that
+  `writeError` logs is one). `pair.claim`'s refusal already logs nothing beyond the limiter (`writePairError`).
+* **AD137. Any case of `wire` is set aside (VM12, amends AD135).** `"WIRE"` and `"Wire"` are the `wire` field to Go's
+  decoder, so a wrong type under either is a `version_mismatch` naming the phone, as the daemon's own `wire` read
+  gives, and no strike.
+* Overlaps by design (AD67): VM8's "check the length only" plant also fails VM11's no-client-byte check, tagged
+  `[VM11,VM8]`; VM7's plant also fails VM12's `WIRE`/`Wire` cases, tagged `[VM12,VM7]`; VM11's "drop the suppressed
+  count" plant also fails the existing `TestAuthRejectionsFromOneAddressAreThrottled` (MADR 0201 D1).
+* Review minors, no decision: VM11's test sends the invalid frame first, so the client-bytes assertion can fail, and
+  moves the limiter past its window with the server clock to assert the suppressed count; row RL10 names its real
+  test.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W41 | The two rulings above, quoted | AD136, AD137 | VM11, VM12 | theirs |
+| VM11 | *(amended, AD136)* N version refusals from one remote host in a minute, on `auth` and `pair.claim` | Exactly one log line at any level that holds `code=version_mismatch` or `version mismatch`: the limiter's; after the window, the next line carries `suppressed=<n>`; only the daemon's values, `none` and a valid phone stamp | `TestVersionRefusalLogIsLimited` (counts every such line, at any level; invalid frame first) and `TestVersionRefusalCountsSuppressed` (`internal/ws`, internal test: the server clock `s.now` moved past `authLogWindow`, the next line carries `suppressed=7`) | log with `s.log.Warn` directly; route the auth refusal through `writeError` again |
+| VM12 | *(amended, AD137)* a `pair.claim` payload with a wrong type in a field other than `wire`, and `wire` wrong or not, in either key order; and a `wire` key in another case | `bad_payload` and no strike for the first; `"WIRE":5` and `"Wire":5` are a `version_mismatch` naming the phone, no strike | `TestVersionMismatchRefused` (the VM12 cases, and `"WIRE":5`, `"Wire":5`) | today's single decode; delete the exact key `wire` only |
+
+Rows now: 244 live (243, plus W41; VM11 and VM12 amended in place), by `scripts/count_record_rows.py`. Open: none.

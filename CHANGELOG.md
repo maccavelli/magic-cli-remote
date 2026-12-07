@@ -25,6 +25,23 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Changed
 
+- The phone and the daemon must be built from the same wire schema. The phone sends the schema's revision and hash in
+  every `auth` and `pair.claim`; a daemon whose hash differs, or that receives none, refuses with `version_mismatch`
+  before it checks the token or spends a pairing code, and its message names both revisions and the side to update
+  (the phone, the host, or both). The phone stops reconnecting and shows "Phone and host run different versions" with
+  that message. An app built before this change sends no hash and is refused, and shows the daemon's message as its
+  generic error: update the app. Recent errors shows each side's revision and the first 8 hex digits of its hash. The
+  protocol smoke run (`scripts/smoke-protocol`) sends the hash too. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (AD117, AD125 to AD131).
+- mcrelay now checks the first frame on each join-plane endpoint against the wire schema and refuses one that does not
+  match with `bad_payload`, a message naming the type, the field and the rule (never a value), and a close. It counts
+  refusals (bounded) and logs at most one warning per frame. The phone's `join` frame and the host's `register` and
+  `tunnel` frames are built to match. A phone refused on `join` retries once, then stops and shows the message. See
+  the same record (AD47, AD119, AD120) and [docs/guides/ops-mcrelay.md](docs/guides/ops-mcrelay.md).
+- The phone reads the daemon's limits (`read_deadline_ms`, `ping_interval_ms`, `history_ring`, `max_frame_bytes`) and
+  `wire` as always sent. A capability block missing one is not used, where the phone used to substitute its own
+  default. See the same record (AD103, AD112, AD131).
 - The phone keeps any event of a type it knows when one of the event's fields has an unexpected type: that field is
   left empty and the rest is shown. Before, the whole event was dropped. See
   [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)

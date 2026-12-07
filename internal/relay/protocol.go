@@ -104,6 +104,7 @@ func DecodePayload(env Envelope, dest any) error {
 // both mcrelay and relayhost (0115 F14). ReadEnvelope enforces text framing
 // and rejects unsupported envelope versions.
 func WriteEnvelope(ctx context.Context, c *websocket.Conn, env Envelope) error {
+	enforceSend(env) // a test binary stops on an invalid frame (0251 RL8)
 	b, err := json.Marshal(env)
 	if err != nil {
 		return err
@@ -114,19 +115,26 @@ func WriteEnvelope(ctx context.Context, c *websocket.Conn, env Envelope) error {
 // ReadEnvelope reads one join-plane envelope. Callers bound the wait through
 // ctx; the connection's read limit bounds the size.
 func ReadEnvelope(ctx context.Context, c *websocket.Conn) (Envelope, error) {
+	env, _, err := ReadEnvelopeRaw(ctx, c)
+	return env, err
+}
+
+// ReadEnvelopeRaw is ReadEnvelope that also returns the frame's text, for the
+// schema check of an inbound frame (0251 P8a).
+func ReadEnvelopeRaw(ctx context.Context, c *websocket.Conn) (Envelope, []byte, error) {
 	typ, data, err := c.Read(ctx)
 	if err != nil {
-		return Envelope{}, err
+		return Envelope{}, nil, err
 	}
 	if typ != websocket.MessageText {
-		return Envelope{}, fmt.Errorf("expected text frame")
+		return Envelope{}, nil, fmt.Errorf("expected text frame")
 	}
 	var env Envelope
 	if err := json.Unmarshal(data, &env); err != nil {
-		return Envelope{}, err
+		return Envelope{}, nil, err
 	}
 	if env.V != 0 && env.V != Version {
-		return Envelope{}, fmt.Errorf("unsupported version %d", env.V)
+		return Envelope{}, nil, fmt.Errorf("unsupported version %d", env.V)
 	}
-	return env, nil
+	return env, data, nil
 }

@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-05
+date: 2026-12-06
 associated-madr: "0251-MADR-an-optional-schema-standard-for-the-phone-wire.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -3294,19 +3294,20 @@ the offer's limits are gone.
 | Step | Rows | Work |
 | --- | --- | --- |
 | 1 | NR1 | `wiregen.py` emits `SchemaRev` and `SchemaSHA256` in Go and Dart; `TestSchemaRevisionAndHash` |
-| 2 | case MM's rows | the mismatch check and what each side shows, per the ruling |
+| 2 | case MM's rows | the mismatch check and what each side shows, per the ruling *(2026-12-06: the daemon's message names the side, and `TestVersionMismatchRefused` has VM4's three side cases; the phone's Dart cases check permanence and the message; see the entry "P9 decided, ready to build")* |
 | 3 | CR1, ND1 | `ServerCaps` from `WireCaps`, with no default for the four always-sent fields; the Recent errors line |
-| 4 | RL1 to RL6 | P8a, once its cases below are ruled |
-| 5 | docs | `protocol-v2.md`: the capability block (`caps.wire` as case MM rules), and "Compatibility matrix" (`:241`) replaced by "phone and daemon match versions"; `ops-mcrelay.md` (the refusal); `CHANGELOG.md` |
+| 4 | RL1 to RL6 *(2026-12-06: RL1 to RL9, per Amendment AE, AD119 and AD120)* | P8a, once its cases below are ruled |
+| 5 *(2026-12-06: new, VM6)* | VM6 | `scripts/smoke-protocol/main.go` sends `wire` from `internal/wire`; `scripts/smoke-protocol/main_test.go` pins the frame |
+| 6 | docs | `protocol-v2.md`: the capability block (`caps.wire` as case MM rules), and "Compatibility matrix" (`:241`) replaced by "phone and daemon match versions"; `ops-mcrelay.md` (the refusal); `CHANGELOG.md` |
 
 Files: `internal/wire` (`SchemaRev`, `SchemaSHA256`, no registry); `scripts/wiregen.py` and its test;
 `internal/protocol/messages.go` and `internal/ws` as case MM needs, with no `export_test.go`; the payload fixtures of
-any changed def, regenerated. On the phone: `models.dart` (`ServerCaps` from `WireCaps`), `mcremote_client.dart` (as
+any changed def, regenerated; *(2026-12-06)* `scripts/smoke-protocol/main.go` and `scripts/smoke-protocol/main_test.go` (new). On the phone: `models.dart` (`ServerCaps` from `WireCaps`), `mcremote_client.dart` (as
 case MM needs), and the Recent errors line. P8a's files are as Amendment K's deviation entry lists them.
 
 Exit:
 
-* `go test -count=1 -run 'TestSchemaRevisionAndHash' ./internal/wire/`, plus case MM's Go tests, exit 0.
+* `go test -count=1 -run 'TestSchemaRevisionAndHash|TestWireSchemaMatchesGoTypes' ./internal/wire/` and `go test -count=1 -run 'TestAuthWithoutWireIsCounted' ./internal/ws/` *(2026-12-06, pass 3)*, plus case MM's Go tests, exit 0. *(2026-12-06: and `go test -count=1 ./scripts/smoke-protocol/`, exit 0; `make live-supervisors` at acceptance.)*
 * P8a's `TestWireSchemaCoversRelayFrames`, `TestRelayRefusesInvalidJoinPlaneFrames` and
   `TestRelayAcceptsTodaysJoinPlaneFrames`, exit 0.
 * From `apps/mobile`, under `timeout -k 30 1800` through `run-heavy`: `flutter test test/wire_version_test.dart
@@ -3536,3 +3537,230 @@ The rulings are quoted in MADR Amendment AF (row W37).
 
 **State.** P9, P9r and P10's case SD rows are decided. The next build is 0256's P1, then 0251's P9. No source, test,
 schema or generated file has changed.
+
+#### P9 re-ground at `f947dd39`, 2026-12-06: stopped before code on two open cases
+
+0256 landed after the entries above were written (`b0f72699`, `f947dd39`). `git diff --stat e50f0566 f947dd39` shows
+that, of the files P9 cites, only `internal/ws/server.go` changed (and `docs/guides/protocol-v1.md`, which the docs step
+edits). `internal/protocol`, `internal/ws/liveness.go`, `internal/wire`, `internal/relay`, `internal/relayhost`,
+`scripts`, `schema`, `testdata`, `apps/mobile`, `protocol-v2.md` and `ops-mcrelay.md` are unchanged. No code was
+written.
+
+**Citations moved by 0256, in `internal/ws/server.go`.** These are citation changes only. No row's outcome changes.
+
+| What | At `e50f0566` | At `f947dd39` |
+| --- | --- | --- |
+| the `client` struct; `negotiated`; `codexSurfaceVersion` | `:133`; `:180`; `:183` | `:139`; `:186`; `:189` |
+| the auth gate, then the inbound report (`auth` and `pair.claim` pass the gate) | `:765-772` | `:844-851` |
+| dispatch's `auth` and `pair.claim` cases | `:778`, `:780` | `:857`, `:859` |
+| `handleAuth`; its ignored decode error | `:1181`; `:1183` | `:1260`; `:1262` |
+| `bad_version` on `auth` (AD117 cites `:1191-1195`) | `:1191-1195` | `:1267-1274`, before the failed-auth cap (`:1275`) and the token (`:1280`) |
+| the Codex surface set; the caps set, on `auth` | `:1208`; `:1221` | `:1287`; `:1300` |
+| `handlePairClaim` | `:1279` | `:1358` |
+| `bad_version` on `pair.claim` | not cited | `:1383-1389`, before the client-key check (`:1395`) and `Take` (`:1401`) |
+| negotiation and caps on `pair.claim` | `:1390-1400`, caps `:1398` | `:1469-1479`, caps `:1477` |
+| `BroadcastEvent` | `:348` | `:358` |
+
+**Holding at `f947dd39`.**
+
+* `internal/protocol/messages.go`: `AuthPayload` `:199-213`, `Caps` `:235-278`, `AuthOKPayload` `:281-307`,
+  `PairClaimPayload` `:318-325`, `PairOKPayload` `:328-340`. `ErrorPayload` (`:343-346`) carries `message` and `code`
+  only.
+* `internal/protocol/errors.go`: `ErrBadVersion` at `:24`; `ErrorCodes()` at `:281`.
+* `internal/ws/liveness.go:143-155`.
+* The P8a re-ground above holds: none of its files changed.
+* The phone's `auth` and `pair.claim` payloads are at `mcremote_client.dart:2052-2053` and `:2278-2279`, and
+  `_failHandshake` at `:2421-2439`. In `mc_exception.dart`, the permanent sets are at `:109-124`, and
+  `handshakeErrorFrom` (`:142-191`) maps `error`, `auth_error` and `pair_error` envelopes alike.
+* 0256 added `internal/ws/export_test.go`. P9 adds nothing to it.
+
+**Clients that send `auth` or `pair.claim`.** VM2 refuses each of them unless it sends `wire`.
+
+* The phone. VM1 covers it.
+* About 45 builders in `internal/ws`'s tests (`protocol.AuthPayload{…}` and `protocol.PairClaimPayload{…}`). They are
+  test code, and "`internal/ws` as case MM needs" covers them.
+* `scripts/smoke-protocol/main.go:135` (`auth` with `protocols` `[2, 1]` and no `wire`). `make live-supervisors` builds
+  and runs it (`scripts/live_supervisors.py:41`, `:90`, through
+  `internal/cli/service/live_supervisors_linux_test.go:31`, `:44`). No row covers it, and it has no test of its own.
+  This is case P9-2 below.
+* No other non-test Go, Python or Dart sender exists (`git grep` for `TypeAuth`, `TypePairClaim` and the type strings).
+
+**Readings, taken from the ruled text** (the owner may overrule them):
+
+1. VM2 applies to every `auth` and `pair.claim`, whatever versions are offered, because VM2 has no protocol qualifier.
+   A v1 `auth_ok` carries no `caps`, so it has no `caps.wire`. `TestV1AuthOKIsByteIdentical`, F1's pin, sends `wire`,
+   and its `auth_ok` bytes do not change.
+2. The order follows `bad_version`'s place. An offer with no mutual version stays `bad_version`. Then comes
+   `version_mismatch`, then the failed-auth cap and the token. On `pair.claim`, the check comes after the decode and
+   empty-code checks, before the client-key check and `Take`.
+3. The envelope is `bad_version`'s: `error` on `auth`, `pair_error` on `pair.claim`. The phone maps both
+   (`mc_exception.dart:151-182`).
+4. The daemon closes neither connection. Neither `writeAuthError` nor `bad_version` closes today
+   (`server.go:3684-3714`), so case MM option 1's "closes as a failed `auth` closes today" agrees with AD117's "as
+   `bad_version` is". The phone tears the socket down on a permanent code (`_failHandshake`).
+5. NR1's plant, "hash the file with CRLF kept", cannot fail `TestSchemaRevisionAndHash`. `.gitattributes` keeps every
+   text file LF on every platform, so the file the generator reads never holds a CR. NR1's tests therefore add a
+   `wiregen_test.py` case: CRLF bytes in, the LF hash out. `scripts/wiregen_test.py` is already among P9's files.
+
+**Open, for the owner.** No code is written until these are ruled. Three options each, the recommended one first.
+
+1. **Case P9-1. How the phone learns the host's `rev` on a refusal (VM4).** VM4's outcome names "the side to update:
+   the lower `rev`, or both when the `rev`s are equal" (AD117). On a refusal the phone receives only `ErrorPayload`'s
+   `message` and `code` (`messages.go:343-346`), so the host's `rev` exists only inside AD117's message text.
+   1. The daemon names the side. It holds both `rev`s, so its message becomes `version mismatch: phone schema rev <n>
+      (<8 hex>), host rev <m> (<8 hex>); update <the phone|the host|both>`. The phone shows "Phone and host run
+      different versions", then the daemon's message. `TestVersionMismatchRefused` gains VM4's three side cases (lower
+      phone `rev`, lower host `rev`, equal `rev`s). VM4's Dart cases check permanence and that the message is shown.
+      An APK built before P9, which sends no `wire`, then shows "update the phone" in its generic error. Cost: AD117's
+      message gains a clause, and VM4's side cases move from the phone to the daemon's test.
+   2. The phone parses `host rev <m>` out of AD117's message. Cost: a message's text becomes a contract between two
+      languages. A Go test pins the format and a Dart test the parse.
+   3. A typed field: `ErrorPayload` gains an `omitempty` `wire` with the host's `rev` and `schema_sha256`, set only for
+      `version_mismatch`. Cost: the generic error def changes, with every fixture that holds it and the Dart reader,
+      and an APK built before P9 still cannot show the side.
+2. **Case P9-2. `scripts/smoke-protocol`, a second client in the tree.** After P9 its `auth` is refused, so
+   `make live-supervisors` fails at its protocol smoke step.
+   1. `smoke-protocol` sends `wire` from `internal/wire`'s `SchemaRev` and `SchemaSHA256` (it is in this module). A
+      new row, VM6: the frame its `auth` builder returns carries `wire`, tested by a new `scripts/smoke-protocol`
+      unit test; plant: drop `wire`. Cost: one file and one test file join P9, and `make live-supervisors` proves the
+      change at acceptance.
+   2. The same change with no row. Cost: nothing tests it before a live run, against one tested row per change.
+   3. Retire `smoke-protocol`, with `scripts/smoke-protocol.sh`, `scripts/smoke-ws.sh` and its step in
+      `make live-supervisors`. Cost: the live target loses its end-to-end protocol check, and the work is outside
+      P9's subject.
+
+**P9 state: not started.** It waits on cases P9-1 and P9-2. Apart from this entry and the plan's date, no file has
+changed.
+
+#### P9 decided, ready to build, 2026-12-06: cases P9-1 and P9-2 ruled
+
+Amendment AG in the MADR records the rulings as AD125, AD126 and rows W38, VM6 (VM2 and VM4 amended). The owner's
+rulings, quoted exactly:
+
+* Case P9-1: **"Daemon names the side (Recommended)"**. The daemon's `version_mismatch` message becomes `version
+  mismatch: phone schema rev <n> (<8 hex>), host rev <m> (<8 hex>); update <the phone|the host|both>`; the phone shows
+  "Phone and host run different versions", then the daemon's message; `TestVersionMismatchRefused` gains VM4's three
+  side cases (lower phone `rev`, lower host `rev`, equal `rev`s); VM4's Dart cases check permanence and that the
+  message is shown.
+* Case P9-2: **"Send wire, with row VM6 (Recommended)"**. `smoke-protocol` sends `wire` from `internal/wire`'s
+  `SchemaRev` and `SchemaSHA256`; new row VM6: the frame its `auth` builder returns carries `wire`, tested by a new
+  `scripts/smoke-protocol` unit test; plant: drop `wire`; `make live-supervisors` proves it at acceptance.
+
+**P9's amended scope.** Files: add `scripts/smoke-protocol/main.go` and `scripts/smoke-protocol/main_test.go` (new).
+Steps: step 2 gains the side clause in the daemon (`internal/ws`) and VM4's three side cases in
+`TestVersionMismatchRefused`, and the phone's `wire_version_test.dart` cases check permanence and that the daemon's
+message is shown; a new step 5 is VM6; the docs step is now step 6 and records the clause in `protocol-v2.md` and
+`ops-mcrelay.md`. Exit: `go test -count=1 ./scripts/smoke-protocol/` exit 0, and `make live-supervisors` at acceptance.
+E-plant for VM6: drop `wire` from the builder and see the unit test fail.
+
+The readings above (1 to 5) stand; the open list above is closed. Nothing else in the entry changes.
+
+**P9 state: decided, ready to build.** No open case. No source, test, schema or generated file has changed.
+
+#### P9 amended by the missing-case review, 2026-12-06 (MADR Amendment AH)
+
+**P9 record pass 3, 2026-12-06: record failure** — three blockers from the delta review; fixes only. The owner chose
+"Fix the three, confirm, build (Recommended)". The fixes: VM8's test column gains a non-hex and an upper-case case that
+assert no client byte in the message or the log (plant also "check the length only"); VM10's test column names
+`TestWireSchemaMatchesGoTypes` and notes that `wire` is a value struct, so absent and zero both read `rev` 0, `none`
+under VM8; AD128's no-client-bytes clause is scoped to an invalid or undecodable `wire`.
+
+A missing-case review of Amendment AG found two missing cases and three ambiguous rows. The MADR's Amendment AH records
+the owner's rulings, quoted exactly there, as AD127 to AD132 and rows W39, VM7 to VM10 (CR1, VM4 and VM6 amended).
+
+**Steps, amended.**
+
+* Step 2 (Go): `handleAuth` and `handlePairClaim` decode `wire` on its own, before the version check; an undecodable
+  or invalid `wire` (not 64 lowercase hex, or `rev` absent or below 1) counts as `none` and is refused
+  `version_mismatch` naming the phone, with no client byte in the message or the log (VM7, VM8). A `pair.claim` payload
+  that is not an object stays `bad_payload`. The check applies whatever versions are offered (VM9). `AuthPayload`,
+  `PairClaimPayload` and `Caps` carry `wire` with no `omitempty` (VM10); the inbound report (`server.go:848-851`) counts
+  each `auth` lacking `wire`.
+* Step 2 (phone): `version_mismatch` joins both permanent sets in `mc_exception.dart` (`:109-115`, `:117-124`); the
+  heading and the daemon's message are built in `handshakeErrorFrom` (`:151-182`).
+* Step 3: CR1's always-sent list gains `wire`, with a case.
+* Step 5 (VM6): first extract `scripts/smoke-protocol`'s `auth` builder from `main.go:135` and `requestWithEvents`
+  (`:387-403`), then send `wire` and test the frame.
+
+**Tests, one to one with the rows.**
+
+| Row | Test | Plant |
+| --- | --- | --- |
+| VM7 | `TestVersionMismatchRefused`: an undecodable `wire` on `auth`; a new one on `pair.claim` (code unspent); a non-object `pair.claim` stays `bad_payload` | `pair.claim` answers `bad_payload` for an undecodable `wire` |
+| VM8 | `TestVersionMismatchRefused`: `{"rev":99,"schema_sha256":""}` and `{"rev":3}` assert `none` and the phone named; a 64-character non-hex or upper-case `schema_sha256` asserts no client byte in the refusal message or the daemon's log line | accept an empty `schema_sha256`; check the length only |
+| VM9 | `TestVersionMismatchRefused`: `protocols:[1]` with no `wire`, refused (reading 1) | check only when v2 is negotiated |
+| VM10, CR1 | `TestAuthWithoutWireIsCounted` (new, `internal/ws`); `TestWireSchemaMatchesGoTypes` (`schema_test.go:458`; `wire` is a value struct, so absent and zero both read `rev` 0, `none` under VM8); `server_caps_test.dart` always-sent case with `wire` | put `omitempty` back on `Caps.wire` |
+| VM4 | `wire_version_test.dart`: an `error` refusal and a `pair_error` refusal, each checking permanence, `lastErrorCode` and `lastError` | leave `version_mismatch` out of the pair set |
+| VM6 | `scripts/smoke-protocol/main_test.go` | drop `wire` from the builder |
+
+**Files, amended.** The Go side adds nothing beyond `internal/protocol/messages.go` and `internal/ws`, already listed;
+`mc_exception.dart` joins the phone's files (`models.dart`, `mcremote_client.dart`); `scripts/smoke-protocol/main.go`
+now includes the builder extraction.
+
+**Follow-ups, not rows.**
+
+* AD117's "the pairing code still works after the update" holds only within the code's 5-minute lifetime
+  (`connect_screen.dart:585`).
+* `writePairError` (`server.go:1484-1489`) logs no refusal, as `bad_version` already does not.
+* `make live-supervisors` is heavy. Its acceptance brief must name `run-heavy` or `run-on-host`.
+
+**P9 state: decided, ready to build.** No open case. No source, test, schema or generated file has changed.
+
+#### P9 build pass 2, 2026-12-06: review findings ruled (MADR Amendment AI)
+
+Two code reviews approved the P9 build with no Critical finding. The owner's rulings, quoted exactly in MADR
+Amendment AI (row W40): **"Fix in P9 via the limiter (Recommended)"**, **"Log the counted path (Recommended)"**,
+**"Decode the rest first (Recommended)"** and, for RL4's plants, **"Both"**. The CR1 test column names
+`codex_runtime_test.dart` for the "drop `codex_surface`" plant.
+
+* New rows: VM11 (the version refusal logs through the auth limiter), RL10 (mcrelay logs the counted path) and VM12
+  (`pair.claim` decodes the rest first). RL4 gains a golden-side plant, and its schema-side plant is recorded as an
+  overlap by design. 243 live rows.
+* Files added to P9: `internal/ws/authlog.go` (extra log attributes); `internal/ws/version.go` and `server.go` (the
+  limiter call, the decode order); `internal/relay/validate.go` (the logged path).
+* Review fixes outside the rows: the comment on test order in `internal/relay/a_send_hook_test.go`, the path-cut
+  assertion in `validate_internal_test.go`, a test for `CheckSend`'s marshal error, and the branch-audit citations.
+  Docs step: `AGENTS.md` gains the relay send hook.
+* Not in this pass, for follow-ups: the test-only `authFrame` builder in `scripts/smoke-protocol/main.go`, and the
+  Recent errors version line, which does not refresh on a connect while the screen is open.
+
+**P9 state after pass 2:** built through the rows above; the full gates wait.
+
+#### P9 build pass 3, 2026-12-06: deviation — the delta review found ruling VM11 half built; the owner chose "Pass 3: frame without the log (Recommended)"
+
+Evidence: `internal/ws/server.go:3749-3754`, `writeError`, logs an unlimited INFO "ws error frame" line with the
+client's `req_id` for each auth version refusal, so VM11's limiter line (`internal/ws/version.go`) was not the only
+log line, and the test counted only WARN lines. Pre-existing: `writeError` does this for every unauthenticated error.
+A third build pass on one phase is a deviation, put to the owner. Rulings, quoted exactly in MADR Amendment AJ (row
+W41): **"Pass 3: frame without the log (Recommended)"** and **"Any case (Recommended)"**.
+
+* VM11 (amended, AD136): the auth version refusal's `error` frame is built without `writeError`'s log, a stated
+  exception to MADR 0069 D7; the test counts every line holding `code=version_mismatch` or `version mismatch` at any
+  level and the suppressed count after the window. New plant: route the refusal through `writeError` again.
+* VM12 (amended, AD137): `decodePairClaim` sets aside every key equal to "wire" under `strings.EqualFold`; cases
+  `"WIRE":5` and `"Wire":5`; new plant: delete the exact key only.
+* Minors: VM11's test sends the invalid frame first; row RL10 names its real test, the `[RL10]` subtest of
+  `TestRelayRefusalCountIsBounded`. 244 live rows.
+* Follow-up, not changed: `writeError` logs the client's `req_id` unbounded for every unauthenticated error
+  (pre-existing, `bad_version` for one).
+
+**P9 state after pass 3:** built; the full gates wait.
+
+#### P9 build pass 4, 2026-12-06: deviation — `make lint` (goconst) failed gate 1 on internal/relay/validate.go:38-39; fix: named constants, no behaviour change
+
+Evidence: gate 1 (`make preflight` on the Mac) failed at `make lint`, on every GOOS, with two findings
+(`relay.SessionPayload` and `relay.ErrorPayload` each four times in `sendDefs`); a re-run of `make lint` alone gave the
+same two. The file is new in this phase, so the failure is not pre-existing. The owner chose "Constants, re-plant,
+gates (Recommended)": `defSession` and `defError` name the two defs, and the plants that touch `validate.go` and the
+three gates run again. `make lint` is clean on 4 passes. The re-run plants (RL2 x2, RL4 both sides, RL7 x2, RL8, RL10)
+are caught as before (RL4's schema side is the recorded overlap); no anchor moved.
+
+#### P9 gates, 2026-12-06
+
+| Command | Host | Exit | Result line |
+| --- | --- | --- | --- |
+| `run-heavy -- timeout -k 60 5400 make preflight` | the Mac | 0 | "preflight passed" (Flutter: "All tests passed!", 2195 passed) |
+| `run-on-host --need linux --race -- make preflight` | the Linux machine (not WSL; no fallback line) | 0 | "preflight passed" (Flutter: "All tests passed!", 2198 passed) |
+| `run-on-host --need windows -- make ci-windows` | the Windows laptop | 0 | "ci-windows-local: ALL SELECTED CHECKS PASSED" |
+
+`make live-supervisors` is not part of these gates (acceptance only).

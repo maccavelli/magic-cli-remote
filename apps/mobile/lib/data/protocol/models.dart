@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'wire_gen.dart';
+
 /// Protocol versions this client speaks (MADR 0068 D1).
 const int kProtocolV1 = 1;
 const int kProtocolV2 = 2;
@@ -35,6 +37,7 @@ class ServerCaps {
     this.providerAuth = false,
     this.providerAuthTransactions = false,
     this.codexSurface,
+    required this.wire,
   });
 
   final int protocol;
@@ -86,31 +89,50 @@ class ServerCaps {
 
   final CodexSurfaceCaps? codexSurface;
 
+  /// The schema revision and hash the daemon was built from (0251 P9,
+  /// AD117). Always sent on a v2 connection that passed the version match.
+  final WireSchemaStamp wire;
+
+  /// Reads `auth_ok.caps` through the generated [WireCaps] (0251 P9, row
+  /// CR1). The daemon always sends the four limits and `wire`, so a block
+  /// missing one is not a caps block this phone can use: null, and no
+  /// number is made up for a field the daemon would have sent. An omitted
+  /// optional field reads false, 0 or none.
   static ServerCaps? tryParse(Object? raw) {
     if (raw is! Map) return null;
-    final m = Map<String, dynamic>.from(raw);
-    final protocol = (m['protocol'] as num?)?.toInt();
-    if (protocol == null || protocol < kProtocolV2) return null;
-    int? resumeWindowMs;
-    final resume = m['resume'];
-    if (resume is Map) {
-      resumeWindowMs = (resume['window_ms'] as num?)?.toInt();
+    final c = WireCaps.fromWire(wireDecode(jsonEncode(raw)));
+    final protocol = c?.protocol;
+    if (c == null || protocol == null || protocol < kProtocolV2) return null;
+    final readDeadlineMs = c.readDeadlineMs;
+    final pingIntervalMs = c.pingIntervalMs;
+    final historyRing = c.historyRing;
+    final maxFrameBytes = c.maxFrameBytes;
+    final wire = c.wire;
+    if (readDeadlineMs == null ||
+        pingIntervalMs == null ||
+        historyRing == null ||
+        maxFrameBytes == null ||
+        wire == null ||
+        wire.rev == null ||
+        wire.schemaSha256 == null) {
+      return null;
     }
     return ServerCaps(
       protocol: protocol,
-      readDeadlineMs: (m['read_deadline_ms'] as num?)?.toInt() ?? 60000,
-      pingIntervalMs: (m['ping_interval_ms'] as num?)?.toInt() ?? 10000,
-      wsPingResetsDeadline: m['ws_ping_resets_deadline'] == true,
-      historyRing: (m['history_ring'] as num?)?.toInt() ?? 800,
-      historyBudgetBytes: (m['history_budget_bytes'] as num?)?.toInt() ?? 0,
-      maxFrameBytes: (m['max_frame_bytes'] as num?)?.toInt() ?? (1 << 20),
-      tlsResumed: m['tls_resumed'] == true,
-      resumeWindowMs: resumeWindowMs,
-      epoch: m['epoch'] as String?,
-      receipts: m['receipts'] == true,
-      providerAuth: m['provider_auth'] == true,
-      providerAuthTransactions: m['provider_auth_transactions'] == true,
-      codexSurface: CodexSurfaceCaps.tryParse(m['codex_surface']),
+      readDeadlineMs: readDeadlineMs,
+      pingIntervalMs: pingIntervalMs,
+      wsPingResetsDeadline: c.wsPingResetsDeadline ?? false,
+      historyRing: historyRing,
+      historyBudgetBytes: c.historyBudgetBytes ?? 0,
+      maxFrameBytes: maxFrameBytes,
+      tlsResumed: c.tlsResumed ?? false,
+      resumeWindowMs: c.resume?.windowMs,
+      epoch: c.epoch,
+      receipts: c.receipts ?? false,
+      providerAuth: c.providerAuth ?? false,
+      providerAuthTransactions: c.providerAuthTransactions ?? false,
+      codexSurface: CodexSurfaceCaps.tryParse(raw['codex_surface']),
+      wire: wire,
     );
   }
 }

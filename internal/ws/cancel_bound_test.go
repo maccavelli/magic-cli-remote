@@ -84,7 +84,7 @@ func TestABlockedCancelDoesNotHoldTheReadLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "a1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "a1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)

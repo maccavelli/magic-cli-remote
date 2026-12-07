@@ -11,6 +11,8 @@ import 'package:magic_cli_remote/data/protocol/pair_uri.dart';
 import 'package:magic_cli_remote/data/ws/mcremote_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/caps_fixture.dart';
+
 // MADR 0068 P4 (U4, dart side) — the resume round trip: the client stores
 // the auth_ok resume_token, and a within-window reconnect's auth carries
 // the token plus the transcripts' seq claims; the resumed block surfaces
@@ -85,10 +87,11 @@ class _ResumePeer {
                     'device_name': 'test',
                     'protocol': 2,
                     'resume_token': 'tok-${peer.upgrades}',
-                    'caps': {
-                      'protocol': 2,
-                      'resume': {'window_ms': 120000},
-                    },
+                    'caps': fullCaps(
+                      overrides: {
+                        'resume': {'window_ms': 120000},
+                      },
+                    ),
                     'resumed': ?resumed,
                   },
                 }),

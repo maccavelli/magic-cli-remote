@@ -111,6 +111,7 @@ const _permanentAuthCodes = <String>{
   'client_key_required',
   'client_key_mismatch',
   'bad_version',
+  'version_mismatch',
   'unauthorized',
 };
 
@@ -120,8 +121,16 @@ const _permanentPairCodes = <String>{
   'unavailable',
   'client_key_required',
   'bad_version',
+  'version_mismatch',
   'unauthorized',
 };
+
+/// The text a refusal shows. A `version_mismatch` leads with the heading, then
+/// the daemon's own message, which names both revisions and the side to update
+/// (0251 AD125, AD130).
+String _refusalText(String? code, String message) => code == 'version_mismatch'
+    ? 'Phone and host run different versions: $message'
+    : message;
 
 bool _isPermanent(String? code, {required bool isPair}) =>
     code != null &&
@@ -152,7 +161,7 @@ McException? handshakeErrorFrom(
     final code = payload?['code'] as String?;
     final msg = payload?['message'] as String? ?? 'pair claim failed';
     return McException(
-      msg,
+      _refusalText(code, msg),
       code: code,
       permanent: _isPermanent(code, isPair: true),
     );
@@ -161,7 +170,7 @@ McException? handshakeErrorFrom(
     final code = payload?['code'] as String? ?? 'auth_failed';
     final msg = payload?['message'] as String? ?? 'auth failed';
     return McException(
-      msg,
+      _refusalText(code, msg),
       code: code,
       permanent: _isPermanent(code, isPair: false),
     );
@@ -175,7 +184,7 @@ McException? handshakeErrorFrom(
         payload?['message'] as String? ??
         (isPair ? 'pair claim failed' : 'auth failed');
     return McException(
-      msg,
+      _refusalText(code, msg),
       code: code ?? (isPair ? 'pair_failed' : 'auth_failed'),
       permanent: _isPermanent(code, isPair: isPair),
     );

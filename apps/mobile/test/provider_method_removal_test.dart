@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
+import 'support/caps_fixture.dart';
 
 AuthMethod method(String id, {bool? configured}) => AuthMethod.fromJson({
   'id': id,
@@ -69,23 +70,21 @@ void main() {
 
   group('transactional capability', () {
     test('absent reads as false', () {
-      final caps = ServerCaps.tryParse(<String, dynamic>{'protocol': 2});
+      final caps = ServerCaps.tryParse(fullCaps());
       expect(caps?.providerAuthTransactions, isFalse);
     });
 
     test('advertised reads as true', () {
-      final caps = ServerCaps.tryParse(<String, dynamic>{
-        'protocol': 2,
-        'provider_auth_transactions': true,
-      });
+      final caps = ServerCaps.tryParse(
+        fullCaps(overrides: {'provider_auth_transactions': true}),
+      );
       expect(caps?.providerAuthTransactions, isTrue);
     });
 
     test('provider auth and transactions are independent', () {
-      final caps = ServerCaps.tryParse(<String, dynamic>{
-        'protocol': 2,
-        'provider_auth': true,
-      });
+      final caps = ServerCaps.tryParse(
+        fullCaps(overrides: {'provider_auth': true}),
+      );
       expect(caps?.providerAuth, isTrue);
       expect(
         caps?.providerAuthTransactions,

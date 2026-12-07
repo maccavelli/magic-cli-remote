@@ -48,7 +48,7 @@ func authConn(ctx context.Context, t *testing.T, url, token, id string) *websock
 	if err != nil {
 		t.Fatalf("dial %s: %v", id, err)
 	}
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, id, protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, id, protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth %s: want auth_ok got %s %s", id, got.Type, string(got.Payload))
@@ -108,7 +108,7 @@ func TestReconnectChurnCannotExhaustThePool(t *testing.T) {
 			t.Fatalf("dial %d refused: %v", i, err)
 		}
 		conns = append(conns, conn)
-		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Token: token})
+		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Wire: stamp(), Token: token})
 		writeEnv(ctx, t, conn, env)
 		if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 			t.Fatalf("cycle %d: want auth_ok got %s %s", i, got.Type, string(got.Payload))

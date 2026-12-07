@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/data/chat/chat_models.dart';
 import 'package:magic_cli_remote/data/chat/transcript_reducer.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
+import 'support/caps_fixture.dart';
 
 void main() {
   test('Codex runtime snapshot parses bounded status fields', () {
@@ -90,17 +91,20 @@ void main() {
   }
 
   test('Codex surface capability parses exact version and limits', () {
-    final caps = ServerCaps.tryParse({
-      'protocol': 2,
-      'codex_surface': {
-        'version': 1,
-        'operations': ['rpc:account/read'],
-        'experimental': ['rpc:server/diagnostics'],
-        'max_page_size': 100,
-        'max_text_bytes': 262144,
-        'max_binary_chunk_bytes': 262144,
-      },
-    });
+    final caps = ServerCaps.tryParse(
+      fullCaps(
+        overrides: {
+          'codex_surface': {
+            'version': 1,
+            'operations': ['rpc:account/read'],
+            'experimental': ['rpc:server/diagnostics'],
+            'max_page_size': 100,
+            'max_text_bytes': 262144,
+            'max_binary_chunk_bytes': 262144,
+          },
+        },
+      ),
+    );
     expect(caps!.codexSurface!.version, 1);
     expect(caps.codexSurface!.maxPageSize, 100);
   });

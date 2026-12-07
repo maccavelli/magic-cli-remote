@@ -210,6 +210,20 @@ type AuthPayload struct {
 	// ResumeWindowMS optionally requests a shorter resume-token validity
 	// than the server default. Never widens (MADR 0068 Q1).
 	ResumeWindowMS int64 `json:"resume_window_ms,omitempty"`
+	// Wire is the schema revision and hash the client was built from. The
+	// daemon refuses a client whose hash differs from its own, or that sends
+	// none, with version_mismatch (0251 P9, AD117, AD131). A value, not a
+	// pointer: an absent Wire and a zero one both read as no revision.
+	Wire SchemaStamp `json:"wire"`
+}
+
+// SchemaStamp names the schema a peer was built from: the integer revision
+// ending the schema's $id, and the SHA-256 of the schema file in lower-case hex
+// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD98, AD117).
+// The daemon compares the hash and shows both sides when they differ.
+type SchemaStamp struct {
+	Rev          int    `json:"rev"`
+	SchemaSHA256 string `json:"schema_sha256"`
 }
 
 // ResumeCaps advertises connection-resume support (populated by 0068 P4;
@@ -275,6 +289,9 @@ type Caps struct {
 	// registry ownership, and shutdown hooks are all installed.
 	ProviderAuthTransactions bool              `json:"provider_auth_transactions,omitempty"`
 	CodexSurface             *CodexSurfaceCaps `json:"codex_surface,omitempty"`
+	// Wire is the daemon's own schema revision and hash, sent on every v2
+	// auth_ok and pair_ok whose client's hash matched (0251 P9, AD117, AD131).
+	Wire SchemaStamp `json:"wire"`
 }
 
 // AuthOKPayload is returned on successful auth.
@@ -322,6 +339,9 @@ type PairClaimPayload struct {
 	// Protocols is the client's version offer (MADR 0068 D1), as on auth.
 	Protocols           []int `json:"protocols,omitempty"`
 	CodexSurfaceVersion int   `json:"codex_surface_version,omitempty"`
+	// Wire is the schema revision and hash the client was built from, as on
+	// auth (0251 P9, AD117, AD131).
+	Wire SchemaStamp `json:"wire"`
 }
 
 // PairOKPayload returns the one-shot durable token after a successful claim.

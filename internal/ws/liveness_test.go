@@ -51,7 +51,7 @@ func authAs(ctx context.Context, t *testing.T, url, token string, protocols []in
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(),
 		Token:     token,
 		Protocols: protocols,
 	})

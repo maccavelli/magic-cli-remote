@@ -4,6 +4,7 @@ import 'package:magic_cli_remote/data/chat/chat_models.dart'
 import 'package:magic_cli_remote/data/protocol/models.dart';
 import 'package:magic_cli_remote/data/ws/mc_exception.dart';
 import 'package:magic_cli_remote/data/ws/mcremote_client.dart';
+import 'support/caps_fixture.dart';
 
 /// Scripted `session.history` responder: returns [pages] in order.
 class _PagedClient extends McremoteClient {
@@ -256,15 +257,17 @@ void backwardTests() {
 
 void capsTests() {
   test('the client reads the host budget instead of assuming 800', () {
-    final caps = ServerCaps.tryParse({
-      'protocol': 2,
-      'read_deadline_ms': 120000,
-      'ping_interval_ms': 25000,
-      'ws_ping_resets_deadline': true,
-      'history_ring': 16384,
-      'history_budget_bytes': 33554432,
-      'max_frame_bytes': 1 << 20,
-    });
+    final caps = ServerCaps.tryParse(
+      fullCaps(
+        overrides: {
+          'read_deadline_ms': 120000,
+          'ping_interval_ms': 25000,
+          'ws_ping_resets_deadline': true,
+          'history_ring': 16384,
+          'history_budget_bytes': 33554432,
+        },
+      ),
+    );
     expect(caps, isNotNull);
     // Hardcoding 800 is what made the client walk a ring it assumed was small
     // (MADR 0138 F13/F17).
@@ -273,14 +276,16 @@ void capsTests() {
   });
 
   test('an older daemon without the budget field still parses', () {
-    final caps = ServerCaps.tryParse({
-      'protocol': 2,
-      'read_deadline_ms': 120000,
-      'ping_interval_ms': 25000,
-      'ws_ping_resets_deadline': true,
-      'history_ring': 800,
-      'max_frame_bytes': 1 << 20,
-    });
+    final caps = ServerCaps.tryParse(
+      fullCaps(
+        overrides: {
+          'read_deadline_ms': 120000,
+          'ping_interval_ms': 25000,
+          'ws_ping_resets_deadline': true,
+          'history_ring': 800,
+        },
+      ),
+    );
     expect(caps, isNotNull);
     expect(caps!.historyRing, 800);
     expect(caps.historyBudgetBytes, 0, reason: 'absent means bounded by count');

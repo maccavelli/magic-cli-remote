@@ -1,1 +1,1 @@
-{"session_id":"session_id","events":[{"type":"notice","session_id":"session_id","timestamp":"2026-01-01T00:00:00Z","seq":1,"text":"text"}],"truncated":true,"next_since_seq":90,"first_seq":91,"latest_seq":92,"prev_before_seq":93}
+{"session_id":"session_id","events":[{"type":"notice","session_id":"session_id","timestamp":"2026-01-01T00:00:00Z","seq":1,"text":"text"}],"truncated":true,"next_since_seq":94,"first_seq":95,"latest_seq":96,"prev_before_seq":97}

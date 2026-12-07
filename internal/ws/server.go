@@ -66,10 +66,12 @@ type Server struct {
 	listenAddr     string
 	headscaleURL   string
 	displayName    string
-	log            *slog.Logger
-	maxClients     int
-	readDeadline   time.Duration
-	resume         *resumeStore
+	// schema is the rev and hash a phone must match (0251 P9, AD117).
+	schema       protocol.SchemaStamp
+	log          *slog.Logger
+	maxClients   int
+	readDeadline time.Duration
+	resume       *resumeStore
 	// sweeps tracks the release sweeps revocations start (MADR 0256 D12).
 	// sweepMu orders their Add against shutdown's Wait: once sweepsClosed is
 	// set, no new sweep starts.
@@ -262,6 +264,12 @@ type Options struct {
 	// ResumeWindow bounds v2 resume-token validity (0 → 120s;
 	// MADR 0068 D4).
 	ResumeWindow time.Duration
+
+	// SchemaStamp is the rev and hash this daemon holds a phone to (0251 P9,
+	// AD117). Nil is this build's own (wire.SchemaRev and wire.SchemaSHA256),
+	// which is what the daemon runs with; a test sets one to reach the sides of
+	// the refusal's message that the current rev alone cannot.
+	SchemaStamp *protocol.SchemaStamp
 }
 
 // Compile-time check: *Server implements session.ReceiptTransport (MADR
@@ -280,6 +288,7 @@ func New(opts Options) *Server {
 	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	return &Server{
 		violationsTo:             wire.CurrentTracker(),
+		schema:                   hostStamp(opts.SchemaStamp),
 		store:                    opts.Store,
 		pairCodes:                opts.PairCodes,
 		sessions:                 opts.Sessions,
@@ -1272,6 +1281,17 @@ func (s *Server) handleAuth(ctx context.Context, c *client, env protocol.Envelop
 		return s.writeError(ctx, c, env.ID, protocol.ErrBadVersion,
 			"no mutually supported protocol version")
 	}
+	// The schema match (0251 P9, AD117): before the failed-auth cap and the
+	// token, and no strike, as bad_version is.
+	if msg := s.versionRefusal(c, env.Payload); msg != "" {
+		// The frame is built here, not by writeError, whose unlimited INFO line
+		// carries the client's req_id: versionRefusal's limiter line is the
+		// operator-visible record, a stated exception to MADR 0069 D7 (0251
+		// AD136, row VM11).
+		out, _ := protocol.NewEnvelope(protocol.TypeError, env.ID,
+			protocol.ErrorPayload{Message: msg, Code: protocol.ErrVersionMismatch})
+		return s.writeJSON(ctx, c, out)
+	}
 	if c.failedAuths >= maxFailedAuths {
 		_ = s.writeError(ctx, c, env.ID, "rate_limited", "too many failed auth attempts")
 		_ = c.conn.Close(websocket.StatusPolicyViolation, "auth abuse")
@@ -1372,8 +1392,12 @@ func (s *Server) handlePairClaim(ctx context.Context, c *client, env protocol.En
 		return s.writePairError(ctx, c, env.ID, "rate_limited", "pair claim rate limited")
 	}
 
-	var p protocol.PairClaimPayload
-	if err := protocol.DecodePayload(env, &p); err != nil {
+	// The payload is decoded with `wire` set aside (AD135): a type error in any
+	// other field, or a payload that is not an object, is bad_payload whatever
+	// the key order. A wrong type inside `wire` is a version_mismatch below
+	// (AD127), read on its own.
+	p, err := decodePairClaim(env.Payload)
+	if err != nil {
 		return s.writePairError(ctx, c, env.ID, "bad_payload", err.Error())
 	}
 	if strings.TrimSpace(p.Code) == "" {
@@ -1386,6 +1410,10 @@ func (s *Server) handlePairClaim(ctx context.Context, c *client, env protocol.En
 	if protocol.NegotiateVersion(p.Protocols) == 0 {
 		return s.writePairError(ctx, c, env.ID, protocol.ErrBadVersion,
 			"no mutually supported protocol version")
+	}
+	// The schema match, before the one-shot code is spent (0251 P9, AD117).
+	if msg := s.versionRefusal(c, env.Payload); msg != "" {
+		return s.writePairError(ctx, c, env.ID, protocol.ErrVersionMismatch, msg)
 	}
 
 	// Check the client-key requirement BEFORE taking the one-shot pair code:

@@ -68,7 +68,7 @@ func TestV1AuthOKIsByteIdentical(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 
 	// Raw read: the assertion is about wire bytes, not decoded structs.
@@ -117,7 +117,7 @@ func TestV2NegotiationAndCaps(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(),
 		Token:     token,
 		Protocols: []int{1, 2},
 	})
@@ -206,7 +206,7 @@ func TestNoMutualVersionRejectedThenRecovers(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(),
 		Token:     token,
 		Protocols: []int{3},
 	})
@@ -216,7 +216,7 @@ func TestNoMutualVersionRejectedThenRecovers(t *testing.T) {
 		t.Fatalf("offer [3]: got %s %s", got.Type, string(got.Payload))
 	}
 
-	retry, _ := protocol.NewEnvelope(protocol.TypeAuth, "2", protocol.AuthPayload{Token: token})
+	retry, _ := protocol.NewEnvelope(protocol.TypeAuth, "2", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, retry)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("v1 retry after bad offer: got %s %s", got.Type, string(got.Payload))
@@ -242,7 +242,7 @@ func TestAuthOKCarriesDisplayName(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	_, raw, err := conn.Read(ctx)
 	if err != nil {
@@ -264,7 +264,7 @@ func TestV2AuthOKCarriesDisplayName(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(),
 		Token:     token,
 		Protocols: []int{1, 2},
 	})
@@ -291,7 +291,7 @@ func TestAuthOKOmitsEmptyDisplayName(t *testing.T) {
 	defer cancel()
 	conn := dialNegotiation(ctx, t, url)
 
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	_, raw, err := conn.Read(ctx)
 	if err != nil {
@@ -343,7 +343,7 @@ func TestPairOKCarriesDisplayName(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close(websocket.StatusNormalClosure, "") })
 
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(),
 		Code: info.Display,
 	})
 	writeEnv(ctx, t, conn, claim)

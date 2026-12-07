@@ -146,7 +146,7 @@ func payloadFixtures(t *testing.T) []payloadFixture {
 	t.Helper()
 	f := &filler{defs: defsOf(t, loadSchema(t))}
 	var out []payloadFixture
-	for _, r := range protocolRoots {
+	for _, r := range slices.Concat(protocolRoots, relayRoots) {
 		rt := reflect.TypeOf(r)
 		name := defName(rt)
 		if !strings.HasSuffix(name, "Payload") {
@@ -176,8 +176,8 @@ func payloadFixtures(t *testing.T) []payloadFixture {
 // equal to what Go marshals now, and each validates on send.
 func TestPayloadFixtures(t *testing.T) {
 	fixtures := payloadFixtures(t)
-	if len(fixtures) != 2*84 {
-		t.Errorf("[PL1] %d payload fixtures; the record counts 84 roots, each filled and zero", len(fixtures))
+	if len(fixtures) != 2*89 {
+		t.Errorf("[PL1] %d payload fixtures; the record counts 89 roots (84 protocol, 5 relay), each filled and zero", len(fixtures))
 	}
 	want := map[string]bool{}
 	for _, fx := range fixtures {

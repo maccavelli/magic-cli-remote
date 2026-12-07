@@ -26,6 +26,7 @@ import '../protocol/pair_uri.dart';
 import '../protocol/picker.dart';
 import '../protocol/transport_policy.dart';
 import '../protocol/wire_frames.dart';
+import '../protocol/wire_gen.dart' show wireSchemaRev, wireSchemaSha256;
 import '../protocol/wire_validation.dart';
 import 'client_identity.dart';
 import 'jws.dart';
@@ -448,6 +449,14 @@ Duration opTimeoutFor(String type) {
   }
 }
 
+/// The schema this build was generated from, sent in every `auth` and
+/// `pair.claim` so the daemon can refuse a build of another schema (0251 P9,
+/// AD117, row VM1).
+const Map<String, Object> _wireOffer = {
+  'rev': wireSchemaRev,
+  'schema_sha256': wireSchemaSha256,
+};
+
 class McremoteClient with CodexThreadsClient, CodexExecutionClient {
   McremoteClient({
     SettingsStore? settings,
@@ -617,6 +626,11 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
   /// a fresh count.
   int _handshakeFailures = 0;
   static const int _maxHandshakeFailures = 6;
+
+  /// How many times the relay refused this dial episode's `join` with
+  /// `bad_payload` (0251 P8a, RL6). The first is retried; the second is
+  /// permanent. A `join_ok` and a connect the user starts reset it.
+  int _relayJoinRefusals = 0;
 
   /// When true, socket onDone/onError must not schedule another reconnect
   /// (we are tearing down intentionally to open a new socket).
@@ -1224,14 +1238,28 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
         _episodeDeadline?.difference(DateTime.now()) ?? kDialEpisodeBudget;
     final timeouts = relayLegTimeouts(remaining);
     final dialEpoch = _connectEpoch;
-    final transport = await RelayTransport.open(
-      relayBase: effectiveRelayUrl,
-      hostId: hostId,
-      timeout: timeouts.join,
-      // A dial superseded mid-join (park, sign-out, newer attempt) must
-      // self-abort instead of stranding a half-built bridge (0068 P5/T1).
-      cancelled: () => _staleAttempt(dialEpoch),
-    );
+    final RelayTransport transport;
+    try {
+      transport = await RelayTransport.open(
+        relayBase: effectiveRelayUrl,
+        hostId: hostId,
+        timeout: timeouts.join,
+        // A dial superseded mid-join (park, sign-out, newer attempt) must
+        // self-abort instead of stranding a half-built bridge (0068 P5/T1).
+        cancelled: () => _staleAttempt(dialEpoch),
+      );
+    } on McException catch (e) {
+      if (e.code != 'bad_payload') rethrow;
+      // The relay refused our own `join` frame: retry once, then stop (RL6).
+      if (++_relayJoinRefusals < 2) rethrow;
+      throw McException(
+        e.message,
+        code: e.code,
+        permanent: true,
+        retryAfterMs: e.retryAfterMs,
+      );
+    }
+    _relayJoinRefusals = 0; // join_ok: a new episode (RL6)
     final ClientIdentity identity;
     try {
       identity = await _ensureIdentity();
@@ -1885,6 +1913,8 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
       // every app switch.
       _reconnectAttempt = 0;
       _handshakeFailures = 0;
+      _relayJoinRefusals =
+          0; // a connect the user starts is a new episode (RL6)
     }
     _reconnectInFlight = false;
     lastErrorCode = null;
@@ -1935,6 +1965,7 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectInFlight = false;
+    _relayJoinRefusals = 0; // a claim is always the user's (RL6)
     final epoch = ++_connectEpoch;
     await _teardownSocket(suppressReconnect: true);
 
@@ -2051,6 +2082,7 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
           if (name != null && name.isNotEmpty) 'name': name,
           'protocols': kSupportedProtocols,
           'codex_surface_version': kCodexSurfaceVersion,
+          'wire': _wireOffer,
         },
         timeout: const Duration(seconds: 20),
       );
@@ -2277,6 +2309,7 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
           'token': token,
           'protocols': kSupportedProtocols,
           'codex_surface_version': kCodexSurfaceVersion,
+          'wire': _wireOffer,
           // Resume fast path (MADR 0068 D4): claim the last handled seqs
           // when a token is still within its window. Failure is harmless —
           // the daemon answers resume_failed and auth still succeeds.

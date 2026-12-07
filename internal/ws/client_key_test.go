@@ -135,7 +135,7 @@ func TestWSClientKeyEnrolAndAuth(t *testing.T) {
 
 	// pair.claim over the connection presenting the client key.
 	conn := dialWSS(ctx, t, ts, &cert)
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Code: code.Display})
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(), Code: code.Display})
 	writeEnv(ctx, t, conn, claim)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypePairOK {
@@ -163,7 +163,7 @@ func TestWSClientKeyEnrolAndAuth(t *testing.T) {
 
 	authWith := func(t *testing.T, cert *tls.Certificate) protocol.Envelope {
 		conn := dialWSS(ctx, t, ts, cert)
-		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Token: ok.Token})
+		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Wire: stamp(), Token: ok.Token})
 		writeEnv(ctx, t, conn, env)
 		return readEnv(ctx, t, conn)
 	}
@@ -204,7 +204,7 @@ func TestWSPairClaimRevokesSameClientKeyTwin(t *testing.T) {
 			t.Fatal(err)
 		}
 		conn := dialWSS(ctx, t, ts, &cert)
-		claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Code: code.Display})
+		claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(), Code: code.Display})
 		writeEnv(ctx, t, conn, claim)
 		got := readEnv(ctx, t, conn)
 		if got.Type != protocol.TypePairOK {
@@ -252,7 +252,7 @@ func TestWSClientKeyEnforcementOff(t *testing.T) {
 
 	// Dial presenting no client certificate at all.
 	conn := dialWSS(ctx, t, ts, nil)
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, env)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthOK {
@@ -282,7 +282,7 @@ func TestWSClientKeySPKIBackfill(t *testing.T) {
 
 	authWith := func(t *testing.T) protocol.Envelope {
 		conn := dialWSS(ctx, t, ts, &cert)
-		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Token: token})
+		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Wire: stamp(), Token: token})
 		writeEnv(ctx, t, conn, env)
 		return readEnv(ctx, t, conn)
 	}
@@ -431,7 +431,7 @@ func TestWSClientKeyRejectionLogged(t *testing.T) {
 
 	certA, fpA := genClientCert(t)
 	conn := dialWSS(ctx, t, ts, &certA)
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Code: code.Display})
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(), Code: code.Display})
 	writeEnv(ctx, t, conn, claim)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypePairOK {
@@ -444,7 +444,7 @@ func TestWSClientKeyRejectionLogged(t *testing.T) {
 
 	authWith := func(t *testing.T, cert *tls.Certificate) protocol.Envelope {
 		conn := dialWSS(ctx, t, ts, cert)
-		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Token: ok.Token})
+		env, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Wire: stamp(), Token: ok.Token})
 		writeEnv(ctx, t, conn, env)
 		return readEnv(ctx, t, conn)
 	}

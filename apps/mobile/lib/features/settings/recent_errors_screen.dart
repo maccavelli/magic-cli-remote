@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/diagnostics/error_recorder.dart';
+import '../../data/protocol/wire_gen.dart' show wireSchemaRev, wireSchemaSha256;
 import '../../state/app_providers.dart';
 import '../../theme/celestial.dart';
 import '../../theme/top_notification.dart';
@@ -106,6 +107,21 @@ class _RecentErrorsScreenState extends ConsumerState<RecentErrorsScreen> {
     );
   }
 
+  /// The schema revision and hash prefix of each side, in every build (0251
+  /// ND1, AD105): the phone's own, and the host's from the last v2 connect's
+  /// `caps.wire`, or "host unknown" before one.
+  String _versionLine() {
+    String side(int rev, String hash) =>
+        'rev $rev (${hash.substring(0, hash.length < 8 ? hash.length : 8)})';
+
+    // ServerCaps.tryParse keeps only a caps whose wire has both fields.
+    final host = ref.read(mcremoteClientProvider).serverCaps?.wire;
+    final hostText = host == null
+        ? 'host unknown'
+        : 'host ${side(host.rev!, host.schemaSha256!)}';
+    return 'Schema: phone ${side(wireSchemaRev, wireSchemaSha256)}, $hostText';
+  }
+
   /// The schema check's one line above [body], when it counted anything
   /// (0251 MADR AD83, row PC1). A release build counts nothing, so the line
   /// shows only in debug and profile builds. It follows the count while the
@@ -121,6 +137,11 @@ class _RecentErrorsScreenState extends ConsumerState<RecentErrorsScreen> {
         final line = validation.summary;
         return Column(
           children: [
+            ListTile(
+              key: const Key('wire-version-line'),
+              leading: const Icon(Icons.compare_arrows),
+              title: Text(_versionLine()),
+            ),
             if (line != null)
               ListTile(
                 key: const Key('wire-violations-line'),

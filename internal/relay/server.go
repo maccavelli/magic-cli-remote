@@ -42,6 +42,10 @@ type Server struct {
 
 	// sweeperCancel stops R18 orphan-pending GC and R39 rate-map prune.
 	sweeperCancel context.CancelFunc
+
+	// refused counts the join-plane frames the schema check refused, bounded
+	// (0251 P8a, AD119).
+	refused refusalCount
 }
 
 type rateWindow struct {
@@ -566,9 +570,12 @@ func (s *Server) handleHost(w http.ResponseWriter, r *http.Request) {
 	// D16: control plane uses a small read limit (not splice MaxMessageBytes).
 	conn.SetReadLimit(int64(ControlReadLimitBytes))
 
-	env, err := readFirstEnv(ctx, conn)
+	env, raw, err := readFirstEnv(ctx, conn)
 	if err != nil {
 		_ = conn.Close(websocket.StatusPolicyViolation, "bad_frame")
+		return
+	}
+	if s.refuseInvalid(ctx, conn, env, raw) {
 		return
 	}
 	if env.Type != TypeRegister {
@@ -685,9 +692,12 @@ func (s *Server) handlePhone(w http.ResponseWriter, r *http.Request) {
 	// D16 extended (0115 F2): control limit until join_ok; splice raises it.
 	conn.SetReadLimit(int64(ControlReadLimitBytes))
 
-	env, err := readFirstEnv(ctx, conn)
+	env, raw, err := readFirstEnv(ctx, conn)
 	if err != nil {
 		_ = conn.Close(websocket.StatusPolicyViolation, "bad_frame")
+		return
+	}
+	if s.refuseInvalid(ctx, conn, env, raw) {
 		return
 	}
 	if env.Type != TypeJoin {
@@ -817,9 +827,12 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	// D16 extended (0115 F2): control limit until tunnel_ok; splice raises it.
 	conn.SetReadLimit(int64(ControlReadLimitBytes))
 
-	env, err := readFirstEnv(ctx, conn)
+	env, raw, err := readFirstEnv(ctx, conn)
 	if err != nil {
 		_ = conn.Close(websocket.StatusPolicyViolation, "bad_frame")
+		return
+	}
+	if s.refuseInvalid(ctx, conn, env, raw) {
 		return
 	}
 	if env.Type != TypeTunnel {
@@ -1005,10 +1018,10 @@ func splice(ctx context.Context, a, b *websocket.Conn, opts spliceOptions, log *
 // readFirstEnv bounds the first control envelope after an upgrade with
 // firstEnvelopeTimeout (MADR 0068 P1). Later reads on join/register planes
 // keep their own lifecycles.
-func readFirstEnv(ctx context.Context, c *websocket.Conn) (Envelope, error) {
+func readFirstEnv(ctx context.Context, c *websocket.Conn) (Envelope, []byte, error) {
 	rctx, cancel := context.WithTimeout(ctx, firstEnvelopeTimeout())
 	defer cancel()
-	return ReadEnvelope(rctx, c)
+	return ReadEnvelopeRaw(rctx, c)
 }
 
 func writeErr(ctx context.Context, c *websocket.Conn, id, code, msg string) error {

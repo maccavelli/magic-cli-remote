@@ -340,8 +340,8 @@ denies transport access rather than merely a bearer secret.
 
 | type | payload | response |
 |------|---------|----------|
-| `auth` | `{ "token" }` | `auth_ok` / `auth_error` |
-| `pair.claim` | `{ "code", "name?" }` | `pair_ok` / `pair_error` |
+| `auth` | `{ "token", "wire" }` | `auth_ok` / `auth_error` |
+| `pair.claim` | `{ "code", "name?", "wire" }` | `pair_ok` / `pair_error` |
 | `session.create` | `{ "provider", "name?", "cwd?", "model?", "thinking_level?", "permission_profile_id?", "approvals_reviewer?", "agent?", "agent_session_id?", "session_id?" }` | `session.created` |
 | `session.list` | `{}` | `session.list_result` |
 | `session.close` | `{ "session_id" }` | `ok` / `error` |
@@ -1103,6 +1103,7 @@ Codes that belong to one operation are described with it rather than here:
 |---|---|
 | `bad_json` | The frame is not a decodable JSON envelope. The only code returned with an empty request `id`, because the id could not be parsed either. |
 | `bad_version` | Envelope `v` is not the supported protocol version. |
+| `version_mismatch` | An `auth` or `pair.claim` whose `wire.schema_sha256` is not the daemon's, or whose `wire` is absent, undecodable or invalid (`schema_sha256` not 64 lower-case hex digits, or `rev` below 1). Answered whatever protocol versions are offered, after `bad_version` and before the token check or the pairing code is spent, and it is no failed-auth strike. The message is `version mismatch: phone schema rev <n> (<8 hex>), host rev <m> (<8 hex>); update <the phone\|the host\|both>`; an absent or unusable `wire` reads `none` and names the phone. Permanent: the phone stops reconnecting. |
 | `unauthorized` | Any request other than `auth` / `pair.claim` before the socket authenticated. |
 | `unknown_type` | Envelope `type` the daemon does not handle. |
 | `bad_payload` | Undecodable payload, a missing required id, or an oversize field (`cwd`, `model`, `thinking_level`, `permission_profile_id`, `approvals_reviewer`, `agent`, `agent_session_id`, or a `name` on rename). `session.create` truncates an oversize `name` to 256 bytes instead. |

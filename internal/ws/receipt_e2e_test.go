@@ -192,7 +192,7 @@ func TestReceiptEndToEndOverRealWS(t *testing.T) {
 	}
 	conn := dialWSS(ctx, t, ts, &cert)
 
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Code: code.Display})
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(), Code: code.Display})
 	writeEnv(ctx, t, conn, claim)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypePairOK {

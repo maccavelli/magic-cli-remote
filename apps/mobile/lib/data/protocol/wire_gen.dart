@@ -493,6 +493,13 @@ Map<String, T?>? _mapN<T extends Object>(
     ? {for (final MapEntry(:key, :value) in v.entries) key: read(value)}
     : null;
 
+/// The schema's revision: the integer ending its `$id` (AD98, row NR1).
+const int wireSchemaRev = 1;
+
+/// SHA-256 of the schema file with CRLF read as LF, in lower-case hex (AD98, row NR1).
+const String wireSchemaSha256 =
+    '6d9d24be586e7e2cd16764f57c293bafa8f17cf5e25fa3d82dd57f790a389992';
+
 /// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
 const wireOps = <String, String>{
   'agent_notice': 'point',
@@ -671,6 +678,11 @@ const wirePayloadReaders = <String, WireValue? Function(Object?)>{
   'protocol.WorkspaceSearchPayload': WireWorkspaceSearchPayload.fromWire,
   'protocol.WorkspaceSearchResultPayload':
       WireWorkspaceSearchResultPayload.fromWire,
+  'relay.ErrorPayload': WireRelayErrorPayload.fromWire,
+  'relay.JoinPayload': WireRelayJoinPayload.fromWire,
+  'relay.RegisterPayload': WireRelayRegisterPayload.fromWire,
+  'relay.SessionPayload': WireRelaySessionPayload.fromWire,
+  'relay.TunnelPayload': WireRelayTunnelPayload.fromWire,
 };
 
 /// Each envelope type's payload def (`x-mcr-request`; AD81, AD85, AD86).
@@ -888,6 +900,7 @@ abstract final class WireErrorPayloadCode {
   static const unknownType = 'unknown_type';
   static const unsupported = 'unsupported';
   static const unsupportedBackend = 'unsupported_backend';
+  static const versionMismatch = 'version_mismatch';
   static const workspaceFailed = 'workspace_failed';
   static const all = <String>[
     agentSessionsListFailed,
@@ -983,6 +996,7 @@ abstract final class WireErrorPayloadCode {
     unknownType,
     unsupported,
     unsupportedBackend,
+    versionMismatch,
     workspaceFailed,
   ];
 }
@@ -1011,6 +1025,35 @@ abstract final class WirePlanEntryStatus {
   static const inProgress = 'in_progress';
   static const completed = 'completed';
   static const all = <String>[pending, inProgress, completed];
+}
+
+/// The values the schema lists for `type`. The enum is open: a value outside
+/// them is kept as received (AD66).
+abstract final class WireRelayEnvelopeType {
+  static const dial = 'dial';
+  static const error = 'error';
+  static const join = 'join';
+  static const joinError = 'join_error';
+  static const joinOk = 'join_ok';
+  static const register = 'register';
+  static const registerError = 'register_error';
+  static const registerOk = 'register_ok';
+  static const tunnel = 'tunnel';
+  static const tunnelError = 'tunnel_error';
+  static const tunnelOk = 'tunnel_ok';
+  static const all = <String>[
+    dial,
+    error,
+    join,
+    joinError,
+    joinOk,
+    register,
+    registerError,
+    registerOk,
+    tunnel,
+    tunnelError,
+    tunnelOk,
+  ];
 }
 
 /// The values the schema lists for `status`. The enum is open: a value outside
@@ -2491,6 +2534,7 @@ final class WireAuthPayload implements WireValue {
     this.protocols,
     this.resume,
     this.resumeWindowMs,
+    this.wire,
   });
 
   /// Reads a decoded object; null when [v] is not one.
@@ -2503,6 +2547,7 @@ final class WireAuthPayload implements WireValue {
       protocols: _list(m['protocols'], (v) => _int(v)),
       resume: WireAuthResumePayload.fromWire(m['resume']),
       resumeWindowMs: _int(m['resume_window_ms']),
+      wire: WireSchemaStamp.fromWire(m['wire']),
     );
   }
 
@@ -2516,6 +2561,8 @@ final class WireAuthPayload implements WireValue {
 
   final int? resumeWindowMs;
 
+  final WireSchemaStamp? wire;
+
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
   @override
   Map<String, Object?> toWire() => <String, Object?>{
@@ -2527,6 +2574,10 @@ final class WireAuthPayload implements WireValue {
     },
     'resume': ?resume?.toWire(),
     'resume_window_ms': ?resumeWindowMs,
+    'wire': switch (wire) {
+      final v? => v.toWire(),
+      null => const WireSchemaStamp().toWire(),
+    },
   };
 }
 
@@ -2578,6 +2629,7 @@ final class WireCaps implements WireValue {
     this.providerAuth,
     this.providerAuthTransactions,
     this.codexSurface,
+    this.wire,
   });
 
   /// Reads a decoded object; null when [v] is not one.
@@ -2599,6 +2651,7 @@ final class WireCaps implements WireValue {
       providerAuth: _bool(m['provider_auth']),
       providerAuthTransactions: _bool(m['provider_auth_transactions']),
       codexSurface: WireCodexSurfaceCaps.fromWire(m['codex_surface']),
+      wire: WireSchemaStamp.fromWire(m['wire']),
     );
   }
 
@@ -2630,6 +2683,8 @@ final class WireCaps implements WireValue {
 
   final WireCodexSurfaceCaps? codexSurface;
 
+  final WireSchemaStamp? wire;
+
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
   @override
   Map<String, Object?> toWire() => <String, Object?>{
@@ -2647,6 +2702,10 @@ final class WireCaps implements WireValue {
     'provider_auth': ?providerAuth,
     'provider_auth_transactions': ?providerAuthTransactions,
     'codex_surface': ?codexSurface?.toWire(),
+    'wire': switch (wire) {
+      final v? => v.toWire(),
+      null => const WireSchemaStamp().toWire(),
+    },
   };
 }
 
@@ -3692,6 +3751,7 @@ final class WirePairClaimPayload implements WireValue {
     this.name,
     this.protocols,
     this.codexSurfaceVersion,
+    this.wire,
   });
 
   /// Reads a decoded object; null when [v] is not one.
@@ -3703,6 +3763,7 @@ final class WirePairClaimPayload implements WireValue {
       name: _str(m['name']),
       protocols: _list(m['protocols'], (v) => _int(v)),
       codexSurfaceVersion: _int(m['codex_surface_version']),
+      wire: WireSchemaStamp.fromWire(m['wire']),
     );
   }
 
@@ -3714,6 +3775,8 @@ final class WirePairClaimPayload implements WireValue {
 
   final int? codexSurfaceVersion;
 
+  final WireSchemaStamp? wire;
+
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
   @override
   Map<String, Object?> toWire() => <String, Object?>{
@@ -3724,6 +3787,10 @@ final class WirePairClaimPayload implements WireValue {
       null => null,
     },
     'codex_surface_version': ?codexSurfaceVersion,
+    'wire': switch (wire) {
+      final v? => v.toWire(),
+      null => const WireSchemaStamp().toWire(),
+    },
   };
 }
 
@@ -4260,6 +4327,34 @@ final class WireResumedPayload implements WireValue {
       },
       null => null,
     },
+  };
+}
+
+/// The schema a peer was built from: the integer revision ending the schema's
+/// $id, and the SHA-256 of the schema file in lower-case hex. The daemon
+/// compares the hash and shows both sides when they differ (0251 AD98, AD117).
+final class WireSchemaStamp implements WireValue {
+  const WireSchemaStamp({this.rev, this.schemaSha256});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireSchemaStamp? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireSchemaStamp(
+      rev: _int(m['rev']),
+      schemaSha256: _str(m['schema_sha256']),
+    );
+  }
+
+  final int? rev;
+
+  final String? schemaSha256;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'rev': rev ?? 0,
+    'schema_sha256': schemaSha256 ?? '',
   };
 }
 
@@ -6713,6 +6808,190 @@ final class WireStatement implements WireValue {
       final v? => v.toWire(),
       null => const WireChainLink().toWire(),
     },
+  };
+}
+
+/// The join-plane wrapper mcrelay, the host and the phone's join frame share,
+/// before the splice (0251 P8a, AD46). Its type enum is closed.
+final class WireRelayEnvelope implements WireValue {
+  const WireRelayEnvelope({this.v, this.type_, this.id, this.payload});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelayEnvelope? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelayEnvelope(
+      v: _int(m['v']),
+      type_: _str(m['type']),
+      id: _str(m['id']),
+      payload: _raw(m, 'payload'),
+    );
+  }
+
+  final int? v;
+
+  final String? type_;
+
+  final String? id;
+
+  final Object? payload;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'v': v ?? 0,
+    'type': type_ ?? '',
+    'id': ?id,
+    'payload': ?payload,
+  };
+}
+
+/// A typed join-plane error.
+final class WireRelayErrorPayload implements WireValue {
+  const WireRelayErrorPayload({this.message, this.code, this.retryAfterMs});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelayErrorPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelayErrorPayload(
+      message: _str(m['message']),
+      code: _str(m['code']),
+      retryAfterMs: _int(m['retry_after_ms']),
+    );
+  }
+
+  final String? message;
+
+  final String? code;
+
+  final int? retryAfterMs;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'message': message ?? '',
+    'code': ?code,
+    'retry_after_ms': ?retryAfterMs,
+  };
+}
+
+/// A phone's join on /v1/phone.
+final class WireRelayJoinPayload implements WireValue {
+  const WireRelayJoinPayload({this.hostId});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelayJoinPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelayJoinPayload(hostId: _str(m['host_id']));
+  }
+
+  final String? hostId;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{'host_id': hostId ?? ''};
+}
+
+/// A host's register on /v1/host. secret is the long-lived registration secret:
+/// it is never logged or echoed in a refusal.
+final class WireRelayRegisterPayload implements WireValue {
+  const WireRelayRegisterPayload({this.hostId, this.secret});
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelayRegisterPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelayRegisterPayload(
+      hostId: _str(m['host_id']),
+      secret: _str(m['secret']),
+    );
+  }
+
+  final String? hostId;
+
+  final String? secret;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'host_id': hostId ?? '',
+    'secret': secret ?? '',
+  };
+}
+
+/// A session id after join or dial; tunnel_token is the single-use claim for
+/// /v1/tunnel.
+final class WireRelaySessionPayload implements WireValue {
+  const WireRelaySessionPayload({
+    this.sessionId,
+    this.hostId,
+    this.tunnelToken,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelaySessionPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelaySessionPayload(
+      sessionId: _str(m['session_id']),
+      hostId: _str(m['host_id']),
+      tunnelToken: _str(m['tunnel_token']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? hostId;
+
+  final String? tunnelToken;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'host_id': ?hostId,
+    'tunnel_token': ?tunnelToken,
+  };
+}
+
+/// A host's claim of a pending phone session on /v1/tunnel.
+final class WireRelayTunnelPayload implements WireValue {
+  const WireRelayTunnelPayload({
+    this.sessionId,
+    this.hostId,
+    this.token,
+    this.secret,
+  });
+
+  /// Reads a decoded object; null when [v] is not one.
+  static WireRelayTunnelPayload? fromWire(Object? v) {
+    final m = _obj(v);
+    if (m == null) return null;
+    return WireRelayTunnelPayload(
+      sessionId: _str(m['session_id']),
+      hostId: _str(m['host_id']),
+      token: _str(m['token']),
+      secret: _str(m['secret']),
+    );
+  }
+
+  final String? sessionId;
+
+  final String? hostId;
+
+  final String? token;
+
+  final String? secret;
+
+  /// This value in Go's wire form, keys in Go's order (AD63, AD64).
+  @override
+  Map<String, Object?> toWire() => <String, Object?>{
+    'session_id': sessionId ?? '',
+    'host_id': hostId ?? '',
+    'token': ?token,
+    'secret': ?secret,
   };
 }
 
@@ -10445,6 +10724,7 @@ const _wireDefCheckers = <String, void Function(_WireChecker, String, Object?)>{
   'protocol.ReceiptsListResultPayload': _checkProtocolReceiptsListResultPayload,
   'protocol.ResumeCaps': _checkProtocolResumeCaps,
   'protocol.ResumedPayload': _checkProtocolResumedPayload,
+  'protocol.SchemaStamp': _checkProtocolSchemaStamp,
   'protocol.SeqBoundsPayload': _checkProtocolSeqBoundsPayload,
   'protocol.SessionCreatePayload': _checkProtocolSessionCreatePayload,
   'protocol.SessionDiagnosticsResultPayload':
@@ -10521,6 +10801,12 @@ const _wireDefCheckers = <String, void Function(_WireChecker, String, Object?)>{
   'receipt.ChainLink': _checkReceiptChainLink,
   'receipt.ResourceDescriptor': _checkReceiptResourceDescriptor,
   'receipt.Statement': _checkReceiptStatement,
+  'relay.Envelope': _checkRelayEnvelope,
+  'relay.ErrorPayload': _checkRelayErrorPayload,
+  'relay.JoinPayload': _checkRelayJoinPayload,
+  'relay.RegisterPayload': _checkRelayRegisterPayload,
+  'relay.SessionPayload': _checkRelaySessionPayload,
+  'relay.TunnelPayload': _checkRelayTunnelPayload,
   'request.Empty': _checkRequestEmpty,
   'session.Meta': _checkSessionMeta,
   'session.ReceiptEntry': _checkSessionReceiptEntry,
@@ -11825,6 +12111,7 @@ void _checkProtocolAuthOKPayload(_WireChecker c, String p, Object? v) {
 void _checkProtocolAuthPayload(_WireChecker c, String p, Object? v) {
   final m = c.object(p, v);
   if (m == null) return;
+  c.required(p, m, const ['wire']);
   for (final k in _goSortedKeys(m)) {
     final x = m[k];
     final q = c.at(p, k);
@@ -11847,6 +12134,8 @@ void _checkProtocolAuthPayload(_WireChecker c, String p, Object? v) {
         c.integer(q, x);
       case 'token':
         c.str(q, x);
+      case 'wire':
+        _checkProtocolSchemaStamp(c, q, x);
       default:
         c.unknown(p, k);
     }
@@ -11882,6 +12171,7 @@ void _checkProtocolAuthResumePayload(_WireChecker c, String p, Object? v) {
 void _checkProtocolCaps(_WireChecker c, String p, Object? v) {
   final m = c.object(p, v);
   if (m == null) return;
+  c.required(p, m, const ['wire']);
   for (final k in _goSortedKeys(m)) {
     final x = m[k];
     final q = c.at(p, k);
@@ -11912,6 +12202,8 @@ void _checkProtocolCaps(_WireChecker c, String p, Object? v) {
         _checkProtocolResumeCaps(c, q, x);
       case 'tls_resumed':
         c.boolean(q, x);
+      case 'wire':
+        _checkProtocolSchemaStamp(c, q, x);
       case 'ws_ping_resets_deadline':
         c.boolean(q, x);
       default:
@@ -12762,6 +13054,7 @@ void _checkProtocolErrorPayload(_WireChecker c, String p, Object? v) {
               'unknown_type',
               'unsupported',
               'unsupported_backend',
+              'version_mismatch',
               'workspace_failed',
             ]);
           }
@@ -12884,6 +13177,7 @@ void _checkProtocolOAuthCancelPayload(_WireChecker c, String p, Object? v) {
 void _checkProtocolPairClaimPayload(_WireChecker c, String p, Object? v) {
   final m = c.object(p, v);
   if (m == null) return;
+  c.required(p, m, const ['wire']);
   for (final k in _goSortedKeys(m)) {
     final x = m[k];
     final q = c.at(p, k);
@@ -12904,6 +13198,8 @@ void _checkProtocolPairClaimPayload(_WireChecker c, String p, Object? v) {
             }
           }
         }
+      case 'wire':
+        _checkProtocolSchemaStamp(c, q, x);
       default:
         c.unknown(p, k);
     }
@@ -13331,6 +13627,25 @@ void _checkProtocolResumedPayload(_WireChecker c, String p, Object? v) {
             }
           }
         }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks protocol.SchemaStamp.
+void _checkProtocolSchemaStamp(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['rev', 'schema_sha256']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'rev':
+        c.integer(q, x);
+      case 'schema_sha256':
+        c.str(q, x);
       default:
         c.unknown(p, k);
     }
@@ -15061,6 +15376,147 @@ void _checkReceiptStatement(_WireChecker c, String p, Object? v) {
             }
           }
         }
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.Envelope.
+void _checkRelayEnvelope(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['type', 'v']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'id':
+        c.str(q, x);
+      case 'payload':
+        break;
+      case 'type':
+        {
+          final s = c.str(q, x);
+          if (s != null) {
+            c.enumOf(q, s, false, const [
+              'dial',
+              'error',
+              'join',
+              'join_error',
+              'join_ok',
+              'register',
+              'register_error',
+              'register_ok',
+              'tunnel',
+              'tunnel_error',
+              'tunnel_ok',
+            ]);
+          }
+        }
+      case 'v':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.ErrorPayload.
+void _checkRelayErrorPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['message']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'code':
+        c.str(q, x);
+      case 'message':
+        c.str(q, x);
+      case 'retry_after_ms':
+        c.integer(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.JoinPayload.
+void _checkRelayJoinPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['host_id']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'host_id':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.RegisterPayload.
+void _checkRelayRegisterPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['host_id', 'secret']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'host_id':
+        c.str(q, x);
+      case 'secret':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.SessionPayload.
+void _checkRelaySessionPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['session_id']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'host_id':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'tunnel_token':
+        c.str(q, x);
+      default:
+        c.unknown(p, k);
+    }
+  }
+}
+
+/// Checks relay.TunnelPayload.
+void _checkRelayTunnelPayload(_WireChecker c, String p, Object? v) {
+  final m = c.object(p, v);
+  if (m == null) return;
+  c.required(p, m, const ['host_id', 'session_id']);
+  for (final k in _goSortedKeys(m)) {
+    final x = m[k];
+    final q = c.at(p, k);
+    switch (k) {
+      case 'host_id':
+        c.str(q, x);
+      case 'secret':
+        c.str(q, x);
+      case 'session_id':
+        c.str(q, x);
+      case 'token':
+        c.str(q, x);
       default:
         c.unknown(p, k);
     }

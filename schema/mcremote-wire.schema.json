@@ -1656,15 +1656,22 @@
         },
         "token": {
           "type": "string"
+        },
+        "wire": {
+          "$ref": "#/$defs/protocol.SchemaStamp"
         }
       },
+      "required": [
+        "wire"
+      ],
       "type": "object",
       "x-mcr-order": [
         "token",
         "codex_surface_version",
         "protocols",
         "resume",
-        "resume_window_ms"
+        "resume_window_ms",
+        "wire"
       ],
       "x-mcr-request": [
         "auth"
@@ -1739,10 +1746,16 @@
         "tls_resumed": {
           "type": "boolean"
         },
+        "wire": {
+          "$ref": "#/$defs/protocol.SchemaStamp"
+        },
         "ws_ping_resets_deadline": {
           "type": "boolean"
         }
       },
+      "required": [
+        "wire"
+      ],
       "type": "object",
       "x-mcr-order": [
         "protocol",
@@ -1758,7 +1771,8 @@
         "receipts",
         "provider_auth",
         "provider_auth_transactions",
-        "codex_surface"
+        "codex_surface",
+        "wire"
       ]
     },
     "protocol.ClearCredentialPayload": {
@@ -2704,6 +2718,7 @@
             "unknown_type",
             "unsupported",
             "unsupported_backend",
+            "version_mismatch",
             "workspace_failed"
           ],
           "type": "string",
@@ -2872,14 +2887,21 @@
           },
           "type": "array",
           "x-mcr-omit": "empty"
+        },
+        "wire": {
+          "$ref": "#/$defs/protocol.SchemaStamp"
         }
       },
+      "required": [
+        "wire"
+      ],
       "type": "object",
       "x-mcr-order": [
         "code",
         "name",
         "protocols",
-        "codex_surface_version"
+        "codex_surface_version",
+        "wire"
       ],
       "x-mcr-request": [
         "pair.claim"
@@ -3295,6 +3317,27 @@
       "type": "object",
       "x-mcr-order": [
         "sessions"
+      ]
+    },
+    "protocol.SchemaStamp": {
+      "additionalProperties": false,
+      "description": "The schema a peer was built from: the integer revision ending the schema's $id, and the SHA-256 of the schema file in lower-case hex. The daemon compares the hash and shows both sides when they differ (0251 AD98, AD117).",
+      "properties": {
+        "rev": {
+          "type": "integer"
+        },
+        "schema_sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rev",
+        "schema_sha256"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "rev",
+        "schema_sha256"
       ]
     },
     "protocol.SeqBoundsPayload": {
@@ -5170,6 +5213,171 @@
         "predicateType",
         "predicate",
         "chain"
+      ]
+    },
+    "relay.Envelope": {
+      "additionalProperties": false,
+      "description": "The join-plane wrapper mcrelay, the host and the phone's join frame share, before the splice (0251 P8a, AD46). Its type enum is closed.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "payload": {
+          "x-mcr-omit": "empty",
+          "x-mcr-raw": true
+        },
+        "type": {
+          "enum": [
+            "dial",
+            "error",
+            "join",
+            "join_error",
+            "join_ok",
+            "register",
+            "register_error",
+            "register_ok",
+            "tunnel",
+            "tunnel_error",
+            "tunnel_ok"
+          ],
+          "type": "string",
+          "x-mcr-open": false
+        },
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "v",
+        "type"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "v",
+        "type",
+        "id",
+        "payload"
+      ]
+    },
+    "relay.ErrorPayload": {
+      "additionalProperties": false,
+      "description": "A typed join-plane error.",
+      "properties": {
+        "code": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retry_after_ms": {
+          "type": "integer",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "message",
+        "code",
+        "retry_after_ms"
+      ]
+    },
+    "relay.JoinPayload": {
+      "additionalProperties": false,
+      "description": "A phone's join on /v1/phone.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host_id"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "host_id"
+      ]
+    },
+    "relay.RegisterPayload": {
+      "additionalProperties": false,
+      "description": "A host's register on /v1/host. secret is the long-lived registration secret: it is never logged or echoed in a refusal.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host_id",
+        "secret"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "host_id",
+        "secret"
+      ]
+    },
+    "relay.SessionPayload": {
+      "additionalProperties": false,
+      "description": "A session id after join or dial; tunnel_token is the single-use claim for /v1/tunnel.",
+      "properties": {
+        "host_id": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "tunnel_token": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "host_id",
+        "tunnel_token"
+      ]
+    },
+    "relay.TunnelPayload": {
+      "additionalProperties": false,
+      "description": "A host's claim of a pending phone session on /v1/tunnel.",
+      "properties": {
+        "host_id": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string",
+          "x-mcr-omit": "empty"
+        }
+      },
+      "required": [
+        "session_id",
+        "host_id"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "session_id",
+        "host_id",
+        "token",
+        "secret"
       ]
     },
     "request.Empty": {

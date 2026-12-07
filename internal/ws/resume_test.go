@@ -64,7 +64,7 @@ func newResumeHarness(t *testing.T, window time.Duration) resumeHarness {
 // returns the decoded auth_ok.
 func authV2(ctx context.Context, t *testing.T, conn *websocket.Conn, token string, resume *protocol.AuthResumePayload, windowMS int64) protocol.AuthOKPayload {
 	t.Helper()
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(),
 		Token:          token,
 		Protocols:      []int{1, 2},
 		Resume:         resume,

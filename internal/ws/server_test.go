@@ -77,7 +77,7 @@ func TestWSAuthAndFakeSession(t *testing.T) {
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
 	// auth
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthOK {
@@ -186,7 +186,7 @@ func TestWSCommandsListIncludesCanonicalCommands(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)
@@ -265,7 +265,7 @@ func TestWSModelsList(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)
@@ -350,7 +350,7 @@ func TestWSSessionHistoryReplay(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("want auth_ok got %s", got.Type)
@@ -514,7 +514,7 @@ func TestWSPairClaim(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{
+	claim, _ := protocol.NewEnvelope(protocol.TypePairClaim, "1", protocol.PairClaimPayload{Wire: stamp(),
 		Code: info.Display,
 	})
 	writeEnv(ctx, t, conn, claim)
@@ -591,13 +591,13 @@ func TestWSStickyAuthRejectsSecondDevice(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authA, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: tokA})
+	authA, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: tokA})
 	writeEnv(ctx, t, conn, authA)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("want auth_ok got %s", got.Type)
 	}
 
-	authB, _ := protocol.NewEnvelope(protocol.TypeAuth, "2", protocol.AuthPayload{Token: tokB})
+	authB, _ := protocol.NewEnvelope(protocol.TypeAuth, "2", protocol.AuthPayload{Wire: stamp(), Token: tokB})
 	writeEnv(ctx, t, conn, authB)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthError {
@@ -683,7 +683,7 @@ func TestWSAsyncCreateRateLimited(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "a", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth: %s", got.Type)
@@ -774,7 +774,7 @@ func TestDisconnectDeviceClosesAuthedConn(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	got := readEnv(ctx, t, conn)
 	if got.Type != protocol.TypeAuthOK {
@@ -943,7 +943,7 @@ func TestWSIdleTimeout(t *testing.T) {
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
 
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "1", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("want auth_ok got %s", got.Type)
@@ -1000,7 +1000,7 @@ func TestWSAgentSessionsListIsDirectAndMetadataOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(websocket.StatusNormalClosure, "")
-	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Token: token})
+	authEnv, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(), Token: token})
 	writeEnv(ctx, t, conn, authEnv)
 	if got := readEnv(ctx, t, conn); got.Type != protocol.TypeAuthOK {
 		t.Fatalf("auth response = %s", got.Type)

@@ -447,6 +447,9 @@ func rootTypes() []reflect.Type {
 	for _, r := range protocolRoots {
 		roots = append(roots, reflect.TypeOf(r))
 	}
+	for _, r := range relayRoots {
+		roots = append(roots, reflect.TypeOf(r))
+	}
 	return roots
 }
 

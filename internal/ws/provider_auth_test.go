@@ -109,7 +109,7 @@ func startAuthServer(t *testing.T, protocols []int, provs ...provider.Provider) 
 		ts.Close()
 		t.Fatal(err)
 	}
-	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{
+	env, _ := protocol.NewEnvelope(protocol.TypeAuth, "auth", protocol.AuthPayload{Wire: stamp(),
 		Token:     token,
 		Protocols: protocols,
 	})

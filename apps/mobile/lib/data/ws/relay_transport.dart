@@ -8,8 +8,23 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../protocol/wire_gen.dart'
+    show WireRelayEnvelope, WireRelayJoinPayload, wireEncode;
 import 'link_health.dart';
 import 'mc_exception.dart';
+
+/// The `join` frame the phone sends on mcrelay's `/v1/phone`, built with the
+/// generated encoder (0251 P8a, rows RL4 and RL5). Its bytes are the ones the
+/// phone hand-built before, keys in the same order; the relay validates it
+/// against the schema's `relay.JoinPayload`.
+String relayJoinFrame(String hostId) => wireEncode(
+  WireRelayEnvelope(
+    v: 1,
+    type_: 'join',
+    id: 'join-1',
+    payload: WireRelayJoinPayload(hostId: hostId).toWire(),
+  ).toWire(),
+);
 
 /// Max outer binary frames buffered before the loopback peer accepts
 /// (MADR 0016 R6 / D4). ~64 × typical TLS record keeps memory bounded.
@@ -130,14 +145,7 @@ class RelayTransport {
           permanent: false,
         );
       }
-      outer.sink.add(
-        jsonEncode({
-          'v': 1,
-          'type': 'join',
-          'id': 'join-1',
-          'payload': {'host_id': hostId},
-        }),
-      );
+      outer.sink.add(relayJoinFrame(hostId));
 
       final joinOk = await fanout.stream
           .timeout(timeout)
