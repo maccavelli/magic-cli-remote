@@ -52,6 +52,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ### Fixed
 
+- The phone's grok and kilo device sign-in through gobble ended "gobble printed no device code within 30s" on gobble
+  0.7.0 and later, because the daemon read a line shape those versions no longer print. It now reads gobble's method and
+  step lines, shows the code gobble prints, and ends when gobble has stored the sign-in or fails, with gobble's reason.
+  A key write gobble refuses now says why, where before it said only "exit status 1". See
+  [0179-MADR-gobble-native-acp-provider.md](docs/decisions/0179-MADR-gobble-native-acp-provider.md), amendment A11.
 - A session released to one device no longer reaches other paired devices. Before, its live output, terminal output,
   pending questions and resume state went to every device, and any device could read its history or take it over by
   sending it a prompt or resuming it by its id. Now only the device it was released to sees it; any other device is

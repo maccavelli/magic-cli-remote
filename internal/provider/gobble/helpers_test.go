@@ -22,8 +22,8 @@ import (
 )
 
 // stub is a fake `gobble` binary for the auth CLI: it records each run's argv
-// and stdin under dir, and answers `auth status --json` from dir/status.json
-// with dir/status.code as its exit. Tests never run the host's gobble or touch
+// and stdin under dir, answers `auth status --json` from dir/status.json with
+// dir/status.code as its exit, and prints dir/login.out for `auth login`. Tests never run the host's gobble or touch
 // its store.
 type stub struct {
 	bin, dir string
@@ -62,20 +62,61 @@ printf '%s\n' "$*" >> "$d/argv"
 case "$*" in
   "auth status --json")
     cat "$d/status.json"; exit "$(cat "$d/status.code")" ;;
-  "auth login "*" --api-key - --json"*)
-    cat > "$d/stdin"
-    if [ -f "$d/login.error" ]; then cat "$d/login.error"; exit 1; fi
-    printf '{"event":"saved","provider":"x","type":"api_key"}\n'; exit 0 ;;
+  "auth login "*" --api-key - --json"*|"auth login "*" --method device --json")
+    case "$*" in *"--api-key -"*) cat > "$d/stdin" ;; esac
+    if [ -f "$d/login.out" ]; then cat "$d/login.out"; fi
+    if [ -f "$d/login.stderr" ]; then cat "$d/login.stderr" >&2; fi
+    if [ -f "$d/login.sleep" ]; then exec sleep "$(cat "$d/login.sleep")"; fi
+    if [ -f "$d/login.code" ]; then exit "$(cat "$d/login.code")"; fi
+    exit 0 ;;
   "auth logout "*)
     exit 0 ;;
-  "auth login "*" --method device --json")
-    printf '{"event":"device_code","provider":"x","url":"https://example.invalid/device","code":"ABCD-1234"}\n'
-    printf '{"event":"saved","provider":"x","type":"oauth"}\n'; exit 0 ;;
 esac
 exit 64
 `
 	s.bin = testexec.WriteShellStub(t, filepath.Join(dir, "gobble"), body)
+	s.login(t, strings.Join(captured(t, "device.jsonl"), "\n")+"\n", 0)
 	return s
+}
+
+// login sets what both `auth login` cases print on stdout and exit with
+// (MADR 0179 A11.6). newStub starts it as gobble 0.12.0's captured device
+// sign-in.
+func (s *stub) login(t *testing.T, out string, code int) {
+	t.Helper()
+	s.write(t, "login.out", out)
+	s.write(t, "login.code", strconv.Itoa(code))
+}
+
+// loginStderr sets what both `auth login` cases print on stderr.
+func (s *stub) loginStderr(t *testing.T, text string) { t.Helper(); s.write(t, "login.stderr", text) }
+
+// loginSleep makes the child end its output and sleep for seconds, as a gobble
+// that has said its piece and does not exit.
+func (s *stub) loginSleep(t *testing.T, seconds int) {
+	t.Helper()
+	s.write(t, "login.sleep", strconv.Itoa(seconds))
+}
+
+func (s *stub) write(t *testing.T, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(s.dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// captured is a file of the release capture, testdata/login/<KnownGoodVersion>/
+// (MADR 0179 A11.6), as its lines; an empty file has none.
+func captured(t *testing.T, name string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "login", KnownGoodVersion, name))
+	if err != nil {
+		t.Fatalf("[GF1] the login capture: %v", err)
+	}
+	if len(b) == 0 {
+		return nil
+	}
+	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
 func (s *stub) setStatus(t *testing.T, status string, code int) {

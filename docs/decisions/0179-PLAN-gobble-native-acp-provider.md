@@ -1778,3 +1778,92 @@ registry `Add` or a failed frame write leaves running (`internal/ws/server.go:27
 `:2819-2822`); `clipAuthErr`'s "…" past 300 bytes, which can cut a UTF-8 character (`:3880-3885`; GW2's test pins
 the form as it is); and `error_kind` read from the text by `agenterr`, which the review found "" for gobble's `auth`,
 `expired` and `canceled` kinds.
+
+## P8 — 2026-12-07: MADR A11 built (pass 1), reviewed, and fixed (pass 2)
+
+Branch `master`, built on `9ef916f4` (0217's pin commit `984053b0` plus the records commit). The 0246, 0247 and 0251
+records were committed before the build, so no record of others was in the tree. Nothing is staged by this entry; the coordinator stages, the owner
+commits.
+
+**Re-ground (step 1), at `984053b0`.** Every cited line held: none drifted, so no row's decision changed. gobble-cli's
+`auth.go`, `main.go` and `loginjson_test.go` at `main` (`c7b3bc3`) equal `v0.12.0`'s. go-llmprovider-sdk's `signinflow`
+and `authcontract` are unchanged from `v1.35.0` to `v1.35.2`. `gobble --version` is `0.12.0`. The step 6 search is
+unchanged: only `docs/guides/config.md` names `gobble auth login`.
+
+**Capture (step 2).** The owner ran both commands. `device.jsonl` is a `device_code` method line, `show_code`,
+`waiting`, `done`; `api-key-missing.jsonl` is one `failed` `invalid_request` step with no method line; both `.stderr`
+files are empty. Every occurrence of the raw device URL, then of the raw code, was replaced in each file and in
+`meta.json`; a fixed-string search of the five files finds neither (counts 0), and finds each placeholder; the four raw
+scratch files are deleted and their absence checked. The redact preview is recorded below.
+
+**Red (step 3).** At the base, each row marked red failed on its own `[row]` line; GK1, GK4, GS14, GF2, GW1 and GW2
+passed and took their red from their plants; GS22's file was left out of the base run. GF1 passed at the base, since
+the fixture was already captured; its red was taken with `testdata/login` moved aside (`[GF1] open
+testdata/login/0.12.0/meta.json: no such file or directory`).
+
+**Build (step 4)** in `internal/provider/gobble/auth.go` alone. One finding: cancelling a child that exited 0 and is
+not yet reaped makes `exec.Cmd.Wait` return the context's error, so "the child was cancelled, which does not change a
+child that has exited" (MADR GS13) is false for an exit of 0. The code decides success from `ProcessState.Success()`
+(`exitOK`); the MADR's GS13 carries a dated correction. No row's outcome changed.
+
+**Plants (step 5).** Pass 1: 33 run, 33 caught (`plants: 33 run, 33 caught, 0 not caught`, go-shared `e4deec5`).
+Because a plant must break only its own row's tests under `require_tags`, a test whose failure a neighbour's plant
+also causes carries both rows in its tag (for example `[GS23,GS11]`).
+
+**Deviation, 2026-12-07: six plants differ from the record's plant column.** Reviewer's verdict for each, and the
+pass 2 outcome:
+
+| Row | Pass 1 plant | Verdict | Pass 2 |
+| :--- | :--- | :--- | :--- |
+| GS1 | the URL altered (`"/"` appended) | weaker but acceptable: GS6 covers the step read | kept |
+| GS16 | a `seq > 5` check | faithful in effect (an ordering check) | kept; its stream's no-op replace became a real seq change |
+| GS17 | the status cache kept after `done` | not faithful | the record's own plant run: `done` read as `failed`, caught by GS17 (`wait: ...: failed, want nil at done`); tests that expect nil after `done` carry GS17 in their tag |
+| GS18 | `failed` ignored by `wait` | the record's own plant, not a substitution | kept |
+| GS20 | `done` checked after the exit | faithful | kept |
+| GF1 | `meta.json`'s version edited | faithful | kept (a changed `KnownGoodVersion` fails existing untagged tests, so the record's literal plant cannot be isolated) |
+
+GK3's pass 1 plant (the key matched untrimmed everywhere) was not faithful either. Pass 2 ran the record's own, "matched
+untrimmed, in the message alone", and a new one removing `!holds(line, withheld)` from `failure`'s stderr fallback;
+each is caught by GK3's own test (`[GK3,GS22,GK2]` lines; the stderr one by the case with the key in the stderr line).
+
+**Review (step 8).** One `code-reviewer` pass: no Critical, every row correct, fixtures free of secrets, the Windows
+skip predates this change. The owner: "Fix all, then stage (Recommended)". **Pass 2 (tests and records only; no
+production code changed):**
+
+* GW1: a case for a flow with no lifetime and one past the registry's ceiling. The review expected `expires_in` to be
+  omitted at 0; the registry gives such a flow its default lifetime (`providerauth.DefaultTTL`), so `expires_in` is
+  present and at most that. The test asserts that behaviour.
+* GS20 case 5: the exit error must name `signal: killed` and `context deadline exceeded`, not only `errors.Is`.
+* GF1: `meta.json`'s `replaced` and `exit_codes` statements are asserted.
+* GS15, second case: the stub would sleep 20 s after its output, so a `wait` that does not cancel the child returns
+  late; plant `gs15c-no-cancel-on-scan-error` is caught (`[GS15,GS23] returned after 20.02s: the child was waited out`).
+* Corrections to the MADR: GS13 (the exit-0 child, above) and GW1 (`expires_in` is never omitted: a flow with no
+  lifetime gets the registry's default of 900 s, one past it is clipped to it), each by a dated note in its row.
+* Plants re-run after the changes: 15 run, 15 caught (GS1, GS2, GS6, GS15a, GS15b, GS16, GS18, GS19, GS20, GS21, GF1,
+  GW1, and the new GS17, GK3 and GK3-stderr plants), then the GS15 cancel plant, 1 run, 1 caught.
+* `go test -count=1 ./internal/provider/gobble/ ./internal/ws/` ok on this Mac.
+
+**Gates of pass 1 (test and record changes only since, so not re-run).** `make pre-add-check` on the five files: exit
+0. `run-heavy -- timeout -k 60 5400 make preflight` on this Mac: exit 0, "preflight passed". `run-on-host --need linux
+--race -- make preflight`: exit 0, "preflight passed", no fallback. `run-on-host --need windows -- make ci-windows`:
+exit 0, "ALL SELECTED CHECKS PASSED"; the gobble package is `ok`, and its stub tests skip there for want of a POSIX
+shell (`--- SKIP: TestDeviceAuthReadsGobblesShowCode`, from a `-v` run), as every stub test in the package does. `git
+diff --exit-code` on `go.mod`, `go.sum`, `schema/`, `internal/protocol/`, `testdata/wire-payloads/` and the gobble
+`testdata/wire/`: exit 0.
+
+**P8 build pass 3, 2026-12-07: deviation.** Pass 2 replaced GS15's no-sleep second case (a long line after
+`show_code`, the child exiting 0 on its own) with a sleeping one, which lost the assertion that `wait` returns the scan
+error when the exit is 0. The owner: "Restore the case, then stage (Recommended)". Tests and records only. The
+no-sleep case is back beside the sleeping one, each message saying what it tests; the long line is 65540 bytes and the
+test waits 500 ms after the start, so the whole output fits the pipe and the child has exited 0 before `wait` reads
+(with the earlier 70 KiB line the child was still blocked on its write and was killed, so `exitOK` was false and the
+case could not tell the two orders apart). Plants, via plant.py at `e4deec5` through `run-heavy`: GS15a, GS15b and
+GS15c caught as before, and the new `gs15d-exit-before-scan-error` (`case exitOK: return nil` moved above the
+scan-error case in `wait`'s switch) caught by the restored case (`[GS15] after show_code, the child exits 0: wait err =
+<nil>, want bufio.ErrTooLong even with exit 0`; `plants: 1 run, 1 caught`). `go test -count=1
+./internal/provider/gobble/` ok; the test also passes `-count=8` on this Mac and `-count=3` on the Linux host.
+
+**Redact preview** (2026-12-07, run by the coordinator in this repository): "redact: would edit 0 file(s), 0 path(s)
+need a rename by hand".
+
+**Not done:** the commit and the push; the follow-ups listed under this phase.

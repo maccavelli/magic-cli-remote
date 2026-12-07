@@ -1,0 +1,1 @@
+{"event":"step","provider":"claude","step":{"schema_version":1,"seq":1,"kind":"failed","secret":false,"error":{"kind":"invalid_request","message":"--api-key -: no key was given","retryable":false}}}

@@ -1,0 +1,4 @@
+{"event":"method","provider":"grok","method":{"schema_version":1,"id":"device_code","kind":"device_code","label":"Sign in with xAI (device code)","completion":"device","yields":"oauth_session","client_identity":"vendor_borrowed","refreshable":true,"revocable":true,"slot":"grok"}}
+{"event":"step","provider":"grok","step":{"schema_version":1,"seq":1,"kind":"show_code","url":"https://example.invalid/device","code":"ABCD-1234","expires_at":"2026-12-07T09:20:34.460986-06:00","secret":false}}
+{"event":"step","provider":"grok","step":{"schema_version":1,"seq":2,"kind":"waiting","secret":false}}
+{"event":"step","provider":"grok","step":{"schema_version":1,"seq":3,"kind":"done","secret":false,"yields":"oauth_session"}}

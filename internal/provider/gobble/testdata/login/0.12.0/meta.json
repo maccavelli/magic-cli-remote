@@ -1,0 +1,11 @@
+{
+  "provider": "grok (device sign-in); claude (key write)",
+  "version": "0.12.0",
+  "commands": [
+    "gobble auth login grok --method device --json 2> device.stderr | tee device.jsonl",
+    "gobble auth login claude --api-key - --json < /dev/null > api-key-missing.jsonl 2> api-key-missing.stderr"
+  ],
+  "date": "2026-12-07",
+  "replaced": "every occurrence of the real device URL by https://example.invalid/device, then every occurrence of the real device code by ABCD-1234",
+  "exit_codes": "not captured live: 0 for the sign-in and 2 for the key write, from gobble's fail path (internal/cli/auth.go:226-242) and loginjson_test.go:105-131, :164-187 at v0.12.0"
+}

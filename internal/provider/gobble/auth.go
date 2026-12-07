@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -20,10 +21,28 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
 )
 
-// Names this package repeats (MADR 0131, P4).
+// Names this package repeats (MADR 0131, P4), and the words of gobble's
+// `auth login --json` lines that it reads (MADR 0179 A11): a method line, then
+// a step line for each step of the sign-in. They are authcontract v0.1.0's, which
+// this package may not import (A11.1).
 const (
-	// eventError: the event name of a failed sign-in step.
-	eventError = "error"
+	eventMethod = "method"
+	eventStep   = "step"
+
+	// methodKindDeviceCode is the method kind of a device sign-in, and
+	// authContractSchema the schema version of the method line this daemon reads.
+	methodKindDeviceCode = "device_code"
+	authContractSchema   = 1
+
+	stepShowCode = "show_code"
+	stepWaiting  = "waiting"
+	stepDone     = "done"
+	stepFailed   = "failed"
+	// The steps that ask something of a person, which the phone cannot answer.
+	stepOpenURL = "open_url"
+	stepPaste   = "paste"
+	stepConfirm = "confirm"
+	stepForm    = "form"
 )
 
 // Phone provider-auth through gobble's own CLI (MADR 0179 D3, A4): gobble's
@@ -41,13 +60,18 @@ const statusTTL = 15 * time.Second
 const commandTimeout = 10 * time.Second
 
 // deviceCodeScanTimeout bounds the wait for `gobble auth login --method
-// device` to print its device_code event (MADR 0179 A9.3), as the other device
-// flows bound theirs (grok, codex: 30 s). A variable only so a test can shorten
-// it.
+// device` to print its show_code step (MADR 0179 A9.3, A11), as the other
+// device flows bound theirs (grok, codex: 30 s). A variable only so a test can
+// shorten it.
 var deviceCodeScanTimeout = 30 * time.Second
 
 // errNoDeviceCode is the cause of a start that gave no device code in time.
 var errNoDeviceCode = errors.New("gobble printed no device code")
+
+// errNoSteps is scanDeviceCode's end of the output with no show_code and no
+// terminal step; startDeviceAuth turns it into E-nocode once the child is
+// gone and its stderr known.
+var errNoSteps = errors.New("the sign-in ended before it showed a device code")
 
 // The method id suffixes, after the upstream id (as grok's catalog has them).
 const (
@@ -109,14 +133,79 @@ type statusReport struct {
 	} `json:"error"`
 }
 
-// loginEvent is one line of `gobble auth login --json`: device_code,
-// browser_url, saved or error.
-type loginEvent struct {
-	Event   string `json:"event"`
-	URL     string `json:"url"`
-	Code    string `json:"code"`
-	Expires string `json:"expires"`
+// loginLine is one line of `gobble auth login --json` (MADR 0179 A11.1): a
+// `method` line or a `step` line, with only the members this package reads.
+// The `device_code`, `saved` and `error` events of gobble before v0.7.0 are
+// not read (A11.4).
+type loginLine struct {
+	Event  string       `json:"event"`
+	Method *loginMethod `json:"method"`
+	Step   *loginStep   `json:"step"`
+}
+
+type loginMethod struct {
+	SchemaVersion int    `json:"schema_version"`
+	Kind          string `json:"kind"`
+}
+
+type loginStep struct {
+	Kind      string        `json:"kind"`
+	URL       string        `json:"url"`
+	Code      string        `json:"code"`
+	ExpiresAt string        `json:"expires_at"`
+	Error     *loginFailure `json:"error"`
+}
+
+type loginFailure struct {
+	Kind    string `json:"kind"`
 	Message string `json:"message"`
+}
+
+// holds is whether s holds any of values, each trimmed; a value that is empty
+// once trimmed holds nothing.
+func holds(s string, values []string) bool {
+	for _, v := range values {
+		if v = strings.TrimSpace(v); v != "" && strings.Contains(s, v) {
+			return true
+		}
+	}
+	return false
+}
+
+// failedError is E-failed (MADR 0179, A11's texts): gobble's kind and message,
+// "failed" when the kind is empty, and the message left out when it is empty or
+// holds a withheld value: the key of a key write, or the URL or code a device
+// sign-in showed. The caller prefixes "gobble auth login <id>: ".
+func failedError(kind, message string, withheld ...string) error {
+	if kind == "" {
+		kind = "failed"
+	}
+	if message == "" || holds(message, withheld) {
+		return errors.New(kind)
+	}
+	return fmt.Errorf("%s: %s", kind, message)
+}
+
+// refusedError is E-refused: a device sign-in this daemon will not drive,
+// `what` naming why. It never quotes a step.
+func refusedError(what string) error {
+	return errors.New("gobble's device sign-in " + what)
+}
+
+// noCodeError is E-nocode: the sign-in ended before it showed a device code,
+// with stderr's last line, else the exit error, when the child did not exit 0.
+func noCodeError(stderr []byte, exitErr error, exitOK bool) error {
+	const text = "gobble's sign-in ended before it showed a device code"
+	if exitOK {
+		return errors.New(text)
+	}
+	if line := lastLine(stderr); line != "" {
+		return errors.New(text + ": " + line)
+	}
+	if exitErr != nil {
+		return fmt.Errorf("%s: %w", text, exitErr)
+	}
+	return errors.New(text)
 }
 
 // auth runs gobble's auth CLI for one provider instance.
@@ -295,17 +384,25 @@ func lookup(id string) (acpext.AuthProvider, bool) {
 	return acpext.AuthProvider{}, false
 }
 
-// failure is a failed login's message: its error event's, else its stderr's
-// last line. It never holds the key, which only ever went to stdin.
-func failure(stdout, stderr []byte, err error) error {
+// failure is a failed login's error (MADR 0179 A11.3): E-failed from the last
+// failed step on stdout, else stderr's last line, else the exit error. A
+// withheld value (the key, trimmed, when not empty) is never in the result:
+// not in the message, and not in the stderr line, which is then left out.
+func failure(stdout, stderr []byte, err error, withheld ...string) error {
+	var last *loginFailure
 	sc := bufio.NewScanner(bytes.NewReader(stdout))
 	for sc.Scan() {
-		var ev loginEvent
-		if json.Unmarshal(sc.Bytes(), &ev) == nil && ev.Event == eventError && ev.Message != "" {
-			return errors.New(ev.Message)
+		var ln loginLine
+		if json.Unmarshal(sc.Bytes(), &ln) == nil && ln.Event == eventStep && ln.Step != nil && ln.Step.Kind == stepFailed {
+			if last = ln.Step.Error; last == nil {
+				last = &loginFailure{}
+			}
 		}
 	}
-	if line := lastLine(stderr); line != "" {
+	if last != nil {
+		return failedError(last.Kind, last.Message, withheld...)
+	}
+	if line := lastLine(stderr); line != "" && !holds(line, withheld) {
 		return fmt.Errorf("%s: %w", line, err)
 	}
 	return err
@@ -337,7 +434,7 @@ func (a *auth) setCredential(ctx context.Context, upstreamID, methodID, secret s
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	defer a.drop()
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("gobble auth login %s: %w", upstreamID, failure(stdout.Bytes(), stderr.Bytes(), err))
+		return fmt.Errorf("gobble auth login %s: %w", upstreamID, failure(stdout.Bytes(), stderr.Bytes(), err, secret))
 	}
 	return nil
 }
@@ -359,9 +456,10 @@ func (a *auth) clearCredential(ctx context.Context, upstreamID, _ string) error 
 	return nil
 }
 
-// startDeviceAuth runs `gobble auth login <id> --method device --json`: its
-// device_code event is the phone's DeviceFlow, and wait follows the sign-in
-// to its saved or error event (D3).
+// startDeviceAuth runs `gobble auth login <id> --method device --json`: the
+// first valid show_code step after its method line is the phone's DeviceFlow,
+// and wait follows the sign-in to its done or failed step or the exit (MADR 0179
+// D3, A11).
 func (a *auth) startDeviceAuth(ctx context.Context, bin, upstreamID, methodID string, _ map[string]string) (provider.DeviceFlow, func(context.Context) error, error) {
 	if _, ok := lookup(upstreamID); !ok {
 		return provider.DeviceFlow{}, nil, fmt.Errorf("gobble has no upstream %q", upstreamID)
@@ -387,54 +485,92 @@ func (a *auth) startDeviceAuth(ctx context.Context, bin, upstreamID, methodID st
 		return provider.DeviceFlow{}, nil, fmt.Errorf("gobble auth login %s: %w", upstreamID, err)
 	}
 	events := bufio.NewScanner(stdout)
+	// exitOK is whether the child itself exited 0: a child cancelled after it
+	// exited 0 still has a context error from Wait.
+	var exitOK bool
 	end := func() error {
 		_, _ = io.Copy(io.Discard, stdout)
 		err := cmd.Wait()
+		exitOK = cmd.ProcessState != nil && cmd.ProcessState.Success()
 		cancel()
 		a.drop()
 		return err
 	}
+	wrap := func(err error) error { return fmt.Errorf("gobble auth login %s: %w", upstreamID, err) }
 
 	flow, firstErr := firstDeviceCode(events, deviceCodeScanTimeout)
 	if firstErr != nil {
-		if errors.Is(firstErr, errNoDeviceCode) {
-			// Silent past the bound: end the child, or end's wait for it
-			// would hold this call as long as the child lives (MADR 0179
-			// A9.3).
-			cancel()
+		// Any error from the start's read ends the child, or end's wait for it
+		// would hold this call as long as the child lives (MADR 0179 A9.3,
+		// A11.7).
+		cancel()
+		exitErr := end()
+		if errors.Is(firstErr, errNoSteps) {
+			firstErr = noCodeError(stderr.Bytes(), exitErr, exitOK)
 		}
-		_ = end()
-		return provider.DeviceFlow{}, nil, fmt.Errorf("gobble auth login %s: %w", upstreamID, firstErr)
+		return provider.DeviceFlow{}, nil, wrap(firstErr)
 	}
 	wait := func(wctx context.Context) error {
 		stop := context.AfterFunc(wctx, cancel)
 		defer stop()
-		var failed error
+		// A terminal step read decides the result (MADR 0179 A11.8); lines
+		// after it are read and ignored, so the child can finish writing.
+		var terminal *loginStep
+		var refusal error
 		for events.Scan() {
-			var ev loginEvent
-			if json.Unmarshal(events.Bytes(), &ev) == nil && ev.Event == eventError {
-				failed = errors.New(ev.Message)
+			var ln loginLine
+			if json.Unmarshal(events.Bytes(), &ln) != nil || ln.Event != eventStep || ln.Step == nil || terminal != nil || refusal != nil {
+				continue
+			}
+			switch ln.Step.Kind {
+			case stepFailed, stepDone:
+				terminal = ln.Step
+			case stepShowCode:
+				refusal = refusedError("showed a second device code")
+			case stepOpenURL, stepPaste, stepConfirm, stepForm:
+				refusal = refusedError(askedFor(ln.Step.Kind))
+			}
+			if refusal != nil {
+				cancel()
 			}
 		}
-		err := end()
-		switch {
-		case failed != nil:
-			return fmt.Errorf("gobble auth login %s: %w", upstreamID, failed)
-		case wctx.Err() != nil:
-			return wctx.Err()
-		case err != nil:
-			return fmt.Errorf("gobble auth login %s: %w", upstreamID, failure(nil, stderr.Bytes(), err))
+		scanErr := events.Err()
+		if scanErr != nil && terminal == nil && refusal == nil {
+			cancel()
 		}
-		return nil
+		exitErr := end()
+		switch {
+		case terminal != nil && terminal.Kind == stepFailed:
+			f := terminal.Error
+			if f == nil {
+				f = &loginFailure{}
+			}
+			return wrap(failedError(f.Kind, f.Message, flow.VerificationURI, flow.UserCode))
+		case terminal != nil:
+			return nil
+		case errors.Is(wctx.Err(), context.Canceled):
+			return wctx.Err()
+		case refusal != nil:
+			return wrap(refusal)
+		case scanErr != nil:
+			return wrap(scanErr)
+		case exitOK:
+			return nil
+		}
+		err := failure(nil, stderr.Bytes(), exitErr, flow.VerificationURI, flow.UserCode)
+		if wctx.Err() != nil {
+			err = fmt.Errorf("%w: %w", err, wctx.Err())
+		}
+		return wrap(err)
 	}
 	return flow, wait, nil
 }
 
-// firstDeviceCode reads events up to the device_code event, or the error that
-// came instead, for at most timeout (MADR 0179 A9.3). The scan runs in a
-// goroutine, so a gobble that prints nothing and does not exit cannot hold the
-// caller; at the timeout the goroutine is left to end when the caller kills
-// the child, and events is not read again.
+// firstDeviceCode reads lines up to the first usable show_code step, or the
+// error that came instead, for at most timeout (MADR 0179 A9.3). The scan runs
+// in a goroutine, so a gobble that prints nothing and does not exit cannot hold
+// the caller; at the timeout the goroutine is left to end when the caller
+// kills the child, and events is not read again.
 func firstDeviceCode(events *bufio.Scanner, timeout time.Duration) (provider.DeviceFlow, error) {
 	type result struct {
 		flow provider.DeviceFlow
@@ -455,24 +591,73 @@ func firstDeviceCode(events *bufio.Scanner, timeout time.Duration) (provider.Dev
 	}
 }
 
-// scanDeviceCode is firstDeviceCode's read: the first device_code event, the
-// first error event, or the end of the output.
+// scanDeviceCode is firstDeviceCode's read (MADR 0179 A11.2): a loop over two
+// states, before the method line and after it, which returns the first valid
+// show_code step as the flow, or the error that ended the read. Retired events,
+// lines that are not JSON, and steps it does not know are skipped.
 func scanDeviceCode(events *bufio.Scanner) (provider.DeviceFlow, error) {
+	sawMethod := false
 	for events.Scan() {
-		var ev loginEvent
-		if json.Unmarshal(events.Bytes(), &ev) != nil {
+		var ln loginLine
+		if json.Unmarshal(events.Bytes(), &ln) != nil {
 			continue
 		}
-		switch ev.Event {
-		case "device_code":
-			flow := provider.DeviceFlow{VerificationURI: ev.URL, UserCode: ev.Code}
-			if t, err := time.Parse(time.RFC3339, ev.Expires); err == nil {
-				flow.ExpiresIn = max(0, int(time.Until(t).Seconds()))
+		switch {
+		case ln.Event == eventMethod && ln.Method != nil:
+			if ln.Method.SchemaVersion != authContractSchema {
+				return provider.DeviceFlow{}, refusedError(fmt.Sprintf("uses auth-contract schema %d; this daemon reads %d", ln.Method.SchemaVersion, authContractSchema))
 			}
-			return flow, nil
-		case eventError:
-			return provider.DeviceFlow{}, errors.New(ev.Message)
+			if ln.Method.Kind != methodKindDeviceCode {
+				return provider.DeviceFlow{}, refusedError(fmt.Sprintf("offered a %s sign-in, not a device code", ln.Method.Kind))
+			}
+			sawMethod = true
+		case ln.Event == eventStep && ln.Step != nil:
+			st := ln.Step
+			if st.Kind == stepFailed {
+				f := st.Error
+				if f == nil {
+					f = &loginFailure{}
+				}
+				return provider.DeviceFlow{}, failedError(f.Kind, f.Message)
+			}
+			if !sawMethod {
+				return provider.DeviceFlow{}, refusedError("printed a step before its method")
+			}
+			switch st.Kind {
+			case stepShowCode:
+				return showCodeFlow(st)
+			case stepDone:
+				return provider.DeviceFlow{}, refusedError("ended (done) before it showed a device code")
+			case stepOpenURL, stepPaste, stepConfirm, stepForm:
+				return provider.DeviceFlow{}, refusedError(askedFor(st.Kind))
+			case stepWaiting:
+				// Shown to a person on the host, not to the phone.
+			}
 		}
 	}
-	return provider.DeviceFlow{}, errors.New("the sign-in ended before it gave a device code")
+	if err := events.Err(); err != nil {
+		return provider.DeviceFlow{}, err
+	}
+	return provider.DeviceFlow{}, errNoSteps
+}
+
+// showCodeFlow is a show_code step as the phone's flow: it needs an absolute
+// https URL and a code that is not blank. An expiry in the future is the
+// flow's lifetime; a past, absent or unreadable one is 0, so the registry's
+// ceiling applies.
+func showCodeFlow(st *loginStep) (provider.DeviceFlow, error) {
+	u, err := url.Parse(st.URL)
+	if err != nil || u.Scheme != "https" || u.Host == "" || strings.TrimSpace(st.Code) == "" {
+		return provider.DeviceFlow{}, refusedError("gave no usable URL or code")
+	}
+	flow := provider.DeviceFlow{VerificationURI: st.URL, UserCode: st.Code}
+	if t, err := time.Parse(time.RFC3339, st.ExpiresAt); err == nil {
+		flow.ExpiresIn = max(0, int(time.Until(t).Seconds()))
+	}
+	return flow, nil
+}
+
+// askedFor is the E-refused text for a step that asks something of a person.
+func askedFor(kind string) string {
+	return "asked for " + kind + ", which the phone cannot answer here"
 }

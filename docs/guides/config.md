@@ -234,14 +234,16 @@ The daemon passes it no settings of its own: gobble reads its own `settings.yaml
 
 - **Credentials are gobble's.** The phone's provider sign-in writes gobble's store through gobble's own CLI, the key
   on standard input, never in a command line or a file this daemon writes. `gobble auth login <upstream>` on the host
-  works too, and the phone sees the result. A session authenticates the first upstream with a usable credential and no
-  reason, in gobble's order, unless `auth_method_id` pins one.
+  works too, and the phone sees the result. The phone's device sign-in shows the code gobble prints and ends when
+  gobble has stored the sign-in, or with gobble's reason. A session authenticates the first upstream with a usable
+  credential and no reason, in gobble's order, unless `auth_method_id` pins one.
 - **`bypass` mode** appears only when gobble's own `permissions.allowBypass` is set, and the phone confirms it before
   switching.
 - **Version:** gobble 0.12.0 is the supported minimum. Another version starts, with a warning. An older gobble may
   not be read fully: before 0.7.0 it spells its error and retry kinds differently, so a rate-limit failure that names
   no limit scope shows only the error's text; before 0.4.0 it shows no compaction progress, because it reports
-  compaction in a notification this daemon does not read.
+  compaction in a notification this daemon does not read. Before 0.7.0 gobble also prints its sign-in in a shape this
+  daemon does not read, so the phone's device sign-in fails there.
 
 ### Grok's tool allow/deny lists were removed
 
