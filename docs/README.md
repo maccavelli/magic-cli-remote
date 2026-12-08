@@ -501,6 +501,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0255 | PLAN | Implement re-pinning OpenCode to 2.4.4 | [0255-PLAN-re-pin-opencode-to-2.4.4.md](decisions/0255-PLAN-re-pin-opencode-to-2.4.4.md) |
 | 0256 | MADR | Send a directed release only to its target | [0256-MADR-send-a-directed-release-only-to-its-target.md](decisions/0256-MADR-send-a-directed-release-only-to-its-target.md) |
 | 0256 | PLAN | Implement sending a directed release only to its target | [0256-PLAN-send-a-directed-release-only-to-its-target.md](decisions/0256-PLAN-send-a-directed-release-only-to-its-target.md) |
+| 0257 | MADR | Prompt cards on the phone for gobble's live prompt queue, carried agent-neutrally | [0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md) |
+| 0257 | PLAN | Implement prompt cards on the phone for gobble's live prompt queue | [0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…
