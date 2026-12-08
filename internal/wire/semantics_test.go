@@ -319,7 +319,46 @@ func TestOpenEnumsAreAgentRelayed(t *testing.T) {
 			}
 		}
 	}
-	walk("$defs", doc["$defs"])
+	native := map[string]any{}
+	for name, def := range defsOf(t, doc) {
+		if !strings.HasPrefix(name, importedPrefix) { // imported contract enums are x-open-enum (0246 S74)
+			native[name] = def
+		}
+	}
+	walk("$defs", native)
+	// The imported contract enums are the contract's, open by its own marker (0246 S74): each carries
+	// x-open-enum true and no x-mcr-open, so none is counted above and none passes unmarked.
+	imported := 0
+	var checkImported func(at string, v any)
+	checkImported = func(at string, v any) {
+		switch n := v.(type) {
+		case map[string]any:
+			if _, isEnum := n["enum"]; isEnum {
+				imported++
+				if open, _ := n["x-open-enum"].(bool); !open {
+					t.Errorf("[S7] %s is an imported enum without x-open-enum true", at)
+				}
+				if _, has := n["x-mcr-open"]; has {
+					t.Errorf("[S7] %s is an imported enum carrying x-mcr-open; the contract's marker is x-open-enum", at)
+				}
+			}
+			for k, c := range n {
+				checkImported(at+"/"+k, c)
+			}
+		case []any:
+			for i, c := range n {
+				checkImported(at+"/"+strconv.Itoa(i), c)
+			}
+		}
+	}
+	for name, def := range defsOf(t, doc) {
+		if strings.HasPrefix(name, importedPrefix) {
+			checkImported("$defs/"+name, def)
+		}
+	}
+	if imported < 10 {
+		t.Errorf("[S7] the schema imports %d contract enums; the scan is not reading them", imported)
+	}
 	sort.Strings(found)
 	if strings.Join(found, "\n") != strings.Join(openEnums, "\n") {
 		t.Errorf("[S7] open enums are\n  %s\nwant AD2's\n  %s", strings.Join(found, "\n  "), strings.Join(openEnums, "\n  "))

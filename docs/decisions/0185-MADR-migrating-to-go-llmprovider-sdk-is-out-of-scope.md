@@ -18,6 +18,14 @@ informed: maintainers of go-llmprovider-sdk
 > as amended there the same day. Everything else here stands:
 > catalogs stay engine-backed, and no catalog moves to the SDK's listing.
 
+> **Superseded in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+> D1, for the nested module `github.com/maccavelli/go-llmprovider-sdk/authcontract`. The "No
+> dependency" bullet ("Magic does not add `go-llmprovider-sdk` to `go.mod`") and the
+> Confirmation's rejection of any `go-llmprovider-sdk` module give way to that one module, for
+> the sign-in types of the auth contract. Its catalog rule stands: "catalogs stay engine-backed,
+> and no catalog moves to the SDK's listing".
+
 ## Context and Problem Statement
 
 [0183-REPORT-go-llmprovider-sdk-catalog-parity-assessment.md](../reports/0183-REPORT-go-llmprovider-sdk-catalog-parity-assessment.md)
@@ -92,7 +100,8 @@ A review rejects any change that adds a `go-llmprovider-sdk` module to `go.mod`,
 catalog API, unless a later MADR supersedes this one. Bringing the migration back into scope takes
 a new MADR, not an amendment to the 0183 report. *(0235 D5, 2026-11-06, is such a MADR for its one
 module, three functions and one package; see the note under the title. The rest of this rule
-stands.)*
+stands.)* *(0246 D1, 2026-12-08, is such a MADR for the one nested module `authcontract`; see the
+second note under the title.)*
 
 ## Pros and Cons of the Options
 

@@ -1,5 +1,19 @@
 # MADR 0074 — Remote Provider Authentication from Phone
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md),
+> applied by its P0. D5 ("Auth methods are typed descriptors carrying declared inputs. A method is `{id, type:
+> api_key|oauth_device|oauth_browser, label, inputs[]}`") is superseded by the contract's `Method` (0246 D4). D6
+> ("All new messages are gated behind a protocol v2 capability (`provider_auth`)") is reduced: the capability stays as
+> an offer, and the version check is the wire schema's `rev` and hash (0246 S73; its D6 `app_contract` is retired). D7
+> stays as the start-time rule for kilo and opencode; D13 (system browser) stays; D16 stays, its entries reshaped (0246
+> D4). D27's disconnect bullet is amended for sign-ins: a sign-in lives to its own deadline (0246 D5). D28's states are
+> carried as `coordinator_state` (0246 D3). W3 stays deferred
+> ([0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md](0247-MADR-replay-a-pasted-sign-in-callback-to-the-agents-loopback.md)).
+> **D35** ("Dead code and vocabulary go"): its `provider.AuthReasonHostOAuth`, the `host_oauth` literal, becomes 0246
+> D4's `host_only`. Section 16's D33, D34 and D42 are carried: D33's code lifetime becomes D5's deadline, D34's wiring
+> rule becomes `SignInWired`, D42's projection stays on the auth block.
+
 > **Status, corrected 2026-10-18:** accepted. D20–D29 are implemented (P17–P22, see the PLAN's §17.6), not pending. Only P22's live acceptance run remains. Found by the record audit in [0200-REPORT-record-status-audit.md](../reports/0200-REPORT-record-status-audit.md).
 
 <!-- markdownlint-disable MD013 MD024 MD033 MD036 -->

@@ -7,8 +7,12 @@ AD40, AD41, AD43, AD44, AD49). Python 3.12 or later, standard library only.
 Usage:
   python3 scripts/wiregen.py [--go] [--dart]           write the generated files
   python3 scripts/wiregen.py --check [--go] [--dart]   compare them with a fresh run
+  python3 scripts/wiregen.py --check-rev PARENT        fail on a schema change an older build cannot read, rev kept
 
-With neither --go nor --dart, both targets. Targets today:
+With neither --go nor --dart, both targets. The schema's top-level `x-mcr-import` declares the contract module whose
+`$defs` are imported as `authcontract.*` defs (0246-MADR D9, S74): they are rewritten from the pinned module, its golden
+vectors are copied under internal/protocol/testdata/authcontract and apps/mobile/test/fixtures/authcontract, the
+phone's contract types are emitted into wire_gen.dart, and nothing is generated in Go for them (S90). Targets today:
   Go:   internal/event/semantics_gen.go, each event type's delivery, retention class, op and key, and the
         x-mcr-bound constants; IsControl, ClassOf and OpOf read it.
   Dart: none until P4.
@@ -53,7 +57,18 @@ ENVELOPE_MAPS = {"x-mcr-request": ("requestDefs", "wireRequestDefs"),
                  "x-mcr-response": ("responseDefs", "wireResponseDefs")}
 NODE_KEYWORDS = {"type", "properties", "items", "additionalProperties", "format", "contentEncoding", "$ref", "enum",
                  "const", "oneOf", "description", "required"} | MCR_KEYWORDS
-TOP_KEYWORDS = {"$schema", "$id", "title", "description", "$defs"}
+# The three annotations of the sibling auth contract (0246-MADR D9, S74), read on imported defs only.
+CONTRACT_ANNOTATIONS = {"x-open-enum", "x-nullable", "x-enum-labels"}
+TOP_KEYWORDS = {"$schema", "$id", "title", "description", "$defs", "x-mcr-import"}
+# The keywords the contract's own schema may use (0246-MADR D9, as amended 2026-11-13); any other is refused by name.
+CONTRACT_KEYWORDS = {"$schema", "$id", "$defs", "$ref", "type", "properties", "required", "enum", "items",
+                     "additionalProperties", "format"} | CONTRACT_ANNOTATIONS
+IMPORT_NAME = "authcontract"
+# The one module the generator imports, pinned here: a schema that names another is refused (0246-PLAN P1, pass 2).
+CONTRACT_MODULE = "github.com/maccavelli/go-llmprovider-sdk/authcontract"
+IMPORT_PREFIX = IMPORT_NAME + "."
+DART_CONTRACT = "AuthContract"
+VECTOR_DIRS = {"go": "internal/protocol/testdata/authcontract", "dart": "apps/mobile/test/fixtures/authcontract"}
 
 
 class GenError(Exception):
@@ -101,6 +116,7 @@ def validate(schema: dict) -> list:
         return ["(root): the schema is not an object"]
     for key in sorted(set(schema) - TOP_KEYWORDS):
         errs.append(f"(root): keyword {key} is outside the subset")
+    errs += _import_errors(schema.get("x-mcr-import"))
     defs = schema.get("$defs")
     if not isinstance(defs, dict):
         return errs + ["(root): $defs is missing"]
@@ -113,6 +129,29 @@ def validate(schema: dict) -> list:
         _order(node, name, path, errs)
     for keyword in ENVELOPE_MAPS:
         envelope_map(defs, keyword, errs)
+    return errs
+
+
+def _import_errors(decl) -> list:
+    """The refusals for the top-level x-mcr-import declaration (0246-MADR S74): absent, or an object holding only
+    `authcontract`, whose module names the Go module to import and whose other members the generator fills."""
+    if decl is None:
+        return []
+    if not isinstance(decl, dict) or set(decl) != {IMPORT_NAME}:
+        return [f"(root): x-mcr-import must be an object holding {IMPORT_NAME} only"]
+    entry = decl[IMPORT_NAME]
+    where = f"(root)/x-mcr-import/{IMPORT_NAME}"
+    if not isinstance(entry, dict) or not isinstance(entry.get("module"), str) or not entry["module"]:
+        return [f"{where}: module must name a Go module"]
+    if entry["module"] != CONTRACT_MODULE:
+        return [f"{where}: module must be {CONTRACT_MODULE}, the one module this generator imports"]
+    errs = [f"{where}: unknown member {k}" for k in sorted(set(entry) - {"module", "version", "schema_version"})]
+    version = entry.get("version")
+    if "version" in entry and not (isinstance(version, str) and re.fullmatch(r"v\d+\.\d+\.\d+\S*", version)):
+        errs.append(f"{where}: version must be a semantic version tag")
+    sv = entry.get("schema_version")
+    if "schema_version" in entry and (not isinstance(sv, int) or isinstance(sv, bool) or sv < 1):
+        errs.append(f"{where}: schema_version must be a positive integer")
     return errs
 
 
@@ -199,10 +238,13 @@ def _node(schema: dict, node, path: str, errs: list) -> None:
     if not isinstance(node, dict):
         errs.append(f"{path}: a schema must be an object")
         return
+    imp = path.startswith("$defs/" + IMPORT_PREFIX)
     for key in sorted(node):
         if key.startswith("x-mcr-") and key not in MCR_KEYWORDS:
             errs.append(f"{path}: unknown keyword {key}")
-        elif key not in NODE_KEYWORDS:
+        elif key in CONTRACT_ANNOTATIONS and not imp:
+            errs.append(f"{path}: keyword {key} is read only on an imported def")
+        elif key not in NODE_KEYWORDS and key not in CONTRACT_ANNOTATIONS:
             errs.append(f"{path}: keyword {key} is outside the subset")
     for keyword in ENVELOPE_MAPS:
         if keyword in node and not re.fullmatch(r"\$defs/[^/]+", path):
@@ -229,8 +271,20 @@ def _node(schema: dict, node, path: str, errs: list) -> None:
     if "enum" in node:
         if not isinstance(node["enum"], list) or not all(isinstance(v, str) for v in node["enum"]):
             errs.append(f"{path}: enum must be a list of strings")
-        if not isinstance(node.get("x-mcr-open"), bool):
+        if imp:
+            if node.get("x-open-enum") is not True:
+                errs.append(f"{path}: an imported enum needs x-open-enum true")
+        elif not isinstance(node.get("x-mcr-open"), bool):
             errs.append(f"{path}: an enum needs x-mcr-open true or false")
+    if "x-nullable" in node and node["x-nullable"] is not True:
+        errs.append(f"{path}: x-nullable must be true")
+    if "x-open-enum" in node and (node["x-open-enum"] is not True or "enum" not in node):
+        errs.append(f"{path}: x-open-enum must be true, on an enum")
+    if "x-enum-labels" in node:
+        labels = node["x-enum-labels"]
+        if (not isinstance(labels, dict) or not all(isinstance(v, str) for v in labels.values())
+                or not isinstance(node.get("enum"), list) or sorted(labels) != sorted(node["enum"])):
+            errs.append(f"{path}: x-enum-labels must give a string label to each enum value, and only those")
     if "const" in node and not isinstance(node["const"], str):
         errs.append(f"{path}: const must be a string")
     if "$ref" in node:
@@ -251,7 +305,9 @@ def _node(schema: dict, node, path: str, errs: list) -> None:
         _node(schema, node["items"], f"{path}/items", errs)
     if "additionalProperties" in node:
         ap = node["additionalProperties"]
-        if ap is not False:
+        if ap is True and imp:
+            pass  # the contract's open objects: an unknown member is dropped by a reader, never refused
+        elif ap is not False:
             _node(schema, ap, f"{path}/additionalProperties", errs)
     if "x-mcr-legacy" in node:
         legacy = node["x-mcr-legacy"]
@@ -343,6 +399,11 @@ def go_semantics(schema: dict) -> str:
 
 # --- the Go validators (AD52) ------------------------------------------------------------------------------------
 
+def native_defs(schema: dict) -> dict:
+    """The schema's own defs: every def but an imported contract def, which the generated Go and checkers skip."""
+    return {n: d for n, d in schema["$defs"].items() if not n.startswith(IMPORT_PREFIX)}
+
+
 def checker_name(def_name: str) -> str:
     return "d_" + re.sub(r"[^A-Za-z0-9]", "_", def_name)
 
@@ -355,8 +416,9 @@ def def_ref(ref: str) -> "str | None":
 
 def go_validators(schema: dict, stamp: "tuple | None" = None) -> str:
     """internal/wire/validate_gen.go, before gofmt: one checker per $defs entry. Deterministic. stamp is the schema's
-    (rev, sha256), which becomes SchemaRev and SchemaSHA256 (row NR1)."""
-    defs = schema["$defs"]
+    (rev, sha256), which becomes SchemaRev and SchemaSHA256 (row NR1). An imported contract def has no checker: the Go
+    type is the contract's own (0246-MADR S90)."""
+    defs = native_defs(schema)
     lines = [
         f"// Code generated by scripts/wiregen.py from {SCHEMA}. DO NOT EDIT.",
         "",
@@ -767,8 +829,9 @@ def _dart_used(lines: list, name: str) -> bool:
 
 
 def dart_validators(schema: dict) -> list:
-    """The Dart checkers for wire_gen.dart: one per $defs entry, and the public entry points. Deterministic."""
-    defs = schema["$defs"]
+    """The Dart checkers for wire_gen.dart: one per $defs entry, and the public entry points. Deterministic. An
+    imported contract def has none (0246-MADR S90): its types are read by their own fromJson."""
+    defs = native_defs(schema)
     names: dict = {}
     for name in sorted(defs):
         fn = dart_checker_name(name)
@@ -951,6 +1014,295 @@ def apply_required(schema: dict, required: dict) -> int:
         else:
             node.pop("required", None)
     return n
+
+
+# --- the contract import (0246-MADR D9, S53, S54, S74, S90) ------------------------------------------------------
+
+def canonical(schema: dict) -> str:
+    """The schema file's text: the form the committed file already has."""
+    return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def contract_errors(doc) -> list:
+    """Every way the contract's own schema leaves D9's list, as messages naming the path: a keyword outside the list
+    (oneOf among them) by name, an enum without x-open-enum, a format other than date-time, a $ref that does not
+    resolve (row S53)."""
+    if not isinstance(doc, dict):
+        return ["(contract): the schema is not an object"]
+    errs = [f"(contract): keyword {k} is outside the contract's list" for k in sorted(set(doc) - {"$schema", "$id",
+                                                                                                    "$defs"})]
+    defs = doc.get("$defs")
+    if not isinstance(defs, dict) or not defs:
+        return errs + ["(contract): $defs is missing"]
+    for name in sorted(defs):
+        _contract_node(defs, defs[name], f"$defs/{name}", errs)
+    return errs
+
+
+def _contract_node(defs: dict, node, path: str, errs: list) -> None:
+    if not isinstance(node, dict):
+        errs.append(f"{path}: a schema must be an object")
+        return
+    for key in sorted(set(node) - CONTRACT_KEYWORDS):
+        errs.append(f"{path}: keyword {key} is outside the contract's list")
+    if "type" in node and node["type"] not in SIMPLE_TYPES:
+        errs.append(f"{path}: type must be one of {', '.join(sorted(SIMPLE_TYPES))}")
+    if "format" in node and node["format"] != "date-time":
+        errs.append(f"{path}: format must be date-time")
+    if "enum" in node:
+        if not isinstance(node["enum"], list) or not all(isinstance(v, str) for v in node["enum"]):
+            errs.append(f"{path}: enum must be a list of strings")
+        if node.get("x-open-enum") is not True:
+            errs.append(f"{path}: an enum needs x-open-enum true")
+    elif "x-open-enum" in node or "x-enum-labels" in node:
+        errs.append(f"{path}: x-open-enum and x-enum-labels belong on an enum")
+    if "x-nullable" in node and node["x-nullable"] is not True:
+        errs.append(f"{path}: x-nullable must be true")
+    if "x-enum-labels" in node:
+        labels = node["x-enum-labels"]
+        if (not isinstance(labels, dict) or not all(isinstance(v, str) for v in labels.values())
+                or sorted(labels) != sorted(node.get("enum") or [])):
+            errs.append(f"{path}: x-enum-labels must give a string label to each enum value, and only those")
+    if "$ref" in node:
+        m = re.fullmatch(r"#/\$defs/([A-Za-z0-9_]+)", node["$ref"]) if isinstance(node["$ref"], str) else None
+        if not m or m.group(1) not in defs:
+            errs.append(f"{path}: $ref {node['$ref']} does not resolve")
+    props = node.get("properties")
+    if "properties" in node:
+        if not isinstance(props, dict):
+            errs.append(f"{path}: properties must be an object")
+        else:
+            for key in props:
+                _contract_node(defs, props[key], f"{path}/properties/{key}", errs)
+    if "required" in node and (not isinstance(node["required"], list)
+                               or not all(isinstance(v, str) for v in node["required"])):
+        errs.append(f"{path}: required must be a list of strings")
+    if "items" in node:
+        _contract_node(defs, node["items"], f"{path}/items", errs)
+    ap = node.get("additionalProperties")
+    if isinstance(ap, dict):
+        _contract_node(defs, ap, f"{path}/additionalProperties", errs)
+    elif "additionalProperties" in node and ap is not True and ap is not False:
+        errs.append(f"{path}: additionalProperties must be true, false or a schema")
+
+
+def _retarget(node):
+    """A copy of node with each `#/$defs/N` $ref pointing at the imported `authcontract.N`."""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if k == "$ref" and isinstance(v, str) and v.startswith("#/$defs/"):
+                out[k] = "#/$defs/" + IMPORT_PREFIX + v[len("#/$defs/"):]
+            else:
+                out[k] = _retarget(v)
+        return out
+    if isinstance(node, list):
+        return [_retarget(v) for v in node]
+    return node
+
+
+def import_defs(doc: dict) -> dict:
+    """The contract's $defs as `authcontract.<Name>` defs. Nothing else is added but `x-mcr-order` on an object def,
+    the contract's own property order, which OR1 asks of every object def."""
+    out = {}
+    for name, node in doc["$defs"].items():
+        imported = _retarget(node)
+        if isinstance(imported.get("properties"), dict):
+            imported["x-mcr-order"] = list(node["properties"])
+        out[IMPORT_PREFIX + name] = imported
+    return out
+
+
+def apply_import(schema: dict, doc: dict, version: str, schema_version: int) -> dict:
+    """schema with its `authcontract.*` defs replaced by the contract's, and the import's facts recorded (row S54)."""
+    out = json.loads(json.dumps(schema))
+    for name in [n for n in out["$defs"] if n.startswith(IMPORT_PREFIX)]:
+        del out["$defs"][name]
+    out["$defs"].update(import_defs(doc))
+    entry = out["x-mcr-import"][IMPORT_NAME]
+    entry["version"] = version
+    entry["schema_version"] = schema_version
+    return out
+
+
+def module_download(root: Path, which, run) -> tuple:
+    """The pinned contract module's (version, directory), fetched into the module cache when it is not there:
+    `go list -m -f {{.Dir}}` exits 0 with an empty Dir for a module that is required but not extracted, which is
+    what CI's Go job holds before anything has downloaded it. The module path is the constant CONTRACT_MODULE, never
+    the schema's; its version is go.mod's."""
+    exe = which("go")
+    if not exe:
+        raise GenError("go not found on PATH")
+    proc = run([exe, "mod", "download", "-json", CONTRACT_MODULE], capture_output=True, text=True, check=False,
+               cwd=str(root))
+    try:
+        info = json.loads(proc.stdout or "")
+    except ValueError:
+        info = {}
+    if not isinstance(info, dict):
+        info = {}
+    if proc.returncode != 0 or info.get("Error") or not info.get("Dir") or not info.get("Version"):
+        why = info.get("Error") or (proc.stderr or "").strip() or "no Dir in its answer"
+        raise GenError(f"`go mod download -json {CONTRACT_MODULE}` failed (exit {proc.returncode}): {why}")
+    return info["Version"], Path(info["Dir"])
+
+
+def committed_import(root: Path, schema: dict) -> tuple:
+    """What the Dart check reads instead of the module (owner, 2026-12-08, "Download in wiregen; Dart reads
+    committed"): the committed schema as it is, and the Go vector copies as the Dart ones' source. It needs no Go,
+    which the Flutter job does not have; the Go check holds the schema and the Go copies against the module."""
+    entry = schema["x-mcr-import"][IMPORT_NAME]
+    if "version" not in entry or "schema_version" not in entry:
+        raise GenError("x-mcr-import has no version: run `make wiregen`")
+    base = root / VECTOR_DIRS["go"]
+    found = {p.relative_to(base).as_posix(): p.read_bytes().decode("utf-8") for p in sorted(base.rglob("*.json"))} \
+        if base.is_dir() else {}
+    if not found:
+        raise GenError(f"{VECTOR_DIRS['go']}: no vector: run `make wiregen`")
+    return schema, {f"{VECTOR_DIRS['dart']}/{rel}": (text, ("dart",)) for rel, text in found.items()}
+
+
+def contract_schema_version(moddir: Path) -> int:
+    """The module's `SchemaVersion` constant, which the schema does not hold."""
+    for path in sorted(moddir.glob("*.go")):
+        if path.name.endswith("_test.go"):
+            continue
+        m = re.search(r"^\s*(?:const\s+)?SchemaVersion\s*=\s*(\d+)\s*$", path.read_text(encoding="utf-8"), re.M)
+        if m:
+            return int(m.group(1))
+    raise GenError(f"{moddir}: no SchemaVersion constant")
+
+
+def contract_vectors(moddir: Path) -> dict:
+    """The module's golden vectors, by path under testdata/vectors, their text as it is."""
+    base = moddir / "testdata" / "vectors"
+    found = {p.relative_to(base).as_posix(): p.read_bytes().decode("utf-8") for p in sorted(base.rglob("*.json"))}
+    if not found:
+        raise GenError(f"{base}: no vector")
+    return found
+
+
+def prepare_import(root: Path, schema: dict, which, run, committed: bool = False) -> tuple:
+    """The schema as the import leaves it, and the files the import writes: {path: (text, targets)}. A schema that
+    declares no import is returned as it is, with no file. committed reads the committed copies and never the module
+    (the Dart-only check)."""
+    decl = schema.get("x-mcr-import")
+    if not decl:
+        return schema, {}
+    if committed:
+        return committed_import(root, schema)
+    module = CONTRACT_MODULE
+    version, moddir = module_download(root, which, run)
+    try:
+        doc = json.loads((moddir / "authcontract.schema.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GenError(f"{module}: authcontract.schema.json: {exc}") from exc
+    errs = contract_errors(doc)
+    if errs:
+        raise GenError("\n".join(errs))
+    new = apply_import(schema, doc, version, contract_schema_version(moddir))
+    files = {SCHEMA: (canonical(new), ("go", "dart"))}
+    for rel, text in contract_vectors(moddir).items():
+        for target, folder in VECTOR_DIRS.items():
+            files[f"{folder}/{rel}"] = (text, (target,))
+    return new, files
+
+
+# --- the rev rule (0251-PLAN, the rule after its phase table; 0246-PLAN P1 and S73) ------------------------------
+
+def _enum_open(node: dict) -> bool:
+    return node.get("x-mcr-open") is True or node.get("x-open-enum") is True
+
+
+def _breaks(old, new, path: str, out: list) -> None:
+    """Appends each way new, a node of the current schema, cannot be read by a build of the old one."""
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return
+    for key in ("$ref", "type", "format", "const", "contentEncoding"):
+        if old.get(key) != new.get(key) and (key in old or key in ("type", "format", "const")):
+            verb = "added" if key not in old else "changed"
+            out.append(f"{path}: {key} {verb} (was {old.get(key)!r}, now {new.get(key)!r})")
+    old_bound, new_bound = old.get("x-mcr-bound"), new.get("x-mcr-bound")
+    if isinstance(old_bound, int) and isinstance(new_bound, int) and new_bound > old_bound:
+        out.append(f"{path}: x-mcr-bound raised from {old_bound} to {new_bound}")
+    if "enum" in old and "enum" not in new and not _enum_open(old):
+        out.append(f"{path}: a closed enum was dropped")
+    if "enum" in new:
+        old_values = old.get("enum")
+        if old_values is None:
+            if not _enum_open(new):
+                out.append(f"{path}: a closed enum was added")
+        else:
+            gone = sorted(set(old_values) - set(new["enum"]))
+            added = sorted(set(new["enum"]) - set(old_values))
+            if gone:
+                out.append(f"{path}: enum value removed or renamed: {', '.join(gone)}")
+            if added and not _enum_open(new):
+                out.append(f"{path}: value added to a closed enum: {', '.join(added)}")
+            if _enum_open(old) and not _enum_open(new):
+                out.append(f"{path}: an open enum was closed")
+    for name in sorted(set(new.get("required", [])) - set(old.get("required", []))):
+        out.append(f"{path}: property {name} added to required")
+    old_ap, new_ap = old.get("additionalProperties", True), new.get("additionalProperties", True)
+    if new_ap is False and old_ap is not False:
+        out.append(f"{path}: additionalProperties narrowed")
+    elif isinstance(new_ap, dict) and new_ap and old_ap is True:
+        out.append(f"{path}: additionalProperties narrowed from any value to a schema")
+    elif isinstance(old_ap, dict) and isinstance(new_ap, dict):
+        _breaks(old_ap, new_ap, f"{path}/additionalProperties", out)
+    old_props = old.get("properties", {})
+    new_props = new.get("properties", {})
+    if isinstance(old_props, dict) and isinstance(new_props, dict):
+        for key in sorted(old_props):
+            if key not in new_props:
+                out.append(f"{path}: property {key} removed")
+            else:
+                _breaks(old_props[key], new_props[key], f"{path}/properties/{key}", out)
+    _breaks(old.get("items"), new.get("items"), f"{path}/items", out)
+    arms = {a.get("$ref") for a in new.get("oneOf", []) if isinstance(a, dict)}
+    for a in old.get("oneOf", []):
+        if isinstance(a, dict) and a.get("$ref") not in arms:
+            out.append(f"{path}: oneOf arm {a.get('$ref')} removed")
+    old_arms = {a.get("$ref") for a in old.get("oneOf", []) if isinstance(a, dict)}
+    if "oneOf" in old and new.get("x-mcr-open") is not True:
+        for ref in sorted(r for r in arms - old_arms if r):
+            out.append(f"{path}: oneOf arm {ref} added to a closed oneOf")
+
+
+def shape_breaks(old: dict, new: dict) -> list:
+    """The changes from old to new that a build of old cannot read, by the rule's list: a def, a property, an enum
+    value (or one added to a closed enum), a request or response mapping removed or renamed; a property added to
+    required; a type or format changed; additionalProperties narrowed."""
+    out: list = []
+    old_defs, new_defs = old.get("$defs", {}), new.get("$defs", {})
+    for name in sorted(old_defs):
+        if name not in new_defs:
+            out.append(f"$defs/{name}: def removed or renamed")
+        else:
+            _breaks(old_defs[name], new_defs[name], f"$defs/{name}", out)
+    for keyword in ENVELOPE_MAPS:
+        before, after = envelope_map(old_defs, keyword), envelope_map(new_defs, keyword)
+        for typ in sorted(before):
+            if typ not in after:
+                out.append(f"{keyword}: {typ} removed")
+            elif after[typ] != before[typ]:
+                out.append(f"{keyword}: {typ} moved from {before[typ]} to {after[typ]}")
+    return out
+
+
+def check_rev(parent: bytes, current: bytes) -> list:
+    """The refusals for a schema that changed in a way the parent's builds cannot read while its rev did not rise. An
+    unchanged hash, or a raised rev, is no refusal; a rev that fell is."""
+    old_rev, old_hash = schema_stamp(parent)
+    rev, digest = schema_stamp(current)
+    if digest == old_hash:
+        return []
+    if rev < old_rev:
+        return [f"rev fell from {old_rev} to {rev}"]
+    if rev > old_rev:
+        return []
+    breaks = shape_breaks(json.loads(parent.decode("utf-8")), json.loads(current.decode("utf-8")))
+    return [f"rev stays {rev} but an older build cannot read the schema: {b}" for b in breaks]
 
 
 # --- formatters --------------------------------------------------------------------------------------------------
@@ -1745,6 +2097,270 @@ DART_OPTIONAL_HELPERS = [
 ]
 
 
+# --- the contract's Dart types (0246-MADR D9, S53, S55) ----------------------------------------------------------
+
+# Helpers the contract classes call; each is emitted only when the generated classes call it.
+DART_CONTRACT_HELPERS = [
+    ("_acEq", """/// Whether two decoded JSON values are equal by value, which is what the contract types' `==` means.
+bool _acEq(Object? a, Object? b) {
+  if (a is Map<String, Object?> && b is Map<String, Object?>) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (final MapEntry(:key, :value) in a.entries) {
+      if (!b.containsKey(key) || !_acEq(value, b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List<Object?> && b is List<Object?>) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (!_acEq(a[i], b[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a == b;
+}
+"""),
+    ("_acHash", """/// A hash of a decoded JSON value that agrees with [_acEq].
+int _acHash(Object? v) => switch (v) {
+  Map<String, Object?>() => Object.hashAllUnordered([
+    for (final MapEntry(:key, :value) in v.entries) Object.hash(key, _acHash(value)),
+  ]),
+  List<Object?>() => Object.hashAll(v.map(_acHash)),
+  _ => v.hashCode,
+};
+"""),
+    ("_acMap", """Map<String, Object?>? _acMap(Object? v) => v is Map<String, Object?> ? v : null;
+"""),
+    ("_acObj", """T? _acObj<T>(Object? v, T Function(Map<String, Object?>) read) =>
+    v is Map<String, Object?> ? read(v) : null;
+"""),
+    ("_acStr", """String _acStr(Object? v) => v is String ? v : '';
+"""),
+    ("_acInt", """int _acInt(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
+"""),
+    ("_acBool", """bool _acBool(Object? v) => v is bool && v;
+"""),
+    ("_acBoolN", """bool? _acBoolN(Object? v) => v is bool ? v : null;
+"""),
+    ("_acList", """List<T> _acList<T>(Object? v, T Function(Object?) read) =>
+    v is List<Object?> ? [for (final e in v) read(e)] : <T>[];
+"""),
+    ("_acStrMap", """Map<String, String> _acStrMap(Object? v) => v is Map<String, Object?>
+    ? {
+        for (final MapEntry(:key, :value) in v.entries)
+          if (value is String) key: value,
+      }
+    : <String, String>{};
+"""),
+    ("_acObjMap", """Map<String, Object?> _acObjMap(Object? v) =>
+    v is Map<String, Object?> ? Map<String, Object?>.of(v) : <String, Object?>{};
+"""),
+]
+
+DART_ENUM_RESERVED = {"value", "values", "label", "isKnown", "toJson", "hashCode", "runtimeType", "toString",
+                      "noSuchMethod"}
+
+
+def dart_contract_enum(name: str, node: dict) -> list:
+    """An open enum of the contract as an extension type over String: its known values as constants, `values`,
+    `isKnown`, and, from x-enum-labels, a `label` that gives the schema's label and an unknown value verbatim."""
+    cls = DART_CONTRACT + name
+    consts: list = []
+    for val in node["enum"]:
+        const = dart_camel(val) if val else "none"
+        if const in DART_ENUM_RESERVED:
+            const += "_"
+        if const in [c for c, _ in consts]:
+            raise GenError(f"enum {cls}: two values name the constant {const}")
+        consts.append((const, val))
+    lines = dart_doc(f"The contract's `{name}`: an open enum. A value the pinned contract does not list is kept as "
+                     "received, never thrown; [isKnown] says whether it is listed.")
+    lines.append(f"extension type const {cls}(String value) {{")
+    lines += [f"  static const {c} = {cls}({dart_str(v)});" for c, v in consts]
+    lines += ["", "  /// Every value the pinned contract lists.",
+              f"  static const values = <{cls}>[{', '.join(c for c, _ in consts)}];", "",
+              "  /// Whether the pinned contract lists this value.", "  bool get isKnown => values.contains(this);"]
+    if "x-enum-labels" in node:
+        lines += ["", "  /// The contract's label for a known value, and an unknown value as it is.",
+                  "  String get label => switch (value) {"]
+        lines += [f"    {dart_str(v)} => {dart_str(node['x-enum-labels'][v])}," for v in node["enum"]]
+        lines += ["    _ => value,", "  };"]
+    lines += ["", "  /// The wire form.", "  String toJson() => value;", "}"]
+    return lines
+
+
+class ContractField:
+    """One member of an imported object def, with the Dart reading and writing of it."""
+
+    def __init__(self, schema: dict, key: str, node: dict, required: bool, path: str):
+        defs = schema["$defs"]
+        self.key = key
+        self.name = dart_camel(key)
+        self.required = required
+        self.nullable = node.get("x-nullable") is True
+        self.path = path
+        self.item = None
+        self.kind, self.type = self._shape(defs, node)
+        if self.nullable and self.kind not in ("bool", "object"):
+            raise GenError(f"{path}: x-nullable on a {self.kind} is not read by the Dart target")
+
+    def _ref(self, defs: dict, ref: str) -> tuple:
+        name = ref[len("#/$defs/" + IMPORT_PREFIX):] if ref.startswith("#/$defs/" + IMPORT_PREFIX) else None
+        target = defs.get(IMPORT_PREFIX + name) if name else None
+        if not target:
+            raise GenError(f"{self.path}: $ref {ref} is not an imported def")
+        return ("enum" if "enum" in target else "object"), DART_CONTRACT + name
+
+    def _shape(self, defs: dict, node: dict) -> tuple:
+        if "$ref" in node:
+            return self._ref(defs, node["$ref"])
+        typ = node.get("type")
+        if typ == "string":
+            return "string", "String"
+        if typ == "integer":
+            return "int", "int"
+        if typ == "boolean":
+            return "bool", "bool"
+        if typ == "array":
+            items = node.get("items", {})
+            if "$ref" in items:
+                kind, cls = self._ref(defs, items["$ref"])
+                self.item = (kind, cls)
+                return "list", f"List<{cls}>"
+            if items.get("type") == "string":
+                self.item = ("string", "String")
+                return "list", "List<String>"
+        if typ == "object":
+            ap = node.get("additionalProperties")
+            if isinstance(ap, dict) and ap.get("type") == "string":
+                return "strmap", "Map<String, String>"
+            if isinstance(ap, dict) and not ap:
+                return "objmap", "Map<String, Object?>"
+        raise GenError(f"{self.path}: a shape the Dart target does not read")
+
+    @property
+    def dtype(self) -> str:
+        return self.type + ("?" if self.nullable else "")
+
+    def default(self) -> str:
+        return {"string": "''", "int": "0", "bool": "false", "list": f"const <{self.item[1] if self.item else ''}>[]",
+                "strmap": "const <String, String>{}", "objmap": "const <String, Object?>{}",
+                "enum": f"const {self.type}('')"}[self.kind]
+
+    def read(self) -> str:
+        j = f"json[{dart_str(self.key)}]"
+        if self.kind == "string":
+            return f"_acStr({j})"
+        if self.kind == "int":
+            return f"_acInt({j})"
+        if self.kind == "bool":
+            return f"_acBoolN({j})" if self.nullable else f"_acBool({j})"
+        if self.kind == "enum":
+            return f"{self.type}(_acStr({j}))"
+        if self.kind == "object":
+            return f"_acObj({j}, {self.type}.fromJson)" if self.nullable else \
+                f"{self.type}.fromJson(_acMap({j}) ?? const <String, Object?>{{}})"
+        if self.kind == "strmap":
+            return f"_acStrMap({j})"
+        if self.kind == "objmap":
+            return f"_acObjMap({j})"
+        ik, icls = self.item
+        reader = {"string": "_acStr(e)", "enum": f"{icls}(_acStr(e))",
+                  "object": f"{icls}.fromJson(_acMap(e) ?? const <String, Object?>{{}})"}[ik]
+        return f"_acList({j}, (e) => {reader})"
+
+    def write(self) -> str:
+        """The entry of toJson's map, with its condition (MADR D9: required always; x-nullable whenever not null;
+        any other optional member only when it is not its zero value)."""
+        key, n = dart_str(self.key), self.name
+        if self.kind == "enum":
+            value = f"{n}.value"
+        elif self.kind == "object":
+            value = f"{n}.toJson()"
+        elif self.kind == "list":
+            value = {"string": n, "enum": f"[for (final e in {n}) e.value]",
+                     "object": f"[for (final e in {n}) e.toJson()]"}[self.item[0]]
+        else:
+            value = n
+        if self.required:
+            return f"{key}: {value},"
+        if self.nullable and self.kind == "object":
+            return f"if ({n} case final v?) {key}: v.toJson(),"
+        if self.nullable:
+            return f"if ({n} != null) {key}: {n},"
+        cond = {"string": f"{n}.isNotEmpty", "int": f"{n} != 0", "bool": n, "enum": f"{n}.value.isNotEmpty",
+                "list": f"{n}.isNotEmpty", "strmap": f"{n}.isNotEmpty", "objmap": f"{n}.isNotEmpty"}.get(self.kind)
+        if cond is None:
+            raise GenError(f"{self.path}: an optional {self.kind} member has no zero value")
+        return f"if ({cond}) {key}: {value},"
+
+
+def dart_contract_class(schema: dict, name: str, node: dict) -> list:
+    cls = DART_CONTRACT + name
+    required = set(node.get("required", []))
+    fields = [ContractField(schema, k, node["properties"][k], k in required, f"$defs/{IMPORT_PREFIX}{name}/properties/{k}")
+              for k in node["x-mcr-order"]]
+    lines = dart_doc(f"The contract's `{name}`, read by [{cls}.fromJson] and written by [toJson] by the contract's "
+                     "rules: a required member always, a nullable one whenever it is set (`false` included), any "
+                     "other only when it is not its zero value. A member this build does not know is dropped.")
+    lines += [f"final class {cls} {{", f"  const {cls}({{"]
+    for f in fields:
+        if f.key == "schema_version":
+            lines.append(f"    this.{f.name} = authContractSchemaVersion,")
+        elif f.required:
+            lines.append(f"    required this.{f.name},")
+        elif f.nullable:
+            lines.append(f"    this.{f.name},")
+        else:
+            lines.append(f"    this.{f.name} = {f.default()},")
+    lines += ["  });", "", "  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.",
+              f"  factory {cls}.fromJson(Map<String, Object?> json) => {cls}("]
+    lines += [f"    {f.name}: {f.read()}," for f in fields]
+    lines += ["  );", ""]
+    for f in fields:
+        lines += [f"  /// The `{f.key}` member.", f"  final {f.dtype} {f.name};", ""]
+    lines += ["  /// The wire form.", "  Map<String, Object?> toJson() => <String, Object?>{"]
+    lines += [f"    {f.write()}" for f in fields]
+    lines += ["  };", "", "  @override", "  bool operator ==(Object other) =>",
+              f"      other is {cls} && _acEq(toJson(), other.toJson());", "", "  @override",
+              "  int get hashCode => _acHash(toJson());", "}"]
+    return lines
+
+
+def dart_contract(schema: dict) -> list:
+    """The Dart types of the imported contract defs, deterministic, sorted by name; empty when nothing is imported."""
+    defs = schema["$defs"]
+    names = sorted(n[len(IMPORT_PREFIX):] for n in defs if n.startswith(IMPORT_PREFIX))
+    if not names:
+        return []
+    entry = schema["x-mcr-import"][IMPORT_NAME]
+    lines = ["", "// The auth contract's types, imported from the schema's `authcontract.*` defs (0246-MADR D9).", ""]
+    lines += dart_doc(f"The version of the {IMPORT_NAME} module these types were generated from.")
+    lines.append(f"const String authContractVersion = {dart_str(entry['version'])};")
+    lines += [""] + dart_doc("The contract's `schema_version`, which a built value carries.")
+    lines.append(f"const int authContractSchemaVersion = {entry['schema_version']};")
+    body: list = []
+    for name in names:
+        node = defs[IMPORT_PREFIX + name]
+        body.append("")
+        body += dart_contract_enum(name, node) if "enum" in node else dart_contract_class(schema, name, node)
+    used = "\n".join(body)
+    helpers = [h.rstrip() for n, h in DART_CONTRACT_HELPERS if re.search(rf"\b{n}\b", used)]
+    # a helper that another helper calls is emitted too, so the order is fixed and the file analyzes clean
+    for _ in range(2):
+        text = used + "\n".join(helpers)
+        helpers = [h.rstrip() for n, h in DART_CONTRACT_HELPERS if re.search(rf"\b{n}\b", text)]
+    return lines + [""] + [x for h in helpers for x in (h, "")][:-1] + body
+
+
 def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
     """apps/mobile/lib/data/protocol/wire_gen.dart: the event types, the decoder and the encoders (P4). stamp is the
     schema's (rev, sha256), which becomes wireSchemaRev and wireSchemaSha256 (row NR1)."""
@@ -1936,7 +2552,8 @@ def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
         used += "_mapN("
     extra = [h.rstrip() for name, h in DART_OPTIONAL_HELPERS if f"{name}(" in used]
     checks = [""] + dart_validators(schema)
-    return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body + checks) + "\n"
+    return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body + dart_contract(schema)
+                     + checks) + "\n"
 
 
 def flutter_pin_problem(root: Path, which, run) -> "str | None":
@@ -1963,9 +2580,16 @@ def flutter_pin_problem(root: Path, which, run) -> "str | None":
 
 # --- targets, writing and checking -------------------------------------------------------------------------------
 
-def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run) -> dict:
+def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run, extra: "dict | None" = None) -> dict:
+    """The files a run writes or checks. extra is prepare_import's {path: (text, targets)}: the schema as imported
+    (whose text the stamp is taken from, so the hash is the file's) and the vector copies, each for its target."""
     out = {}
-    stamp = schema_stamp((root / SCHEMA).read_bytes())
+    extra = extra or {}
+    schema_bytes = extra[SCHEMA][0].encode("utf-8") if SCHEMA in extra else (root / SCHEMA).read_bytes()
+    stamp = schema_stamp(schema_bytes)
+    for rel, (text, targets) in sorted(extra.items()):
+        if (go and "go" in targets) or (dart and "dart" in targets):
+            out[rel] = text
     if go:
         out[GO_SEMANTICS] = format_go(go_semantics(schema), which=which, run=run)
         out[GO_VALIDATE] = format_go(go_validators(schema, stamp), which=which, run=run)
@@ -1975,7 +2599,22 @@ def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run) -> dict:
     return out
 
 
+def stale_vectors(root: Path, files: dict) -> list:
+    """The files under a vector copy's folder that the run does not write: a vector the module no longer has."""
+    out = []
+    for folder in VECTOR_DIRS.values():
+        if not any(rel.startswith(folder + "/") for rel in files):
+            continue
+        base = root / folder
+        if base.is_dir():
+            out += [p.relative_to(root).as_posix() for p in sorted(base.rglob("*")) if p.is_file()
+                    and p.relative_to(root).as_posix() not in files]
+    return out
+
+
 def write_outputs(root: Path, files: dict) -> None:
+    for rel in stale_vectors(root, files):
+        (root / rel).unlink()
     for rel, text in sorted(files.items()):
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1995,7 +2634,7 @@ def go_version_problem(go_version_output: str, gomod_text: str) -> "str | None":
 
 
 def check_outputs(root: Path, files: dict) -> tuple:
-    problems = []
+    problems = [f"{rel} is not one of the contract's vectors; run `make wiregen`" for rel in stale_vectors(root, files)]
     for rel, fresh in sorted(files.items()):
         target = root / rel
         if not target.exists():
@@ -2021,12 +2660,26 @@ def main(argv=None, *, root=None, which=shutil.which, run=subprocess.run, versio
     parser.add_argument("--dart", action="store_true", help="the Dart target")
     parser.add_argument("--derive-required", action="store_true",
                         help=f"rewrite the variants' required lists from {CORPUS} (AD55), then stop")
+    parser.add_argument("--check-rev", metavar="PARENT_SCHEMA",
+                        help="fail when the schema changed since PARENT_SCHEMA (a file) in a way an older build "
+                             "cannot read and its rev did not rise, then stop")
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         return 2 if exc.code else 0
     go, dart = (args.go, args.dart) if (args.go or args.dart) else (True, True)
     root = Path(root) if root else Path(__file__).resolve().parent.parent
+    if args.check_rev:
+        try:
+            problems = check_rev(Path(args.check_rev).read_bytes(), (root / SCHEMA).read_bytes())
+        except (OSError, ValueError, GenError) as exc:
+            print(f"wiregen: --check-rev: {exc}", file=sys.stderr)
+            return 1
+        for p in problems:
+            print(f"wiregen: {p}", file=sys.stderr)
+        if not problems:
+            print("wiregen: the schema's rev holds against the parent's")
+        return 1 if problems else 0
     try:
         schema = json.loads((root / SCHEMA).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -2047,7 +2700,11 @@ def main(argv=None, *, root=None, which=shutil.which, run=subprocess.run, versio
             pin = flutter_pin_problem(root, which, run)
             if pin:
                 raise GenError(pin)
-        files = outputs(root, schema, go, dart, which, run)
+        schema, extra = prepare_import(root, schema, which, run, committed=args.check and dart and not go)
+        errs = validate(schema) if extra else []
+        if errs:
+            raise GenError("\n".join(errs))
+        files = outputs(root, schema, go, dart, which, run, extra)
         if not args.check:
             write_outputs(root, files)
             print(f"wiregen: wrote {len(files)} file(s)")

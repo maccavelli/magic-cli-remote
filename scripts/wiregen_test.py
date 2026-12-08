@@ -524,6 +524,15 @@ REAL_SCHEMA = SCRIPTS.parent / "schema/mcremote-wire.schema.json"
 CI_PIN = 'env:\n  FLUTTER_VERSION: "3.47.9"\n'
 
 
+def without_import(schema):
+    """schema with its contract import and imported defs removed, as the trees of the Dart target's own cases want."""
+    schema = copy.deepcopy(schema)
+    schema.pop("x-mcr-import", None)
+    for name in [n for n in schema["$defs"] if n.startswith(wiregen.IMPORT_PREFIX)]:
+        del schema["$defs"][name]
+    return schema
+
+
 def flutter_run(version="3.47.9", calls=None):
     """go_version_run, plus `flutter --version` naming version; records every argv in calls."""
     base = go_version_run()
@@ -541,7 +550,7 @@ class DartTree(Tree):
     """A Tree holding the real schema, a pubspec and a ci.yml with CI's Flutter pin."""
 
     def __init__(self, schema=None):
-        super().__init__(schema or json.loads(REAL_SCHEMA.read_text(encoding="utf-8")))
+        super().__init__(schema or without_import(json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))))
         (self.root / "apps/mobile").mkdir(parents=True)
         (self.root / "apps/mobile/pubspec.yaml").write_text("environment:\n  sdk: ^3.12.2\n")
         (self.root / ".github/workflows").mkdir(parents=True)
@@ -1072,6 +1081,527 @@ class RelayDefs(unittest.TestCase):
         dart = wiregen.dart_wire(schema)
         for name in ("JoinPayload", "RegisterPayload", "SessionPayload", "TunnelPayload", "ErrorPayload"):
             self.assertIn(f"'relay.{name}': WireRelay{name}.fromWire,", dart, f"[RL9] no payload reader for relay.{name}")
+
+
+def contract_doc():
+    """A small contract schema in the shape of authcontract.schema.json: an open enum with labels, one with the
+    known value "", a nested object, and an object with x-nullable members, a date-time and an open map."""
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://example.invalid/authcontract/schema/v1",
+        "$defs": {
+            "Kind": {"type": "string", "enum": ["api_key", "value", "oauth"], "x-open-enum": True,
+                     "x-enum-labels": {"api_key": "API key", "value": "A value", "oauth": "OAuth"}},
+            "Paste": {"type": "string", "enum": ["", "code"], "x-open-enum": True},
+            "Failure": {"type": "object", "additionalProperties": True, "required": ["kind", "retryable"],
+                        "properties": {"kind": {"$ref": "#/$defs/Kind"}, "message": {"type": "string"},
+                                       "retryable": {"type": "boolean"}}},
+            "Step": {"type": "object", "additionalProperties": True, "required": ["schema_version", "seq", "kind"],
+                     "properties": {
+                         "schema_version": {"type": "integer"}, "seq": {"type": "integer"},
+                         "kind": {"$ref": "#/$defs/Kind"}, "expires_at": {"type": "string", "format": "date-time"},
+                         "accepts": {"$ref": "#/$defs/Paste"}, "default": {"type": "boolean", "x-nullable": True},
+                         "error": {"$ref": "#/$defs/Failure", "x-nullable": True},
+                         "links": {"type": "array", "items": {"type": "string"}},
+                         "_meta": {"type": "object", "additionalProperties": {}}}},
+            "Answer": {"type": "object", "additionalProperties": True, "required": ["schema_version", "seq"],
+                       "properties": {
+                           "schema_version": {"type": "integer"}, "seq": {"type": "integer"},
+                           "paste": {"type": "string"}, "confirm": {"type": "boolean", "x-nullable": True},
+                           "fields": {"type": "object", "additionalProperties": {"type": "string"}}}},
+        },
+    }
+
+
+def declared_schema():
+    """base_schema plus the declaration that makes wiregen import the contract."""
+    s = base_schema()
+    s["x-mcr-import"] = {"authcontract": {"module": wiregen.CONTRACT_MODULE}}
+    return s
+
+
+def imported_schema():
+    return wiregen.apply_import(declared_schema(), contract_doc(), "v0.1.0", 1)
+
+
+def forward_vector_text():
+    return '{"kind": "a_future_kind"}\n'
+
+
+class ContractTree(Tree):
+    """A Tree whose schema declares the contract import, and a module directory that `go list` names."""
+
+    def __init__(self, doc=None, schema=None):
+        super().__init__(schema or declared_schema())
+        self.mod = tempfile.TemporaryDirectory()
+        mod = Path(self.mod.name)
+        (mod / "authcontract.schema.json").write_text(json.dumps(doc or contract_doc()))
+        (mod / "doc.go").write_text("package authcontract\n\n// SchemaVersion is the contract's.\nconst SchemaVersion = 1\n")
+        (mod / "testdata/vectors/forward").mkdir(parents=True)
+        (mod / "testdata/vectors/answer-a.json").write_text('{\n  "seq": 1\n}\n')
+        (mod / "testdata/vectors/forward/step-x.json").write_text(forward_vector_text())
+        self.module_dir = mod
+
+    def run(self, version="v0.1.0", calls=None):
+        """`go mod download -json` of the pinned module answers with the module directory; `flutter --version` the
+        pin; every argv is recorded in calls."""
+        base = go_version_run()
+        mod = self.module_dir
+
+        def run(argv, input=None, **kw):  # noqa: A002
+            if calls is not None:
+                calls.append(list(argv))
+            if argv[1:4] == ["mod", "download", "-json"]:
+                assert argv[4] == wiregen.CONTRACT_MODULE, "the module path is the generator's, not the schema's"
+                out = json.dumps({"Path": argv[4], "Version": version, "Dir": str(mod)})
+                return subprocess.CompletedProcess(argv, 0, out, "")
+            if argv[1:] == ["--version"]:
+                return subprocess.CompletedProcess(argv, 0, "Flutter 3.47.9 - channel stable\n", "")
+            return base(argv, input=input, **kw)
+        return run
+
+    def close(self):
+        super().close()
+        self.mod.cleanup()
+
+
+class ContractImport(unittest.TestCase):
+    """Rows S53, S54 and S74 (0246-MADR): the contract's defs imported into the wire schema, its vectors copied, the
+    drift gate holding both."""
+
+    def setUp(self):
+        self.tree = ContractTree()
+        self.schema_path = self.tree.root / wiregen.SCHEMA
+
+    def tearDown(self):
+        self.tree.close()
+
+    def go(self, *args):
+        return self.tree.main(*args, run=self.tree.run())
+
+    def test_write_imports_defs_copies_vectors_and_stamps_the_written_file(self):
+        rc, out, err = self.go("--go")
+        self.assertEqual(rc, 0, err)
+        written = json.loads(self.schema_path.read_text())
+        self.assertEqual(sorted(n for n in written["$defs"] if n.startswith("authcontract.")),
+                         ["authcontract.Answer", "authcontract.Failure", "authcontract.Kind", "authcontract.Paste",
+                          "authcontract.Step"])
+        self.assertEqual(written["x-mcr-import"]["authcontract"],
+                         {"module": wiregen.CONTRACT_MODULE, "version": "v0.1.0", "schema_version": 1})
+        self.assertEqual(written["$defs"]["authcontract.Step"]["x-mcr-order"],
+                         ["schema_version", "seq", "kind", "expires_at", "accepts", "default", "error", "links",
+                          "_meta"], "the contract's own order is kept")
+        self.assertEqual(written["$defs"]["authcontract.Step"]["properties"]["error"]["$ref"],
+                         "#/$defs/authcontract.Failure", "a $ref follows the import")
+        vec = self.tree.root / wiregen.VECTOR_DIRS["go"]
+        self.assertEqual((vec / "answer-a.json").read_text(), '{\n  "seq": 1\n}\n', "byte for byte")
+        self.assertEqual((vec / "forward/step-x.json").read_text(), forward_vector_text())
+        gen = (self.tree.root / wiregen.GO_VALIDATE).read_text()
+        self.assertIn('SchemaSHA256 = "' + hashlib.sha256(self.schema_path.read_bytes()).hexdigest() + '"', gen,
+                      "the hash is the imported schema file's")
+
+    def test_a_go_run_writes_no_dart_vectors_and_a_dart_run_no_go_ones(self):
+        self.go("--go")
+        self.assertFalse((self.tree.root / wiregen.VECTOR_DIRS["dart"]).exists())
+
+    def test_write_then_check_passes_and_a_second_write_changes_nothing(self):
+        self.assertEqual(self.go("--go")[0], 0)
+        first = self.schema_path.read_bytes()
+        self.assertEqual(self.go("--go")[0], 0)
+        self.assertEqual(self.schema_path.read_bytes(), first, "two runs are identical")
+        rc, out, err = self.go("--check", "--go")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("wiregen: compared 5 file(s)", out)  # the schema, two Go files, two vectors
+
+    def test_a_hand_edit_to_an_imported_def_fails_the_check(self):
+        self.go("--go")
+        doc = json.loads(self.schema_path.read_text())
+        doc["$defs"]["authcontract.Answer"]["properties"]["paste"]["type"] = "integer"
+        self.schema_path.write_text(wiregen.canonical(doc))
+        rc, _, err = self.go("--check", "--go")
+        self.assertEqual(rc, 1)
+        self.assertIn(f"{wiregen.SCHEMA} differs from a fresh run", err)
+
+    def test_one_byte_of_a_copied_vector_fails_the_check(self):
+        self.go("--go")
+        copy_ = self.tree.root / wiregen.VECTOR_DIRS["go"] / "answer-a.json"
+        copy_.write_text(copy_.read_text().replace("1", "2"))
+        rc, _, err = self.go("--check", "--go")
+        self.assertEqual(rc, 1)
+        self.assertIn("internal/protocol/testdata/authcontract/answer-a.json differs from a fresh run", err)
+
+    def test_a_vector_the_module_no_longer_has_fails_the_check_and_is_removed_by_a_write(self):
+        self.go("--go")
+        stale = self.tree.root / wiregen.VECTOR_DIRS["go"] / "answer-gone.json"
+        stale.write_text("{}\n")
+        rc, _, err = self.go("--check", "--go")
+        self.assertEqual(rc, 1)
+        self.assertIn("answer-gone.json is not one of the contract's vectors", err)
+        self.assertEqual(self.go("--go")[0], 0)
+        self.assertFalse(stale.exists())
+
+    def test_a_new_module_version_fails_the_check_until_written(self):
+        self.go("--go")
+        rc, _, err = self.tree.main("--check", "--go", run=self.tree.run("v0.2.0"))
+        self.assertEqual(rc, 1)
+        self.assertIn(f"{wiregen.SCHEMA} differs from a fresh run", err)
+
+    def download_failing(self, rc, stdout, stderr):
+        def run(argv, input=None, **kw):  # noqa: A002
+            if argv[1:3] == ["mod", "download"]:
+                return subprocess.CompletedProcess(argv, rc, stdout, stderr)
+            return go_version_run()(argv, input=input, **kw)
+        return run
+
+    def test_a_failing_download_fails_the_go_check_loudly(self):
+        self.go("--go")
+        want = f"`go mod download -json {wiregen.CONTRACT_MODULE}` failed (exit 1): "
+        for stdout, stderr, why in (("", "dial tcp: lookup proxy", "dial tcp: lookup proxy"),
+                                    (json.dumps({"Error": "no matching versions"}), "", "no matching versions")):
+            with self.subTest(why=why):
+                rc, _, err = self.tree.main("--check", "--go", run=self.download_failing(1, stdout, stderr))
+                self.assertEqual(rc, 1)
+                self.assertIn(want + why, err)
+
+    def test_an_empty_dir_with_exit_zero_is_refused_not_read_as_a_module(self):
+        """`go list -m -f {{.Dir}}` exits 0 with an empty Dir for a module that is not extracted."""
+        out = json.dumps({"Path": wiregen.CONTRACT_MODULE, "Version": "v0.1.0", "Dir": ""})
+        rc, _, err = self.tree.main("--check", "--go", run=self.download_failing(0, out, ""))
+        self.assertEqual(rc, 1)
+        self.assertIn("failed (exit 0): no Dir in its answer", err)
+
+    def test_the_module_is_the_generators_not_the_schemas(self):
+        tree = ContractTree(schema=declared_schema())
+        try:
+            path = tree.root / wiregen.SCHEMA
+            doc = json.loads(path.read_text())
+            doc["x-mcr-import"]["authcontract"]["module"] = "example.invalid/other/authcontract"
+            path.write_text(json.dumps(doc))
+            rc, _, err = tree.main("--go", run=tree.run())
+            self.assertEqual(rc, 1)
+            self.assertIn(f"module must be {wiregen.CONTRACT_MODULE}, the one module this generator imports", err)
+        finally:
+            tree.close()
+
+    def test_the_go_check_downloads_and_the_dart_check_reads_the_committed_files_and_never_runs_go(self):
+        with mock.patch.object(wiregen, "dart_wire", lambda schema, stamp=None: "// generated\n"):
+            (self.tree.root / "apps/mobile").mkdir(parents=True)
+            (self.tree.root / "apps/mobile/pubspec.yaml").write_text("environment:\n  sdk: ^3.12.2\n")
+            (self.tree.root / ".github/workflows").mkdir(parents=True)
+            (self.tree.root / ".github/workflows/ci.yml").write_text(CI_PIN)
+            self.assertEqual(self.go()[0], 0)
+            calls = []
+            rc, out, err = self.tree.main("--check", "--go", run=self.tree.run(calls=calls))
+            self.assertEqual(rc, 0, err)
+            self.assertTrue(any(c[1:4] == ["mod", "download", "-json"] for c in calls), "the Go check downloads")
+            calls = []
+            no_go = lambda name: None if name == "go" else which_all(name)  # noqa: E731
+            rc, out, err = self.tree.main("--check", "--dart", run=self.tree.run(calls=calls), which=no_go)
+            self.assertEqual(rc, 0, err)
+            self.assertFalse(any(c[0].endswith("go") for c in calls), f"the Dart check ran go: {calls}")
+            self.assertIn("wiregen: compared 3 file(s)", out)  # wire_gen.dart and the two vector copies
+            copy_ = self.tree.root / wiregen.VECTOR_DIRS["dart"] / "answer-a.json"
+            copy_.write_text(copy_.read_text().replace("1", "2"))
+            rc, _, err = self.tree.main("--check", "--dart", run=self.tree.run(), which=no_go)
+            self.assertEqual(rc, 1)
+            self.assertIn("apps/mobile/test/fixtures/authcontract/answer-a.json differs from a fresh run", err)
+
+    def test_a_schema_without_the_declaration_imports_nothing(self):
+        tree = Tree()
+        try:
+            rc, out, err = tree.main("--go", run=go_version_run())
+            self.assertEqual(rc, 0, err)
+            self.assertIn("wiregen: wrote 2 file(s)", out)
+        finally:
+            tree.close()
+
+
+class ContractRefusals(unittest.TestCase):
+    """Row S53: the contract's own schema is held to D9's list, each refusal by name."""
+
+    def refused(self, mutate, want):
+        doc = contract_doc()
+        mutate(doc)
+        errs = wiregen.contract_errors(doc)
+        self.assertTrue(any(want in e for e in errs), f"want {want!r} in {errs}")
+        tree = ContractTree(doc)
+        try:
+            rc, _, err = tree.main("--go", run=tree.run())
+            self.assertEqual(rc, 1)
+            self.assertIn(want, err)
+        finally:
+            tree.close()
+
+    def test_the_contract_as_it_is_passes(self):
+        self.assertEqual(wiregen.contract_errors(contract_doc()), [])
+
+    def test_one_of_is_refused_by_name(self):
+        self.refused(lambda d: d["$defs"]["Step"]["properties"]["seq"].update({"oneOf": []}),
+                     "$defs/Step/properties/seq: keyword oneOf is outside the contract's list")
+
+    def test_an_enum_without_x_open_enum_is_refused(self):
+        self.refused(lambda d: d["$defs"]["Paste"].pop("x-open-enum"), "$defs/Paste: an enum needs x-open-enum true")
+
+    def test_a_keyword_outside_the_list_is_refused_by_name(self):
+        self.refused(lambda d: d["$defs"]["Answer"].update({"pattern": "x"}),
+                     "$defs/Answer: keyword pattern is outside the contract's list")
+
+    def test_a_top_level_keyword_outside_the_list_is_refused(self):
+        self.refused(lambda d: d.update({"title": "x"}), "(contract): keyword title is outside the contract's list")
+
+    def test_a_format_other_than_date_time_is_refused(self):
+        self.refused(lambda d: d["$defs"]["Step"]["properties"]["expires_at"].update({"format": "uri"}),
+                     "$defs/Step/properties/expires_at: format must be date-time")
+
+    def test_labels_must_cover_exactly_the_values(self):
+        self.refused(lambda d: d["$defs"]["Kind"]["x-enum-labels"].pop("oauth"),
+                     "$defs/Kind: x-enum-labels must give a string label to each enum value, and only those")
+
+    def test_a_ref_that_does_not_resolve_is_refused(self):
+        self.refused(lambda d: d["$defs"]["Failure"]["properties"]["kind"].update({"$ref": "#/$defs/Nope"}),
+                     "$defs/Failure/properties/kind: $ref #/$defs/Nope does not resolve")
+
+    def test_x_enum_labels_dropped_from_the_accepted_list_refuses_the_labelled_schema(self):
+        with mock.patch.object(wiregen, "CONTRACT_KEYWORDS", wiregen.CONTRACT_KEYWORDS - {"x-enum-labels"}):
+            errs = wiregen.contract_errors(contract_doc())
+        self.assertIn("$defs/Kind: keyword x-enum-labels is outside the contract's list", errs)
+
+    def test_the_annotations_are_read_on_imported_defs_only(self):
+        s = declared_schema()
+        s["$defs"]["event.Event"]["properties"]["kind"]["x-nullable"] = True
+        s["$defs"]["event.Event"]["properties"]["data"]["x-open-enum"] = True
+        errs = wiregen.validate(s)
+        self.assertIn("$defs/event.Event/properties/kind: keyword x-nullable is read only on an imported def", errs)
+        self.assertIn("$defs/event.Event/properties/data: keyword x-open-enum is read only on an imported def", errs)
+
+    def test_a_malformed_declaration_is_refused(self):
+        mod = wiregen.CONTRACT_MODULE
+        for decl, want in ((["x"], "x-mcr-import must be an object holding authcontract only"),
+                           ({"authcontract": {}}, "module must name a Go module"),
+                           ({"authcontract": {"module": "m"}}, "module must be " + mod),
+                           ({"authcontract": {"module": mod, "extra": 1}}, "unknown member extra"),
+                           ({"authcontract": {"module": mod, "version": "1"}}, "version must be a semantic version tag")):
+            with self.subTest(decl=decl):
+                s = declared_schema()
+                s["x-mcr-import"] = decl
+                self.assertTrue(any(want in e for e in wiregen.validate(s)), (decl, wiregen.validate(s)))
+
+
+class ContractMapping(unittest.TestCase):
+    """Row S90: an imported def maps to the authcontract Go type; the Go output writes no struct, validator or alias
+    for it."""
+
+    def test_go_output_has_nothing_for_an_imported_def(self):
+        s = imported_schema()
+        self.assertEqual(wiregen.validate(s), [])
+        for name, text in (("validators", wiregen.go_validators(s)), ("semantics", wiregen.go_semantics(s))):
+            self.assertNotIn("authcontract", text, f"[S90] the Go {name} name an imported def")
+            for short in ("Answer", "Step", "Failure", "Kind", "Paste"):
+                self.assertNotRegex(text, rf"type\s+{short}\b", f"[S90] a Go type {short} is generated")
+        self.assertNotIn("struct", wiregen.go_validators(s))
+
+    def test_native_defs_leave_out_exactly_the_imported_ones(self):
+        s = imported_schema()
+        native = wiregen.native_defs(s)
+        self.assertEqual(sorted(set(s["$defs"]) - set(native)),
+                         sorted(n for n in s["$defs"] if n.startswith("authcontract.")))
+        self.assertEqual(set(native), set(base_schema()["$defs"]))
+
+
+class ContractDart(unittest.TestCase):
+    """Rows S53 and S55: the contract's Dart types, by the schema alone."""
+
+    def setUp(self):
+        self.dart = "\n".join(wiregen.dart_contract(imported_schema())) + "\n"
+
+    def test_two_runs_are_identical(self):
+        self.assertEqual(self.dart, "\n".join(wiregen.dart_contract(copy.deepcopy(imported_schema()))) + "\n")
+
+    def test_an_open_enum_is_an_extension_type_that_keeps_unknown_values(self):
+        self.assertIn("extension type const AuthContractKind(String value) {", self.dart)
+        self.assertIn("static const apiKey = AuthContractKind('api_key');", self.dart)
+        self.assertIn("bool get isKnown => values.contains(this);", self.dart)
+        self.assertIn("static const values = <AuthContractKind>[apiKey, value_, oauth];", self.dart,
+                      "a value named like the representation gets a trailing underscore")
+
+    def test_labels_come_from_the_schema_and_an_unknown_value_is_its_own_label(self):
+        self.assertIn("String get label => switch (value) {", self.dart)
+        self.assertIn("'api_key' => 'API key',", self.dart)
+        self.assertIn("_ => value,", self.dart)
+        paste = self.dart[self.dart.index("extension type const AuthContractPaste"):]
+        self.assertNotIn("String get label", paste[:paste.index("\n}\n")], "no labels, no getter")
+
+    def test_the_empty_known_value_gets_the_named_constant_none(self):
+        self.assertIn("static const none = AuthContractPaste('');", self.dart)
+
+    def test_to_json_writes_a_member_by_the_schema_alone(self):
+        step = self.dart[self.dart.index("final class AuthContractStep"):]
+        step = step[:step.index("\n}\n")]
+        self.assertIn("'seq': seq,", step, "a required member is always written")
+        self.assertIn("if (default_ != null) 'default': default_,", step, "an x-nullable member whenever not null")
+        self.assertIn("if (error case final v?) 'error': v.toJson(),", step)
+        self.assertIn("if (expiresAt.isNotEmpty) 'expires_at': expiresAt,", step, "any other when not its zero value")
+        self.assertIn("final String expiresAt;", step, "a date-time stays the String it was read as")
+        answer = self.dart[self.dart.index("final class AuthContractAnswer"):]
+        self.assertIn("if (confirm != null) 'confirm': confirm,", answer[:answer.index("\n}\n")],
+                      "false is written: only null is omitted")
+
+    def test_the_helpers_are_emitted_only_when_called(self):
+        self.assertIn("bool _acEq(", self.dart)
+        doc = contract_doc()
+        doc["$defs"] = {"Paste": doc["$defs"]["Paste"]}
+        only_enum = "\n".join(wiregen.dart_contract(wiregen.apply_import(declared_schema(), doc, "v0.1.0", 1)))
+        self.assertNotIn("_ac", only_enum, "an enum alone calls no helper")
+
+    def test_the_version_and_schema_version_are_the_imports(self):
+        self.assertIn("const String authContractVersion = 'v0.1.0';", self.dart)
+        self.assertIn("const int authContractSchemaVersion = 1;", self.dart)
+        self.assertIn("this.schemaVersion = authContractSchemaVersion,", self.dart)
+
+    def test_dart_wire_carries_the_contract_types(self):
+        real = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+        text = wiregen.dart_wire(wiregen.apply_import(real, contract_doc(), "v0.1.0", 1))
+        self.assertIn("final class AuthContractAnswer {", text)
+        self.assertEqual(text.count("const String authContractVersion"), 1)
+
+    def test_a_shape_the_target_does_not_read_is_named(self):
+        s = imported_schema()
+        s["$defs"]["authcontract.Answer"]["properties"]["paste"] = {"type": "number"}
+        with self.assertRaisesRegex(wiregen.GenError, r"authcontract.Answer/properties/paste: a shape"):
+            wiregen.dart_contract(s)
+
+
+def parent_and_current(mutate, rev=1):
+    """The canonical bytes of base_schema's real-world stand-in, before and after mutate, the second at rev."""
+    parent = base_schema()
+    parent["$defs"]["protocol.Mode"] = {"type": "object", "additionalProperties": True,
+                                        "properties": {"mode": {"type": "string", "enum": ["a", "b"],
+                                                                "x-mcr-open": False},
+                                                       "note": {"type": "string"},
+                                                       "limit": {"type": "string", "x-mcr-bound": 100},
+                                                       "kind": {"const": "a"},
+                                                       "pick": {"oneOf": [{"$ref": "#/$defs/protocol.Mode"}]}},
+                                        "x-mcr-order": ["mode", "note", "limit", "kind", "pick"],
+                                        "x-mcr-request": ["mode.set"]}
+    current = copy.deepcopy(parent)
+    mutate(current["$defs"])
+    current["$id"] = current["$id"].rsplit("/", 1)[0] + f"/{rev}"
+    return wiregen.canonical(parent).encode(), wiregen.canonical(current).encode()
+
+
+class RevRule(unittest.TestCase):
+    """Row S73 (0246-MADR) and the rule after 0251-PLAN's phase table: --check-rev."""
+
+    BREAKING = {
+        "a removed property": (lambda d: d["protocol.Mode"]["properties"].pop("note"), "property note removed"),
+        "a removed def": (lambda d: d.pop("protocol.Mode"), "def removed or renamed"),
+        "a property added to required": (lambda d: d["protocol.Mode"].update({"required": ["note"]}),
+                                         "property note added to required"),
+        "a changed type": (lambda d: d["protocol.Mode"]["properties"]["note"].update({"type": "integer"}),
+                           "type changed (was 'string', now 'integer')"),
+        "a changed format": (lambda d: d["protocol.Mode"]["properties"]["note"].update({"format": "date-time"}),
+                             "format added"),
+        "an x-mcr-bound raised": (lambda d: d["protocol.Mode"]["properties"]["limit"].update({"x-mcr-bound": 200}),
+                                  "x-mcr-bound raised from 100 to 200"),
+        "a const added": (lambda d: d["protocol.Mode"]["properties"]["note"].update({"const": "x"}), "const added"),
+        "a const changed": (lambda d: d["protocol.Mode"]["properties"]["kind"].update({"const": "b"}),
+                            "const changed (was 'a', now 'b')"),
+        "an arm added to a closed oneOf": (
+            lambda d: d["protocol.Mode"]["properties"]["pick"]["oneOf"].append({"$ref": "#/$defs/protocol.Later"}),
+            "oneOf arm #/$defs/protocol.Later added to a closed oneOf"),
+        "a closed enum dropped": (
+            lambda d: (d["protocol.Mode"]["properties"]["mode"].pop("enum"),
+                       d["protocol.Mode"]["properties"]["mode"].pop("x-mcr-open")), "a closed enum was dropped"),
+        "additionalProperties from any value to a schema": (
+            lambda d: d["protocol.Mode"].update({"additionalProperties": {"type": "string"}}),
+            "additionalProperties narrowed from any value to a schema"),
+        "a value added to a closed enum": (lambda d: d["protocol.Mode"]["properties"]["mode"]["enum"].append("c"),
+                                           "value added to a closed enum: c"),
+        "a value removed from an enum": (lambda d: d["protocol.Mode"]["properties"]["mode"]["enum"].remove("b"),
+                                         "enum value removed or renamed: b"),
+        "additionalProperties narrowed": (lambda d: d["protocol.Mode"].update({"additionalProperties": False}),
+                                          "additionalProperties narrowed"),
+        "a request mapping removed": (lambda d: d["protocol.Mode"].pop("x-mcr-request"), "x-mcr-request: mode.set"),
+    }
+
+    def test_each_breaking_change_with_rev_unchanged_fails(self):
+        for label, (mutate, want) in self.BREAKING.items():
+            with self.subTest(label):
+                old, new = parent_and_current(mutate)
+                problems = wiregen.check_rev(old, new)
+                self.assertTrue(any(want in p for p in problems), f"[S73] {label}: want {want!r} in {problems}")
+
+    def test_the_same_changes_with_rev_raised_pass(self):
+        for label, (mutate, _) in self.BREAKING.items():
+            with self.subTest(label):
+                old, new = parent_and_current(mutate, rev=2)
+                self.assertEqual(wiregen.check_rev(old, new), [], f"[S73] {label}: a raised rev passes")
+
+    def test_a_lowered_bound_an_arm_added_to_an_open_oneof_and_a_widened_additional_properties_pass(self):
+        def widen(d):
+            d["protocol.Mode"]["properties"]["limit"]["x-mcr-bound"] = 50
+            d["protocol.Mode"]["properties"]["pick"]["x-mcr-open"] = True
+        old, new = parent_and_current(widen)
+        parent = json.loads(new)
+        current = copy.deepcopy(parent)
+        current["$defs"]["protocol.Mode"]["properties"]["pick"]["oneOf"].append({"$ref": "#/$defs/protocol.Later"})
+        self.assertEqual(wiregen.check_rev(old, new), [])
+        self.assertEqual(wiregen.check_rev(wiregen.canonical(parent).encode(), wiregen.canonical(current).encode()), [])
+
+    def test_a_new_optional_property_with_rev_unchanged_passes(self):
+        old, new = parent_and_current(lambda d: (d["protocol.Mode"]["properties"].update({"extra": {"type": "string"}}),
+                                                 d["protocol.Mode"]["x-mcr-order"].append("extra")))
+        self.assertNotEqual(old, new)
+        self.assertEqual(wiregen.check_rev(old, new), [])
+
+    def test_a_new_def_and_a_value_added_to_an_open_enum_pass(self):
+        old, _ = parent_and_current(lambda d: None)
+        parent = json.loads(old)
+        parent["$defs"]["protocol.Mode"]["properties"]["mode"]["x-mcr-open"] = True
+        current = copy.deepcopy(parent)
+        current["$defs"]["protocol.Mode"]["properties"]["mode"]["enum"].append("c")
+        current["$defs"]["protocol.Other"] = {"type": "object", "additionalProperties": False, "properties": {},
+                                              "x-mcr-order": []}
+        self.assertEqual(wiregen.check_rev(wiregen.canonical(parent).encode(), wiregen.canonical(current).encode()),
+                         [])
+
+    def test_a_value_added_to_an_imported_open_enum_passes_and_to_a_closed_one_fails(self):
+        old = imported_schema()
+        new = copy.deepcopy(old)
+        new["$defs"]["authcontract.Kind"]["enum"].append("later")
+        new["$defs"]["authcontract.Kind"]["x-enum-labels"]["later"] = "Later"
+        self.assertEqual(wiregen.check_rev(wiregen.canonical(old).encode(), wiregen.canonical(new).encode()), [])
+        del new["$defs"]["authcontract.Kind"]["x-open-enum"]
+        problems = wiregen.check_rev(wiregen.canonical(old).encode(), wiregen.canonical(new).encode())
+        self.assertTrue(any("closed" in p for p in problems), problems)
+
+    def test_an_unchanged_schema_passes_and_a_fallen_rev_fails(self):
+        old, new = parent_and_current(lambda d: None)
+        self.assertEqual(wiregen.check_rev(old, new), [])
+        old, new = parent_and_current(lambda d: d["protocol.Mode"].update({"description": "x"}), rev=1)
+        low = json.loads(old)
+        low["$id"] = low["$id"].rsplit("/", 1)[0] + "/3"
+        self.assertEqual(wiregen.check_rev(wiregen.canonical(low).encode(), new), ["rev fell from 3 to 1"])
+
+    def test_the_command_exits_one_naming_the_change_and_zero_when_it_holds(self):
+        tree = Tree()
+        try:
+            old, new = parent_and_current(lambda d: d["protocol.Mode"]["properties"].pop("note"))
+            (tree.root / wiregen.SCHEMA).write_bytes(new)
+            parent = tree.root / "parent.json"
+            parent.write_bytes(old)
+            rc, _, err = tree.main("--check-rev", str(parent))
+            self.assertEqual(rc, 1)
+            self.assertIn("rev stays 1 but an older build cannot read the schema: $defs/protocol.Mode: property note "
+                          "removed", err)
+            (tree.root / wiregen.SCHEMA).write_bytes(old)
+            rc, out, err = tree.main("--check-rev", str(parent))
+            self.assertEqual(rc, 0, err)
+            rc, _, err = tree.main("--check-rev", str(tree.root / "missing.json"))
+            self.assertEqual(rc, 1)
+            self.assertIn("--check-rev:", err)
+        finally:
+            tree.close()
 
 
 if __name__ == "__main__":

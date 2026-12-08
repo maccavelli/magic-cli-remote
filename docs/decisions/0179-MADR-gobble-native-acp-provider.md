@@ -13,6 +13,19 @@ informed: gobble-cli, acp-go-sdk2
 > repository pins `acpext v0.3.0` (`go.mod:15`) and names gobble `0.4.0` as `KnownGoodVersion`
 > (`internal/provider/gobble/gobble.go:18`); A9 (accepted 2026-11-11) moves the pin to `acpext v0.4.0`.
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md),
+> applied by its P0. D3's `StartDeviceAuth` bullet ("runs `gobble auth login <id> --method device --json`") is
+> superseded by 0246 D8 (sign-in through ACP elicitation); D3's catalog bullet ("`oauth_device` for the providers
+> `AuthProviders()` marks with a login") by the catalog read from `_meta.gobble.methods`; D12 item 8
+> ("`AuthCatalogList` equals `acpext.AuthProviders()` ... `StartDeviceAuth` for a provider without a login is
+> `ErrAuthMethodUnsupported`") by that catalog and D8's sign-in; D12 item 10 ("only `internal/provider/gobble` imports
+> acpext, and it imports no go-llmprovider-sdk, by source test") is amended: it imports `authcontract`, the one SDK path
+> 0246 D1 allows; D13's acpext list gains `v0.5.0` *(2026-12-08, annotated, not rewritten: the pin is `v0.6.0`, which carries everything D8 and D13 read from acpext; 0246-MADR's re-ground, its note 3 on acpext)*; D14 gate 3 (one acp-go-sdk2 tag on both sides) is restated for the
+> G2 release, read at the next gobble release (0246 S72); D16's "The gobble package does not import go-llmprovider-sdk"
+> is amended for `authcontract`. The helper names 0246's P4 step 5 deletes and keeps are A11's list ("What 0246's P4
+> step 5 deletes and keeps").
+
 ## Context and Problem Statement
 
 gobble is the platform's own coding agent, built in the `gobble-cli` repository. `gobble acp` serves the Agent Client

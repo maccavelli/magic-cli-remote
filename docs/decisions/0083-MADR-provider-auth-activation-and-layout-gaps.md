@@ -4,6 +4,12 @@
 
 > **Status, corrected 2026-10-18:** D6, the goose-keyring follow-up, no longer applies, because goose was removed by [0160-MADR-remove-goose-cli-support.md](0160-MADR-remove-goose-cli-support.md). D1–D5 are implemented, as stated. Found by the record audit in [0200-REPORT-record-status-audit.md](../reports/0200-REPORT-record-status-audit.md).
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+> D4. D4's "`available: false` + `reason` (`keyring_managed`, `device_unsupported`, `browser_only`) on
+> `AuthMethodPayload`": the reasons become 0246's one list of host reasons, on a method entry that carries the
+> contract's `Method`.
+
 | field | value |
 | --- | --- |
 | status | **accepted** 2026-08-13, **implemented** 2026-08-13 (D1–D5; D6 remains the named goose-keyring follow-up). |

@@ -8,6 +8,12 @@ consulted: none
 
 # Phone card drives grok API-key and device-code auth; the host must not open a browser
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md).
+> D3 ("`xai:browser` / ACP `grok.com` / `--oauth` stay host-only") is kept until probe U1 or U7 settles
+> otherwise. D9 ("Grok `DeviceFlow.ExpiresIn` is 600 seconds") stays 600 s, but the figure now travels as
+> the `show_code` step's `expires_at`.
+
 ## Context and Problem Statement
 
 The owner re-authenticated **Codex** with an OAuth flow that shows a

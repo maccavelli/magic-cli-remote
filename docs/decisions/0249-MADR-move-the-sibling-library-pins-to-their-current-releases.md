@@ -335,7 +335,9 @@ source moves. `CHANGELOG.md` has `[Unreleased]` and `[v0.26.0]` with compare lin
 `android-apk` job reads the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
 `ANDROID_KEY_PASSWORD` (`ci.yml:548-551`) and the variable `ANDROID_RELEASE_CERT_SHA256` (`:689`). `gh secret list` and
 `gh variable list` (names only) show all five set. `0246-PLAN-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`'s
-"no release until P6" does not bind: 0246 is `proposed` and not started.
+"no release until P6" does not bind: 0246 is `proposed` and not started. *(2026-12-08, 0246 P0: it binds from 0246's P2.
+0246 is `accepted` (2026-12-07) and its P1, which changes no daemon or app behaviour, does not stop a release; from
+P2 until P6 is committed no release is tagged, so no build carries two vocabularies (0246-PLAN C5).)*
 
 #### The decisions
 

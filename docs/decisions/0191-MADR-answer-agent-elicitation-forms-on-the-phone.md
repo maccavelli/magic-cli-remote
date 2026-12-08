@@ -9,6 +9,14 @@ informed: operators of ACP providers (grok today; gobble when registered)
 
 # Answer an ACP agent's elicitation forms on the phone, and advertise `elicitation.form`
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+> D8. D1's request-scope bullet ("A **request-scoped** form, which has no session to show it in,
+> is answered `cancel` and declined by name as `elicitation.request_scope`") gains one exception:
+> on a connection the daemon opened for a sign-in, a request-scoped form that meets D8's three
+> conditions is relayed to the phone as a sign-in step. Everywhere else the bullet stands. D6
+> ("Magic advertises `elicitation.form`") is affirmed.
+
 ## Context and Problem Statement
 
 [0184-MADR-adopt-acp-go-sdk2-and-offload-protocol-handling.md](0184-MADR-adopt-acp-go-sdk2-and-offload-protocol-handling.md)

@@ -86,6 +86,12 @@ Go: the tests in `internal/wire` fail when the schema stops matching the Go type
 `testdata/wire-semantics-p1.json`, or the op oracle in `testdata/wire-ops.json`
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
+The schema also holds the sign-in contract's types as `authcontract.*` defs. They are not extracted from Go: the
+generator imports them from the pinned `authcontract` module (the one SDK package the daemon may import for sign-in
+types, `internal/provider/grok/sdk_boundary_test.go` names where), copies that module's golden vectors, and emits the
+phone's `AuthContract*` Dart types into `wire_gen.dart`; the Go side uses the module's own types, and no Go struct is
+generated for them. Nothing on the wire carries them yet.
+
 The generator also writes `internal/wire/validate_gen.go`: a checker per schema definition, which `internal/wire`'s
 `ValidateEvent` and `Validate` run in either direction (on send an open enum must hold a listed value; on receipt it
 may hold any). `testdata/wire-corpus/` holds what the real producers emit: `acpagent` (through gobble's Spec for

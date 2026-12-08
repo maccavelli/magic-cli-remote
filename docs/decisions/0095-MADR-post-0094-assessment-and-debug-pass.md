@@ -10,6 +10,12 @@ informed: [Operators of <mac-host>, Android phone clients]
 
 # Close the residual end-session defects 0094 left reachable, and fix the request-timeout and idempotency gaps behind them
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+> D3. D7's table ("Client request timeouts strictly exceed the daemon's per-method allowance"), carried by
+> `internal/protocol/op_timeouts.json`, gains the rows `provider.auth_start`, `provider.auth_answer` and
+> `provider.auth_sessions`; the rule is unchanged.
+
 ## Context and Problem Statement
 
 MADR 0094 ("Ending the only session from inside chat must return to a

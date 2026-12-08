@@ -1,5 +1,498 @@
 {
   "$defs": {
+    "authcontract.Answer": {
+      "additionalProperties": true,
+      "properties": {
+        "_meta": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "confirm": {
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "fields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "paste": {
+          "type": "string"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "secret": {
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "seq": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seq"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "schema_version",
+        "seq",
+        "secret",
+        "paste",
+        "confirm",
+        "fields",
+        "_meta"
+      ]
+    },
+    "authcontract.ClientIdentity": {
+      "enum": [
+        "none",
+        "vendor_borrowed",
+        "app_registered",
+        "unknown"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Completion": {
+      "enum": [
+        "value",
+        "device",
+        "browser_paste",
+        "browser_loopback",
+        "at_start",
+        "local_file",
+        "host_command"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Consent": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Link"
+          },
+          "type": "array"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "required"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "id",
+        "required",
+        "text",
+        "links"
+      ]
+    },
+    "authcontract.ErrorKind": {
+      "enum": [
+        "canceled",
+        "timeout",
+        "denied",
+        "expired",
+        "auth",
+        "quota",
+        "rate_limited",
+        "not_permitted",
+        "workspace",
+        "context_overflow",
+        "empty_answer",
+        "incomplete",
+        "invalid_request",
+        "invalid_provider",
+        "offline",
+        "unavailable",
+        "unsupported",
+        "other"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Failure": {
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/authcontract.ErrorKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "message",
+        "retryable"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "kind",
+        "message",
+        "retryable"
+      ]
+    },
+    "authcontract.Feature": {
+      "enum": [
+        "consent",
+        "form",
+        "paste"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Field": {
+      "additionalProperties": true,
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/authcontract.FieldType"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "type"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "key",
+        "label",
+        "type",
+        "options",
+        "required",
+        "default"
+      ]
+    },
+    "authcontract.FieldType": {
+      "enum": [
+        "text",
+        "secret",
+        "select"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Kind": {
+      "enum": [
+        "api_key",
+        "token_paste",
+        "device_code",
+        "browser",
+        "oauth",
+        "vendor_import",
+        "host_only"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Link": {
+      "additionalProperties": true,
+      "properties": {
+        "rel": {
+          "$ref": "#/$defs/authcontract.LinkRel"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rel",
+        "url"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "rel",
+        "url",
+        "title"
+      ]
+    },
+    "authcontract.LinkRel": {
+      "enum": [
+        "terms",
+        "usage",
+        "notice"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Method": {
+      "additionalProperties": true,
+      "properties": {
+        "_meta": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "client_identity": {
+          "$ref": "#/$defs/authcontract.ClientIdentity"
+        },
+        "command": {
+          "type": "string"
+        },
+        "completion": {
+          "$ref": "#/$defs/authcontract.Completion"
+        },
+        "consents": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Consent"
+          },
+          "type": "array"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Feature"
+          },
+          "type": "array"
+        },
+        "first_paste": {
+          "$ref": "#/$defs/authcontract.Paste"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/authcontract.Kind"
+        },
+        "label": {
+          "type": "string"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Link"
+          },
+          "type": "array"
+        },
+        "paste": {
+          "$ref": "#/$defs/authcontract.Paste"
+        },
+        "refreshable": {
+          "type": "boolean"
+        },
+        "revocable": {
+          "type": "boolean"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "yields": {
+          "$ref": "#/$defs/authcontract.Yields"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "kind",
+        "label",
+        "completion",
+        "yields",
+        "client_identity",
+        "refreshable",
+        "revocable"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "schema_version",
+        "id",
+        "kind",
+        "label",
+        "detail",
+        "completion",
+        "paste",
+        "first_paste",
+        "yields",
+        "client_identity",
+        "refreshable",
+        "revocable",
+        "slot",
+        "command",
+        "features",
+        "consents",
+        "links",
+        "_meta"
+      ]
+    },
+    "authcontract.Paste": {
+      "enum": [
+        "",
+        "url_or_code",
+        "url_only",
+        "code"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.SessionKind": {
+      "enum": [
+        "chatgpt",
+        "chatgpt_plan",
+        "grok",
+        "kilo_device"
+      ],
+      "type": "string",
+      "x-enum-labels": {
+        "chatgpt": "ChatGPT",
+        "chatgpt_plan": "ChatGPT plan",
+        "grok": "Grok",
+        "kilo_device": "Kilo"
+      },
+      "x-open-enum": true
+    },
+    "authcontract.Step": {
+      "additionalProperties": true,
+      "properties": {
+        "_meta": {
+          "additionalProperties": {},
+          "type": "object"
+        },
+        "accepts": {
+          "$ref": "#/$defs/authcontract.Paste"
+        },
+        "code": {
+          "type": "string"
+        },
+        "confirm_id": {
+          "type": "string"
+        },
+        "default": {
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "error": {
+          "$ref": "#/$defs/authcontract.Failure",
+          "x-nullable": true
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Field"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/authcontract.StepKind"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/authcontract.Link"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "yields": {
+          "$ref": "#/$defs/authcontract.Yields"
+        }
+      },
+      "required": [
+        "schema_version",
+        "seq",
+        "kind"
+      ],
+      "type": "object",
+      "x-mcr-order": [
+        "schema_version",
+        "seq",
+        "kind",
+        "url",
+        "code",
+        "expires_at",
+        "accepts",
+        "secret",
+        "confirm_id",
+        "text",
+        "default",
+        "links",
+        "fields",
+        "yields",
+        "error",
+        "_meta"
+      ]
+    },
+    "authcontract.StepKind": {
+      "enum": [
+        "open_url",
+        "show_code",
+        "paste",
+        "confirm",
+        "form",
+        "waiting",
+        "done",
+        "failed"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
+    "authcontract.Yields": {
+      "enum": [
+        "api_key",
+        "oauth_session",
+        "access_only",
+        "device_key",
+        "read_through",
+        "unknown"
+      ],
+      "type": "string",
+      "x-open-enum": true
+    },
     "event": {
       "oneOf": [
         {
@@ -7241,5 +7734,12 @@
   "$id": "https://github.com/maccavelli/magic-cli-remote/schema/mcremote-wire/1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "The daemon-to-phone wire (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md). Struct defs are extracted from the Go types and checked by internal/wire's tests; the event variants and every x-mcr-* keyword are hand-written.",
-  "title": "mcremote-wire"
+  "title": "mcremote-wire",
+  "x-mcr-import": {
+    "authcontract": {
+      "module": "github.com/maccavelli/go-llmprovider-sdk/authcontract",
+      "schema_version": 1,
+      "version": "v0.1.0"
+    }
+  }
 }

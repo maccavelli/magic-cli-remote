@@ -44,6 +44,10 @@ const (
 	unionDef      = "event"
 	variantPrefix = "variant."
 	requestPrefix = "request."
+	// importedPrefix names the defs scripts/wiregen.py imports from the auth contract
+	// (0246-MADR S74): the contract's Go types are authcontract's, not extracted here, and
+	// the drift gate (make wiregen-check-go) holds them.
+	importedPrefix = "authcontract."
 )
 
 // structuralKeys are the keywords extraction produces. Everything else in a
@@ -483,7 +487,8 @@ func TestWireSchemaMatchesGoTypes(t *testing.T) {
 		compareDef(t, name, got, want)
 	}
 	for name := range defs {
-		if name == unionDef || strings.HasPrefix(name, variantPrefix) || strings.HasPrefix(name, requestPrefix) {
+		if name == unionDef || strings.HasPrefix(name, variantPrefix) || strings.HasPrefix(name, requestPrefix) ||
+			strings.HasPrefix(name, importedPrefix) {
 			continue
 		}
 		if _, ok := x.defs[name]; !ok {

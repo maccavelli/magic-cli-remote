@@ -21,6 +21,18 @@ changes is struck or annotated in place, never rewritten; the amendment is at th
 with older phones, daemons or saved data, negotiation included: phone and daemon are expected to match versions. They
 are struck or annotated in place, citing row W35; the amendment is the last one, under More Information.
 
+**Pointer, 2026-12-08 (generator: contract import and keywords; added at the request of
+`0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md`, the owner's ruling "One generator
+(Recommended)", row S74).** `scripts/wiregen.py` also imports the `$defs` of a sibling module's contract schema into
+`schema/mcremote-wire.schema.json`, as `authcontract.*` defs, from the directory `go mod download -json` names for the
+pinned `authcontract` module (its path fixed in the generator; 2026-12-08, 0246 P1 pass 2, replacing `go list -m -f
+'{{.Dir}}'`, which exits 0 with an empty directory when the module is not extracted); it copies that module's golden vectors, emits the contract's Dart types into
+`wire_gen.dart`, and writes no Go struct, validator type or alias for an imported def (0246 S90). Its accepted
+keywords gain `x-open-enum`, `x-nullable` and `x-enum-labels`, read on imported defs only, beside the `x-mcr-*` set
+(0246 D9's list is the import's own: a keyword outside it is refused by name). It also gains
+`--check-rev <the parent's schema>`, the rule stated in this record's PLAN after its phase table (0246 S73). No
+decision of this record changes; the schema's `rev` does not move for the import (new defs only), and its hash does.
+
 ## Context and Problem Statement
 
 The owner's ruling on the report's options, by AskUserQuestion on 2026-11-29, quoted exactly with its label:

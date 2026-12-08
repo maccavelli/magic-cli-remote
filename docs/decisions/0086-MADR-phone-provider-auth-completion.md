@@ -8,6 +8,12 @@ consulted: none
 
 # Treat a phone credential setup as complete only when the agent can actually use it
 
+> **Amended in part 2026-12-08** by
+> [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md)
+> D4. D6's "Mark `available: false`, `reason: browser_only`" (already superseded for SuperGrok by
+> `0074-MADR-remote-provider-auth-from-phone.md` section 16 D30) is removed with the reason itself:
+> `browser_only` is not in 0246's list of host reasons.
+
 ## Context and Problem Statement
 
 Configuring auth and API keys from the phone is a product-critical path.

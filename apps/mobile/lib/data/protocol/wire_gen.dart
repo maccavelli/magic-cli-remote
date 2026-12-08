@@ -498,7 +498,7 @@ const int wireSchemaRev = 1;
 
 /// SHA-256 of the schema file with CRLF read as LF, in lower-case hex (AD98, row NR1).
 const String wireSchemaSha256 =
-    '6d9d24be586e7e2cd16764f57c293bafa8f17cf5e25fa3d82dd57f790a389992';
+    '7b6a0aee495c0fd1153a8a2085a791d8803d83dc68d09d5cc740ce34c4adeb27';
 
 /// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
 const wireOps = <String, String>{
@@ -10395,6 +10395,913 @@ final class WireUserMessageEvent extends WireEvent {
     nativePartId: nativePartId,
     replace: replace ?? false,
   );
+}
+
+// The auth contract's types, imported from the schema's `authcontract.*` defs (0246-MADR D9).
+
+/// The version of the authcontract module these types were generated from.
+const String authContractVersion = 'v0.1.0';
+
+/// The contract's `schema_version`, which a built value carries.
+const int authContractSchemaVersion = 1;
+
+/// Whether two decoded JSON values are equal by value, which is what the contract types' `==` means.
+bool _acEq(Object? a, Object? b) {
+  if (a is Map<String, Object?> && b is Map<String, Object?>) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (final MapEntry(:key, :value) in a.entries) {
+      if (!b.containsKey(key) || !_acEq(value, b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List<Object?> && b is List<Object?>) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (!_acEq(a[i], b[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a == b;
+}
+
+/// A hash of a decoded JSON value that agrees with [_acEq].
+int _acHash(Object? v) => switch (v) {
+  Map<String, Object?>() => Object.hashAllUnordered([
+    for (final MapEntry(:key, :value) in v.entries)
+      Object.hash(key, _acHash(value)),
+  ]),
+  List<Object?>() => Object.hashAll(v.map(_acHash)),
+  _ => v.hashCode,
+};
+
+Map<String, Object?>? _acMap(Object? v) => v is Map<String, Object?> ? v : null;
+
+T? _acObj<T>(Object? v, T Function(Map<String, Object?>) read) =>
+    v is Map<String, Object?> ? read(v) : null;
+
+String _acStr(Object? v) => v is String ? v : '';
+
+int _acInt(Object? v) => v is int ? v : (v is num ? v.toInt() : 0);
+
+bool _acBool(Object? v) => v is bool && v;
+
+bool? _acBoolN(Object? v) => v is bool ? v : null;
+
+List<T> _acList<T>(Object? v, T Function(Object?) read) =>
+    v is List<Object?> ? [for (final e in v) read(e)] : <T>[];
+
+Map<String, String> _acStrMap(Object? v) => v is Map<String, Object?>
+    ? {
+        for (final MapEntry(:key, :value) in v.entries)
+          if (value is String) key: value,
+      }
+    : <String, String>{};
+
+Map<String, Object?> _acObjMap(Object? v) => v is Map<String, Object?>
+    ? Map<String, Object?>.of(v)
+    : <String, Object?>{};
+
+/// The contract's `Answer`, read by [AuthContractAnswer.fromJson] and written
+/// by [toJson] by the contract's rules: a required member always, a nullable
+/// one whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractAnswer {
+  const AuthContractAnswer({
+    this.schemaVersion = authContractSchemaVersion,
+    required this.seq,
+    this.secret,
+    this.paste = '',
+    this.confirm,
+    this.fields = const <String, String>{},
+    this.meta = const <String, Object?>{},
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractAnswer.fromJson(Map<String, Object?> json) =>
+      AuthContractAnswer(
+        schemaVersion: _acInt(json['schema_version']),
+        seq: _acInt(json['seq']),
+        secret: _acBoolN(json['secret']),
+        paste: _acStr(json['paste']),
+        confirm: _acBoolN(json['confirm']),
+        fields: _acStrMap(json['fields']),
+        meta: _acObjMap(json['_meta']),
+      );
+
+  /// The `schema_version` member.
+  final int schemaVersion;
+
+  /// The `seq` member.
+  final int seq;
+
+  /// The `secret` member.
+  final bool? secret;
+
+  /// The `paste` member.
+  final String paste;
+
+  /// The `confirm` member.
+  final bool? confirm;
+
+  /// The `fields` member.
+  final Map<String, String> fields;
+
+  /// The `_meta` member.
+  final Map<String, Object?> meta;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'schema_version': schemaVersion,
+    'seq': seq,
+    if (secret != null) 'secret': secret,
+    if (paste.isNotEmpty) 'paste': paste,
+    if (confirm != null) 'confirm': confirm,
+    if (fields.isNotEmpty) 'fields': fields,
+    if (meta.isNotEmpty) '_meta': meta,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractAnswer && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `ClientIdentity`: an open enum. A value the pinned contract
+/// does not list is kept as received, never thrown; [isKnown] says whether it
+/// is listed.
+extension type const AuthContractClientIdentity(String value) {
+  static const none = AuthContractClientIdentity('none');
+  static const vendorBorrowed = AuthContractClientIdentity('vendor_borrowed');
+  static const appRegistered = AuthContractClientIdentity('app_registered');
+  static const unknown = AuthContractClientIdentity('unknown');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractClientIdentity>[
+    none,
+    vendorBorrowed,
+    appRegistered,
+    unknown,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Completion`: an open enum. A value the pinned contract does
+/// not list is kept as received, never thrown; [isKnown] says whether it is
+/// listed.
+extension type const AuthContractCompletion(String value) {
+  static const value_ = AuthContractCompletion('value');
+  static const device = AuthContractCompletion('device');
+  static const browserPaste = AuthContractCompletion('browser_paste');
+  static const browserLoopback = AuthContractCompletion('browser_loopback');
+  static const atStart = AuthContractCompletion('at_start');
+  static const localFile = AuthContractCompletion('local_file');
+  static const hostCommand = AuthContractCompletion('host_command');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractCompletion>[
+    value_,
+    device,
+    browserPaste,
+    browserLoopback,
+    atStart,
+    localFile,
+    hostCommand,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Consent`, read by [AuthContractConsent.fromJson] and written
+/// by [toJson] by the contract's rules: a required member always, a nullable
+/// one whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractConsent {
+  const AuthContractConsent({
+    required this.id,
+    required this.required_,
+    this.text = '',
+    this.links = const <AuthContractLink>[],
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractConsent.fromJson(Map<String, Object?> json) =>
+      AuthContractConsent(
+        id: _acStr(json['id']),
+        required_: _acBool(json['required']),
+        text: _acStr(json['text']),
+        links: _acList(
+          json['links'],
+          (e) =>
+              AuthContractLink.fromJson(_acMap(e) ?? const <String, Object?>{}),
+        ),
+      );
+
+  /// The `id` member.
+  final String id;
+
+  /// The `required` member.
+  final bool required_;
+
+  /// The `text` member.
+  final String text;
+
+  /// The `links` member.
+  final List<AuthContractLink> links;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'required': required_,
+    if (text.isNotEmpty) 'text': text,
+    if (links.isNotEmpty) 'links': [for (final e in links) e.toJson()],
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractConsent && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `ErrorKind`: an open enum. A value the pinned contract does
+/// not list is kept as received, never thrown; [isKnown] says whether it is
+/// listed.
+extension type const AuthContractErrorKind(String value) {
+  static const canceled = AuthContractErrorKind('canceled');
+  static const timeout = AuthContractErrorKind('timeout');
+  static const denied = AuthContractErrorKind('denied');
+  static const expired = AuthContractErrorKind('expired');
+  static const auth = AuthContractErrorKind('auth');
+  static const quota = AuthContractErrorKind('quota');
+  static const rateLimited = AuthContractErrorKind('rate_limited');
+  static const notPermitted = AuthContractErrorKind('not_permitted');
+  static const workspace = AuthContractErrorKind('workspace');
+  static const contextOverflow = AuthContractErrorKind('context_overflow');
+  static const emptyAnswer = AuthContractErrorKind('empty_answer');
+  static const incomplete = AuthContractErrorKind('incomplete');
+  static const invalidRequest = AuthContractErrorKind('invalid_request');
+  static const invalidProvider = AuthContractErrorKind('invalid_provider');
+  static const offline = AuthContractErrorKind('offline');
+  static const unavailable = AuthContractErrorKind('unavailable');
+  static const unsupported = AuthContractErrorKind('unsupported');
+  static const other = AuthContractErrorKind('other');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractErrorKind>[
+    canceled,
+    timeout,
+    denied,
+    expired,
+    auth,
+    quota,
+    rateLimited,
+    notPermitted,
+    workspace,
+    contextOverflow,
+    emptyAnswer,
+    incomplete,
+    invalidRequest,
+    invalidProvider,
+    offline,
+    unavailable,
+    unsupported,
+    other,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Failure`, read by [AuthContractFailure.fromJson] and written
+/// by [toJson] by the contract's rules: a required member always, a nullable
+/// one whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractFailure {
+  const AuthContractFailure({
+    required this.kind,
+    required this.message,
+    required this.retryable,
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractFailure.fromJson(Map<String, Object?> json) =>
+      AuthContractFailure(
+        kind: AuthContractErrorKind(_acStr(json['kind'])),
+        message: _acStr(json['message']),
+        retryable: _acBool(json['retryable']),
+      );
+
+  /// The `kind` member.
+  final AuthContractErrorKind kind;
+
+  /// The `message` member.
+  final String message;
+
+  /// The `retryable` member.
+  final bool retryable;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': kind.value,
+    'message': message,
+    'retryable': retryable,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractFailure && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `Feature`: an open enum. A value the pinned contract does not
+/// list is kept as received, never thrown; [isKnown] says whether it is listed.
+extension type const AuthContractFeature(String value) {
+  static const consent = AuthContractFeature('consent');
+  static const form = AuthContractFeature('form');
+  static const paste = AuthContractFeature('paste');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractFeature>[consent, form, paste];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Field`, read by [AuthContractField.fromJson] and written by
+/// [toJson] by the contract's rules: a required member always, a nullable one
+/// whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractField {
+  const AuthContractField({
+    required this.key,
+    required this.label,
+    required this.type_,
+    this.options = const <String>[],
+    this.required_ = false,
+    this.default_ = '',
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractField.fromJson(Map<String, Object?> json) =>
+      AuthContractField(
+        key: _acStr(json['key']),
+        label: _acStr(json['label']),
+        type_: AuthContractFieldType(_acStr(json['type'])),
+        options: _acList(json['options'], (e) => _acStr(e)),
+        required_: _acBool(json['required']),
+        default_: _acStr(json['default']),
+      );
+
+  /// The `key` member.
+  final String key;
+
+  /// The `label` member.
+  final String label;
+
+  /// The `type` member.
+  final AuthContractFieldType type_;
+
+  /// The `options` member.
+  final List<String> options;
+
+  /// The `required` member.
+  final bool required_;
+
+  /// The `default` member.
+  final String default_;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'key': key,
+    'label': label,
+    'type': type_.value,
+    if (options.isNotEmpty) 'options': options,
+    if (required_) 'required': required_,
+    if (default_.isNotEmpty) 'default': default_,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractField && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `FieldType`: an open enum. A value the pinned contract does
+/// not list is kept as received, never thrown; [isKnown] says whether it is
+/// listed.
+extension type const AuthContractFieldType(String value) {
+  static const text = AuthContractFieldType('text');
+  static const secret = AuthContractFieldType('secret');
+  static const select = AuthContractFieldType('select');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractFieldType>[text, secret, select];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Kind`: an open enum. A value the pinned contract does not
+/// list is kept as received, never thrown; [isKnown] says whether it is listed.
+extension type const AuthContractKind(String value) {
+  static const apiKey = AuthContractKind('api_key');
+  static const tokenPaste = AuthContractKind('token_paste');
+  static const deviceCode = AuthContractKind('device_code');
+  static const browser = AuthContractKind('browser');
+  static const oauth = AuthContractKind('oauth');
+  static const vendorImport = AuthContractKind('vendor_import');
+  static const hostOnly = AuthContractKind('host_only');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractKind>[
+    apiKey,
+    tokenPaste,
+    deviceCode,
+    browser,
+    oauth,
+    vendorImport,
+    hostOnly,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Link`, read by [AuthContractLink.fromJson] and written by
+/// [toJson] by the contract's rules: a required member always, a nullable one
+/// whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractLink {
+  const AuthContractLink({
+    required this.rel,
+    required this.url,
+    this.title = '',
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractLink.fromJson(Map<String, Object?> json) =>
+      AuthContractLink(
+        rel: AuthContractLinkRel(_acStr(json['rel'])),
+        url: _acStr(json['url']),
+        title: _acStr(json['title']),
+      );
+
+  /// The `rel` member.
+  final AuthContractLinkRel rel;
+
+  /// The `url` member.
+  final String url;
+
+  /// The `title` member.
+  final String title;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'rel': rel.value,
+    'url': url,
+    if (title.isNotEmpty) 'title': title,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractLink && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `LinkRel`: an open enum. A value the pinned contract does not
+/// list is kept as received, never thrown; [isKnown] says whether it is listed.
+extension type const AuthContractLinkRel(String value) {
+  static const terms = AuthContractLinkRel('terms');
+  static const usage = AuthContractLinkRel('usage');
+  static const notice = AuthContractLinkRel('notice');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractLinkRel>[terms, usage, notice];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Method`, read by [AuthContractMethod.fromJson] and written
+/// by [toJson] by the contract's rules: a required member always, a nullable
+/// one whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractMethod {
+  const AuthContractMethod({
+    this.schemaVersion = authContractSchemaVersion,
+    required this.id,
+    required this.kind,
+    required this.label,
+    this.detail = '',
+    required this.completion,
+    this.paste = const AuthContractPaste(''),
+    this.firstPaste = const AuthContractPaste(''),
+    required this.yields,
+    required this.clientIdentity,
+    required this.refreshable,
+    required this.revocable,
+    this.slot = '',
+    this.command = '',
+    this.features = const <AuthContractFeature>[],
+    this.consents = const <AuthContractConsent>[],
+    this.links = const <AuthContractLink>[],
+    this.meta = const <String, Object?>{},
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractMethod.fromJson(
+    Map<String, Object?> json,
+  ) => AuthContractMethod(
+    schemaVersion: _acInt(json['schema_version']),
+    id: _acStr(json['id']),
+    kind: AuthContractKind(_acStr(json['kind'])),
+    label: _acStr(json['label']),
+    detail: _acStr(json['detail']),
+    completion: AuthContractCompletion(_acStr(json['completion'])),
+    paste: AuthContractPaste(_acStr(json['paste'])),
+    firstPaste: AuthContractPaste(_acStr(json['first_paste'])),
+    yields: AuthContractYields(_acStr(json['yields'])),
+    clientIdentity: AuthContractClientIdentity(_acStr(json['client_identity'])),
+    refreshable: _acBool(json['refreshable']),
+    revocable: _acBool(json['revocable']),
+    slot: _acStr(json['slot']),
+    command: _acStr(json['command']),
+    features: _acList(json['features'], (e) => AuthContractFeature(_acStr(e))),
+    consents: _acList(
+      json['consents'],
+      (e) =>
+          AuthContractConsent.fromJson(_acMap(e) ?? const <String, Object?>{}),
+    ),
+    links: _acList(
+      json['links'],
+      (e) => AuthContractLink.fromJson(_acMap(e) ?? const <String, Object?>{}),
+    ),
+    meta: _acObjMap(json['_meta']),
+  );
+
+  /// The `schema_version` member.
+  final int schemaVersion;
+
+  /// The `id` member.
+  final String id;
+
+  /// The `kind` member.
+  final AuthContractKind kind;
+
+  /// The `label` member.
+  final String label;
+
+  /// The `detail` member.
+  final String detail;
+
+  /// The `completion` member.
+  final AuthContractCompletion completion;
+
+  /// The `paste` member.
+  final AuthContractPaste paste;
+
+  /// The `first_paste` member.
+  final AuthContractPaste firstPaste;
+
+  /// The `yields` member.
+  final AuthContractYields yields;
+
+  /// The `client_identity` member.
+  final AuthContractClientIdentity clientIdentity;
+
+  /// The `refreshable` member.
+  final bool refreshable;
+
+  /// The `revocable` member.
+  final bool revocable;
+
+  /// The `slot` member.
+  final String slot;
+
+  /// The `command` member.
+  final String command;
+
+  /// The `features` member.
+  final List<AuthContractFeature> features;
+
+  /// The `consents` member.
+  final List<AuthContractConsent> consents;
+
+  /// The `links` member.
+  final List<AuthContractLink> links;
+
+  /// The `_meta` member.
+  final Map<String, Object?> meta;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'schema_version': schemaVersion,
+    'id': id,
+    'kind': kind.value,
+    'label': label,
+    if (detail.isNotEmpty) 'detail': detail,
+    'completion': completion.value,
+    if (paste.value.isNotEmpty) 'paste': paste.value,
+    if (firstPaste.value.isNotEmpty) 'first_paste': firstPaste.value,
+    'yields': yields.value,
+    'client_identity': clientIdentity.value,
+    'refreshable': refreshable,
+    'revocable': revocable,
+    if (slot.isNotEmpty) 'slot': slot,
+    if (command.isNotEmpty) 'command': command,
+    if (features.isNotEmpty) 'features': [for (final e in features) e.value],
+    if (consents.isNotEmpty) 'consents': [for (final e in consents) e.toJson()],
+    if (links.isNotEmpty) 'links': [for (final e in links) e.toJson()],
+    if (meta.isNotEmpty) '_meta': meta,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractMethod && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `Paste`: an open enum. A value the pinned contract does not
+/// list is kept as received, never thrown; [isKnown] says whether it is listed.
+extension type const AuthContractPaste(String value) {
+  static const none = AuthContractPaste('');
+  static const urlOrCode = AuthContractPaste('url_or_code');
+  static const urlOnly = AuthContractPaste('url_only');
+  static const code = AuthContractPaste('code');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractPaste>[none, urlOrCode, urlOnly, code];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `SessionKind`: an open enum. A value the pinned contract does
+/// not list is kept as received, never thrown; [isKnown] says whether it is
+/// listed.
+extension type const AuthContractSessionKind(String value) {
+  static const chatgpt = AuthContractSessionKind('chatgpt');
+  static const chatgptPlan = AuthContractSessionKind('chatgpt_plan');
+  static const grok = AuthContractSessionKind('grok');
+  static const kiloDevice = AuthContractSessionKind('kilo_device');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractSessionKind>[
+    chatgpt,
+    chatgptPlan,
+    grok,
+    kiloDevice,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The contract's label for a known value, and an unknown value as it is.
+  String get label => switch (value) {
+    'chatgpt' => 'ChatGPT',
+    'chatgpt_plan' => 'ChatGPT plan',
+    'grok' => 'Grok',
+    'kilo_device' => 'Kilo',
+    _ => value,
+  };
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Step`, read by [AuthContractStep.fromJson] and written by
+/// [toJson] by the contract's rules: a required member always, a nullable one
+/// whenever it is set (`false` included), any other only when it is not its
+/// zero value. A member this build does not know is dropped.
+final class AuthContractStep {
+  const AuthContractStep({
+    this.schemaVersion = authContractSchemaVersion,
+    required this.seq,
+    required this.kind,
+    this.url = '',
+    this.code = '',
+    this.expiresAt = '',
+    this.accepts = const AuthContractPaste(''),
+    this.secret = false,
+    this.confirmId = '',
+    this.text = '',
+    this.default_,
+    this.links = const <AuthContractLink>[],
+    this.fields = const <AuthContractField>[],
+    this.yields = const AuthContractYields(''),
+    this.error,
+    this.meta = const <String, Object?>{},
+  });
+
+  /// Reads a decoded JSON object; an absent or mistyped member takes its zero value.
+  factory AuthContractStep.fromJson(Map<String, Object?> json) =>
+      AuthContractStep(
+        schemaVersion: _acInt(json['schema_version']),
+        seq: _acInt(json['seq']),
+        kind: AuthContractStepKind(_acStr(json['kind'])),
+        url: _acStr(json['url']),
+        code: _acStr(json['code']),
+        expiresAt: _acStr(json['expires_at']),
+        accepts: AuthContractPaste(_acStr(json['accepts'])),
+        secret: _acBool(json['secret']),
+        confirmId: _acStr(json['confirm_id']),
+        text: _acStr(json['text']),
+        default_: _acBoolN(json['default']),
+        links: _acList(
+          json['links'],
+          (e) =>
+              AuthContractLink.fromJson(_acMap(e) ?? const <String, Object?>{}),
+        ),
+        fields: _acList(
+          json['fields'],
+          (e) => AuthContractField.fromJson(
+            _acMap(e) ?? const <String, Object?>{},
+          ),
+        ),
+        yields: AuthContractYields(_acStr(json['yields'])),
+        error: _acObj(json['error'], AuthContractFailure.fromJson),
+        meta: _acObjMap(json['_meta']),
+      );
+
+  /// The `schema_version` member.
+  final int schemaVersion;
+
+  /// The `seq` member.
+  final int seq;
+
+  /// The `kind` member.
+  final AuthContractStepKind kind;
+
+  /// The `url` member.
+  final String url;
+
+  /// The `code` member.
+  final String code;
+
+  /// The `expires_at` member.
+  final String expiresAt;
+
+  /// The `accepts` member.
+  final AuthContractPaste accepts;
+
+  /// The `secret` member.
+  final bool secret;
+
+  /// The `confirm_id` member.
+  final String confirmId;
+
+  /// The `text` member.
+  final String text;
+
+  /// The `default` member.
+  final bool? default_;
+
+  /// The `links` member.
+  final List<AuthContractLink> links;
+
+  /// The `fields` member.
+  final List<AuthContractField> fields;
+
+  /// The `yields` member.
+  final AuthContractYields yields;
+
+  /// The `error` member.
+  final AuthContractFailure? error;
+
+  /// The `_meta` member.
+  final Map<String, Object?> meta;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'schema_version': schemaVersion,
+    'seq': seq,
+    'kind': kind.value,
+    if (url.isNotEmpty) 'url': url,
+    if (code.isNotEmpty) 'code': code,
+    if (expiresAt.isNotEmpty) 'expires_at': expiresAt,
+    if (accepts.value.isNotEmpty) 'accepts': accepts.value,
+    if (secret) 'secret': secret,
+    if (confirmId.isNotEmpty) 'confirm_id': confirmId,
+    if (text.isNotEmpty) 'text': text,
+    if (default_ != null) 'default': default_,
+    if (links.isNotEmpty) 'links': [for (final e in links) e.toJson()],
+    if (fields.isNotEmpty) 'fields': [for (final e in fields) e.toJson()],
+    if (yields.value.isNotEmpty) 'yields': yields.value,
+    if (error case final v?) 'error': v.toJson(),
+    if (meta.isNotEmpty) '_meta': meta,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthContractStep && _acEq(toJson(), other.toJson());
+
+  @override
+  int get hashCode => _acHash(toJson());
+}
+
+/// The contract's `StepKind`: an open enum. A value the pinned contract does
+/// not list is kept as received, never thrown; [isKnown] says whether it is
+/// listed.
+extension type const AuthContractStepKind(String value) {
+  static const openUrl = AuthContractStepKind('open_url');
+  static const showCode = AuthContractStepKind('show_code');
+  static const paste = AuthContractStepKind('paste');
+  static const confirm = AuthContractStepKind('confirm');
+  static const form = AuthContractStepKind('form');
+  static const waiting = AuthContractStepKind('waiting');
+  static const done = AuthContractStepKind('done');
+  static const failed = AuthContractStepKind('failed');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractStepKind>[
+    openUrl,
+    showCode,
+    paste,
+    confirm,
+    form,
+    waiting,
+    done,
+    failed,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
+}
+
+/// The contract's `Yields`: an open enum. A value the pinned contract does not
+/// list is kept as received, never thrown; [isKnown] says whether it is listed.
+extension type const AuthContractYields(String value) {
+  static const apiKey = AuthContractYields('api_key');
+  static const oauthSession = AuthContractYields('oauth_session');
+  static const accessOnly = AuthContractYields('access_only');
+  static const deviceKey = AuthContractYields('device_key');
+  static const readThrough = AuthContractYields('read_through');
+  static const unknown = AuthContractYields('unknown');
+
+  /// Every value the pinned contract lists.
+  static const values = <AuthContractYields>[
+    apiKey,
+    oauthSession,
+    accessOnly,
+    deviceKey,
+    readThrough,
+    unknown,
+  ];
+
+  /// Whether the pinned contract lists this value.
+  bool get isKnown => values.contains(this);
+
+  /// The wire form.
+  String toJson() => value;
 }
 
 /// The side a frame is checked on (MADR D7, AD82). On [send], an open enum must

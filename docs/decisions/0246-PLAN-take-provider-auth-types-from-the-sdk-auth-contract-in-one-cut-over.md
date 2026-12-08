@@ -1,6 +1,6 @@
 ---
-status: accepted
-date: 2026-12-07
+status: in-progress
+date: 2026-12-08
 associated-madr: "0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -1249,3 +1249,179 @@ disagree, this entry holds.*
   to `required`, a changed `type`, and a value added to a closed enum, each with `rev` unchanged, fail; the same with
   `rev` raised, and a new optional property with `rev` unchanged, pass. Plant: the check returning success when the
   hash changed, seen failing on the removed-property case. Later phases, this plan's and 0251's, only run it.
+
+### Execution, P0 and P1, 2026-12-08
+
+*Status: **in-progress.** P0 built; P1 built through its fast checks. The three full gates (C4) are not run, nothing is
+staged or committed: the coordinator reviews the code first. Start state (C1): `master` and `origin/master` both at
+`eaeb0d65`, tree clean but for another builder's untracked 0257 pair, which is not this phase's and is left alone. The
+owner accepted this pair on 2026-12-07 ("Accept; P1 before P9r (Recommended)") and said "proceed" on 2026-12-08. Cited
+lines re-read at `eaeb0d65`: `sdk_boundary_test.go:23-26`, `:32`, `:60-65`, `:75-77` and `:100`, and `.gitignore:37`
+(`__pycache__/`, with `*.py[cod]` already on the next line) are as the plan states; no decision moved.*
+
+**P0 (records).** `0246-PLAN` moved `accepted` to `in-progress`. Dated notes (2026-12-08), each quoting the text it
+changes and pointing to the MADR, in: `0185-MADR-migrating-to-go-llmprovider-sdk-is-out-of-scope.md` (a second
+"Superseded in part" block and a parenthetical in its Confirmation); `0191-MADR-answer-agent-elicitation-forms-on-the-phone.md`
+(D1's request-scope bullet amended, D6 affirmed); `0074-MADR-remote-provider-auth-from-phone.md` (D5, D6, D7, D13, D16,
+D27, D28, W3 and D35, with §16's D33, D34 and D42 carried); `0083-MADR-provider-auth-activation-and-layout-gaps.md` D4;
+`0107-MADR-grok-phone-api-key-and-device-code-auth.md` D3 and D9; `0179-MADR-gobble-native-acp-provider.md` (D3, D12
+items 8 and 10, D13, D14 gate 3, D16, and a pointer to A11's helper names); `0086-MADR-phone-provider-auth-completion.md`
+D6; `0095-MADR-post-0094-assessment-and-debug-pass.md` D7; `0249-MADR-move-the-sibling-library-pins-to-their-current-releases.md`
+(`:337-338`, "does not bind" binds from P2); `0251-MADR-an-optional-schema-standard-for-the-phone-wire.md` (a pointer for
+`wiregen.py`'s contract import, keywords and `--check-rev`, S74). The two 0251 pointer notes for S73 and S88 were already
+there. **Not done, outside this repository:** the go-llmprovider-sdk `0073-MADR-publish-an-auth-contract-module.md` note
+(its D4 consumer check is `wiregen.py`); the coordinator carries it. `python3 scripts/check_records.py --write-index`
+changed nothing; `make check-records`, `make markdownlint-docs` and `make markdownlint-records` exit 0.
+
+**P1 (what was built).**
+
+1. `go get .../authcontract@v0.1.0` and `go mod tidy`: `go.mod` gains one direct requirement (`go.sum` already held its
+   two lines); no other requirement moved.
+2. `internal/provider/grok/sdk_boundary_test.go`: `contractModule`, `contractPackages` (D1's list), `contractNames`
+   (the contract's types and constants, the names `grok/signin.go` will use) in `sdkAllowed`; the `!inGrok` refusal admits
+   it in those packages; every other SDK path stays grok's, with its two packages and four names.
+3. `scripts/wiregen.py` (the one generator, S74): the schema's top-level `x-mcr-import` declares the module; `make
+   wiregen` rewrites the `authcontract.*` defs from `go list -m -f '{{.Dir}}'`, with `$ref`s retargeted and `x-mcr-order`
+   the contract's own property order (nothing else added), records the module version and `SchemaVersion` in the
+   declaration, copies the vectors (`forward/` included) byte for byte to both folders and removes a copy the module no
+   longer has; the three annotations are accepted on imported defs only; the contract's own schema is held to D9's list
+   (`oneOf`, an enum without `x-open-enum`, any keyword outside the list by name, a `format` other than `date-time`);
+   no Go checker, struct or alias for an imported def (S90, `native_defs`); the phone's types are emitted into
+   `wire_gen.dart` as `AuthContract<Name>` classes (`fromJson`, `toJson` by D9's rules, `==`) and open enums as extension
+   types (`values`, `isKnown`, `label` from `x-enum-labels`, `none` for `Paste`'s `""`); the stamp's hash is the written
+   schema file's. `make wiregen`, `wiregen-check-go` and `wiregen-check-dart` hold it; `Makefile` and `ci.yml` unchanged.
+   `--check-rev <parent schema file>` (S73, 0251's rule with record pass 4's closed-enum addition): a removed def,
+   property, enum value or request or response mapping, a property added to `required`, a changed `type` or `format`,
+   `additionalProperties` narrowed, a value added to a closed enum, with the `$id` integer unchanged, fails; a raised rev
+   passes, a fallen one fails. The rev stays 1 at P1 and the hash changed: `--check-rev` against `HEAD`'s schema exits 0.
+4. `scripts/prepush_guard.py` and `scripts/prepush_guard_test.py` (`make test-scripts` finds it; Python 3.9 clean); no
+   `.gitignore` change, `*.py[cod]` already there.
+5. Docs step: `AGENTS.md` (a paragraph, "The auth contract's types"), `docs/architecture.md`.
+
+**Scope additions, found building (dated, for the reviewer; none changes a decision).** `internal/wire/schema_test.go`
+and `semantics_test.go` skip the `authcontract.` defs (the first scan asks every def for a Go type; the second asks every
+enum for `x-mcr-open`): the plan's "no file outside steps 1 to 5" did not foresee two tests that walk every def. The
+validators, Go and Dart, also skip imported defs: nothing references one yet, and P2's first payload that does needs a
+checker for it, which is a P2 decision the record does not yet make (open for the reviewer: generate checkers for imported
+defs from the schema, or hand-write them).
+`apps/mobile/test/authcontract_vectors_test.dart` is step 6's Dart row; it reads the generated types.
+
+**Red lines (saved).** Before the code: `go test ./internal/protocol/` fails `TestAuthContractVectorsRoundTrip`
+("testdata/authcontract holds no vector; run make wiregen"), `TestAuthContractForwardVectors` (same) and
+`TestNoGeneratedAnswerMirror` ("the schema imports 0 contract defs"); `scripts/wiregen_test.py`'s 38 new cases run
+against `HEAD`'s `wiregen.py`: 6 failures and 38 errors, 44 of the new cases red, the 124 old ones unchanged. The Dart
+vectors test and `prepush_guard_test.py` were written with their subject, so their reds are the plants below.
+
+**Plants (go-shared `plant.py` at `e4deec5`, through `run-heavy`, on a scratch clone).** 23 run, 23 caught.
+
+| Plant | Row | Failure seen |
+| :--- | :--- | :--- |
+| a copy's `seq` written as a string | S55 | `cannot unmarshal string into Go struct field Answer.seq of type int` |
+| the forward vector's unknown kind replaced by `done` | S56 | `step-unknown-kind.json: re-encoded {...} lost its unknown value` |
+| `internal/session` imports `authcontract` | S2 | `internal/session/manager.go imports ...authcontract; only the packages of MADR 0246 D1 may` |
+| `internal/ws` imports `llmprovider/x/signin` | S3 | `internal/ws/liveness.go imports ...x/signin; only internal/provider/grok may` |
+| `internal/ws` imports `llmprovider/auth` | S4 | the same refusal, for `.../llmprovider/auth` |
+| a grok production file uses `catalog.WithCache` | S5 | `grok.go uses catalog.WithCache; grok may use only ...` |
+| a struct with `Answer`'s members in a generated file | S88 | `generated struct Mirror has the members of authcontract.Answer` |
+| an imported def edited by hand | S54 | `schema/mcremote-wire.schema.json differs from a fresh run` |
+| one byte of a Go vector copy; of a Dart copy | S54 | `...answer-paste.json differs from a fresh run` (each) |
+| a hand edit to `wire_gen.dart` | S54 | `wire_gen.dart differs from a fresh run` |
+| a mis-indented line in `wire_gen.dart` | S54 | `dart format ... Changed lib/data/protocol/wire_gen.dart` |
+| the keyword check removed | S53 | `FAIL: test_a_keyword_outside_the_list_is_refused_by_name` |
+| `x-enum-labels` dropped from the list | S53 | `keyword x-enum-labels is outside the contract's list` |
+| the `none` constant dropped | S53 | `FAIL: test_the_empty_known_value_gets_the_named_constant_none` |
+| `wiregen.py` giving imported defs to the Go output | S90 | `[S90] the Go validators name an imported def` |
+| the rev check returning success when the hash changed | S73 | `[S73] a removed property: want 'property note removed' in []` |
+| `fromJson` dropping `expires_at`; `toJson` omitting `confirm` when false; `expires_at` through `DateTime` | S55 | `Expected: ...` (the Dart vectors test, each) |
+| an unused import in `wire_gen.dart` | S60 | `flutter analyze`: `unused_import` |
+| the ref line's two SHAs swapped | PG1 | `[ref line] HEAD, then origin/master` |
+| the guard's exit 1 turned into 0 | PG1 | `[exit] 1` |
+
+**Fast checks (exit codes).** `python3 -m unittest scripts.wiregen_test`: 0 (162 tests; 124 before). `make test-scripts`: 0
+(245). `python3 scripts/wiregen.py --check`: 0 (98 files, Go and Dart); `make wiregen-check-go` 0 (50), `make
+wiregen-check-dart` 0 (49); `--check-rev` against `HEAD`'s schema: 0. `go test` of `internal/protocol`, `internal/wire/...`,
+`internal/provider/grok` and `internal/event`: 0. `dart analyze` and `dart format --set-exit-if-changed` of `wire_gen.dart`: 0;
+`flutter test test/authcontract_vectors_test.dart`: 0 (8 tests). `make check-records`, `make markdownlint-docs`, `make
+markdownlint-records`: 0. `gofmt -l` and `go vet` of the touched packages: clean.
+
+**Not run, by instruction:** `make preflight` (Mac), `go test -race -count=1 ./...` (Linux through `run-on-host --need linux
+--race`) and `make ci-windows`; `make pre-add-check`; nothing staged.
+
+### Execution, P1 build pass 2, 2026-12-08
+
+*The coordinator's code review of pass 1 found a defect and four rulings were needed; the owner ruled on 2026-12-08, each
+label quoted. Where this entry and the one above disagree, this entry holds. This is P1's second build pass; a third is a
+deviation (C6). The three full gates are still not run and nothing is staged.*
+
+1. **Dated deviation, the module is fetched, not listed.** *Found:* `scripts/wiregen.py` read the module with `go list -m -f
+   '{{.Dir}}'`, which exits 0 with an empty `Dir` when the module is required but not extracted; CI's Go job runs `make
+   wiregen-check-go` before anything downloads it, and the Flutter job has no Go. *Decided, the owner: "Download in wiregen;
+   Dart reads committed (Recommended)".* `wiregen.py` runs `go mod download -json` of the module path pinned in the
+   generator (`CONTRACT_MODULE`; a schema whose `x-mcr-import` names another path is refused), the version being go.mod's;
+   a non-zero exit, a JSON `Error` or an empty `Dir` fails by name. The Go check re-imports. `--check --dart` alone reads the
+   committed schema and the committed Go vector copies (the Dart fixtures are compared with them) and runs no Go. No
+   `ci.yml` or `Makefile` change. *Seen:* `make wiregen-check-go` and `make wiregen-check-dart`, each with an empty
+   `GOMODCACHE` and `GOFLAGS=-modcacherw`: both exit 0 (the Go one filled the cache; the Dart one left it empty).
+2. **Dated scope deviation, the two test files.** `internal/wire/schema_test.go` keeps its skip of the imported defs (their
+   Go types are `authcontract`'s). *Decided, the owner: "Assert instead of skip (Recommended)".* `semantics_test.go`'s skip
+   is replaced by an assertion that every imported enum carries `x-open-enum: true` and no `x-mcr-open` (and that at least
+   ten are found); `internal/protocol`'s new `TestImportedDefsMapToAuthcontractTypes` maps each imported def name to its
+   `authcontract` reflect type: the key set equals the imported defs, an enum is a string type, an object's JSON members, its
+   required members (no `omitempty` or `omitzero`) and its `x-nullable` members (the pointer fields) equal the schema's. Both
+   files are recorded as outside P1's file list, as pass 1 noted them.
+3. **Rev rule grown.** *Decided, the owner: "Grow rule + check now (Recommended)".* `--check-rev` and `RevRule.BREAKING` also
+   hold a raised `x-mcr-bound`, an arm added to a closed `oneOf`, and a `const` added or changed; a dated note stands at the
+   rule in `0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md`. Without a ruling, two false passes the review found
+   are closed and held the same way: `additionalProperties` narrowed from any value (absent or `true`) to a schema, and a
+   closed enum dropped. `subTest` in `RevRule`, the declaration cases and `prepush_guard_test.py`, so every failing case
+   reports.
+4. **P2 row (built by P2, not now).** *Decided, the owner: "Generate checkers from schema (Recommended)".* `wiregen.py`
+   emits checkers for the imported defs, Go and Dart, as for this repository's own defs; a checker FUNCTION is allowed, and no
+   Go struct, alias or validator TYPE is. P2 builds it in the step that first lets a payload reference an imported def
+   (`provider.auth_event`, `provider.auth_answer`, the method entries), with a test that each imported def has a checker and
+   a plant that skips one. MADR row S90's wording is amended to say so (dated, in the row).
+5. **Review fixes without a ruling.** `TestNoGeneratedAnswerMirror` also flags a generated struct that holds every required
+   member of an imported def, and finds the contract's import by its path (a renamed import is caught), as does the
+   `AuthAnswerPayload` check. `0179-MADR-gobble-native-acp-provider.md`'s note "D13's acpext list gains `v0.5.0`" is annotated,
+   not rewritten: the pin is `v0.6.0`. `AGENTS.md` and the 0251 MADR pointer say `go mod download`.
+
+**Plants, pass 2 (go-shared `plant.py` at `e4deec5`, through `run-heavy`).** The 18 pass-1 Go and wiregen plants were re-run
+because the tests and generator moved: 18 of 18 caught. The Dart plants (5) are unchanged in anchor and not re-run. New:
+13 run, 13 caught (two imported-enum plants carry their matching `SchemaSHA256` edit, as a first run was refused for
+tripping `TestSchemaRevisionAndHash`, and were re-run).
+
+| Plant | Row | Failure seen |
+| :--- | :--- | :--- |
+| a generated struct with only `Answer`'s required members | S88 | `generated struct Mirror has the members of authcontract.Answer` |
+| a generated alias of `Answer` under a renamed import | S88 | `generated type Mirror is authcontract.Answer` |
+| an imported def renamed in the schema | S90 | `imported defs are [...]` against `contractTypes` |
+| `Answer.secret` loses `x-nullable` | S90 | `Answer.secret: x-nullable is false, the Go field's pointer is true` |
+| an imported enum loses `x-open-enum` | S7 | `$defs/authcontract.Kind is an imported enum without x-open-enum true` |
+| an imported enum gains `x-mcr-open` | S7 | `... carrying x-mcr-open` |
+| a raised `x-mcr-bound` read as lowered | S73 | `[an x-mcr-bound raised]` |
+| a `const` added ignored | S73 | `[a const added]` |
+| an arm added to a closed `oneOf` ignored | S73 | `[an arm added to a closed oneOf]` |
+| a dropped closed enum ignored | S73 | `[a closed enum dropped]` |
+| `additionalProperties` to a schema ignored | S73 | `[additionalProperties from any value to a schema]` |
+| the download made to fail, empty `GOMODCACHE` | S74 | `go mod download -json ...authcontract` failed (exit 1): module ... |
+| the Dart check made to import, empty `GOMODCACHE`, `GOPROXY=off` | S74 | `go mod download -json ... failed (exit 1): module lookup disabled by GOPROXY=off` |
+
+**Fast checks, pass 2 (exit codes).** `python3 -m unittest scripts.wiregen_test` 0 (166); `make test-scripts` 0 (249);
+`make wiregen-check-go` 0 (50 files) and `make wiregen-check-dart` 0 (48), also with an empty module cache; `--check-rev`
+against `HEAD`'s schema 0; `go test` of `internal/protocol`, `internal/wire/...` and `internal/provider/grok` 0;
+`gofmt -l` and `go vet` clean; `flutter test test/authcontract_vectors_test.dart` 0; `make check-records`,
+`make markdownlint-docs` and `make markdownlint-records` 0. The three full gates, `make pre-add-check` and any staging wait.
+
+### Execution, P1 review and gates, 2026-12-08
+
+**Review.** The coordinator's code review of P0 and P1 found one Critical, three Important and two Minor issues. Build
+pass 2 closed them under the owner's rulings above, and a delta review approved it with all six closed, re-running
+`--check --dart` with Go off `PATH` and `--check --go` with an empty module cache (both 0). One non-blocking note went to
+the coordinator's follow-ups: `go mod download` could write `go.sum` if it ever lacked the module's hash.
+
+**Full gates (exit codes, on the pass-2 tree).** `make pre-add-check` 0 on the macOS host through `run-heavy`
+(1118 files clean: gofmt, golangci-lint, govulncheck); `make preflight` 0 through `run-heavy` ("All tests passed!",
+"preflight passed"); `go test -race -count=1 ./...` 0 on the Linux host through `run-on-host --need linux --race`;
+`make ci-windows` 0 on the Windows host through `run-on-host --need windows` ("ALL SELECTED CHECKS PASSED"). Model tiers:
+the build ran on a mainstream model at medium effort; the reviews on the review agent; the gates on a lightweight model,
+and the coordinator read each gate's exit status and tail before committing.
