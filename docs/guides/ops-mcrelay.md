@@ -42,7 +42,9 @@ Edit:
 1. `hosts[].id` / `hosts[].secret` (or leave secrets only in env — preferred)
 2. `tls.letsencrypt.domains` + `email`, or `tls.mode: files` PEMs
 3. `listen.port` — `443` for production HTTP-01 + public WSS
-4. Optional: `trusted_proxies` if behind a reverse proxy; `allow_legacy_tunnel_secret` only for old hosts
+4. Optional: `trusted_proxies` if behind a reverse proxy. A tunnel is claimed by the dial token only: a host that
+   gets a `dial` with no `tunnel_token` does not open the tunnel, and mcrelay refuses a `tunnel` frame that carries
+   `secret` as `bad_payload`
 
 Generate a registration secret:
 
@@ -56,7 +58,6 @@ Prefer runtime secrets (unit `Environment=` or drop-in; see commented lines in t
 export MCRELAY_HOSTS='devbox-1:long-random-registration-secret'
 # optional edge knobs:
 # export MCRELAY_TRUSTED_PROXIES='127.0.0.1/32'
-# export MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET=false
 # export MCRELAY_LIMITS_MAX_PHONES_PER_HOST=8
 ```
 

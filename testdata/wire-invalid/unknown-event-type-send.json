@@ -7,7 +7,7 @@
   "violations": [
     {
       "path": "/type",
-      "rule": "unknown event type \"no_such_type\""
+      "rule": "unknown event type"
     }
   ]
 }

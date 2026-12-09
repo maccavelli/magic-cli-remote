@@ -2141,6 +2141,9 @@ one schema extracted from Go, the generated tables and validators, the keyed sta
   * At the phone, `WireUnknown` and the facade's route of an unknown type to `SessionEvent.fromJson` go (AD75's second
     bullet). Such a frame is dropped before the reducer and counted (PC1) in debug and profile builds. This is a
     reading, not a ruling: today the reducer ignores such a frame, so what the user sees does not change. CX5.
+    *(2026-12-08, Amendment AK, the owner's ruling "Count, still read (Recommended)": this holds for an unknown event
+    type only. A `plan_kind` outside its list is counted and the event is still read; the reducer keeps it and draws
+    no panel.)*
   * Retired: row D4. Amended: S7 and GV3. The agent-relayed enums stay open (AD114).
 * **AD112. The caps reader has no compatibility defaults (amends AD103).**
   * The daemon always sends `read_deadline_ms`, `ping_interval_ms`, `history_ring` and `max_frame_bytes`: none has an
@@ -2214,7 +2217,7 @@ Struck above: D3, D4, N2, N2s, N3, N4, N5, N6, N7, N8, N10, N11, N12, NO1, NE1, 
 | CX2 | P9r: `Store.LoadHistory` of a `history.json` holding an event that fails the schema | Loaded with no schema check and no warning; `keepInvalidHistory` and `historyWarned` are gone; a file written under another schema follows the PLAN's case SD | `TestLoadHistoryRunsNoSchemaCheck` (new; replaces `TestLoadHistoryKeepsInvalidEventAndWarns`) | log a warning for a failing event |
 | CX3 | P9r: the phone cache's golden fixtures | Removed, with C1's cases and `WIRE_UPDATE_FIXTURES`; NS1's unit cases stay and use no fixture | NS1's cases, in `transcript_cache_fixture_test.dart` renamed `transcript_cache_seq_test.dart`; `git grep -n transcript_cache/ -- apps/mobile AGENTS.md` exits 1 | none: a deletion |
 | CX4 | P9r: a `tunnel` frame carrying `secret`; a `dial` with no `tunnel_token`, at the host | `TunnelPayload` has no `Secret`; the relay claims a tunnel by its dial token only, and refuses the frame with `secret` as `bad_payload` (an unknown property, RL2); `allow_legacy_tunnel_secret` is gone from the config, flags, environment, defaults and docs; the host does not dial the tunnel and logs once, naming the missing token | `TestTunnelClaimNeedsDialToken` (new, `internal/relay`); `TestHostRefusesDialWithoutToken` (new, `internal/relayhost`) | relay: accept the registration secret again; and, separately, host: send the secret when the token is empty |
-| CX5 | P9r: an event of a type the build does not know, or a `plan_kind` outside `items` and `markdown`, at the phone | A Receive violation, counted (PC1) in debug and profile builds; the frame is dropped before the reducer; `WireUnknown` and the facade's route of an unknown type to `SessionEvent.fromJson` are gone. An agent-relayed enum's unlisted value is still kept as received | `wire_gen_parity_test.dart` CX5 cases (replacing D4's cases and D3's `plan_kind` half; D3's entry `status` half stays); `wire_frames_test.dart` unknown-type case | route an unknown type to `SessionEvent.fromJson` again |
+| CX5 | P9r: an event of a type the build does not know, or a `plan_kind` outside `items` and `markdown`, at the phone | A Receive violation, counted (PC1) in debug and profile builds; an event of an unknown type is dropped before the reducer, and a `plan_kind` outside its list is counted and still read *(2026-12-08, Amendment AK)*; `WireUnknown` and the facade's route of an unknown type to `SessionEvent.fromJson` are gone. An agent-relayed enum's unlisted value is still kept as received | `wire_gen_parity_test.dart` CX5 cases (replacing D4's cases and D3's `plan_kind` half; D3's entry `status` half stays); `wire_frames_test.dart` unknown-type case; `identified_plans_test.dart`'s "a plan kind the phone does not know draws no panel", kept *(Amendment AK)* | route an unknown type to `SessionEvent.fromJson` again |
 | CX6 | P9r: a schema node carrying `x-mcr-feature` | The generator refuses it by path, as any unknown keyword (G2) | `wiregen_test.py` refusal case | keep `x-mcr-feature` in the vocabulary |
 
 Rows now: 219 live (237, less the 25 struck above, plus W35 and CX1 to CX6; K7a, K4a, X15, ND1, CR1, RL4, GV3, S7,
@@ -2571,5 +2574,30 @@ rulings, 2026-12-06, quoted exactly:
 | VM12 | *(amended, AD137)* a `pair.claim` payload with a wrong type in a field other than `wire`, and `wire` wrong or not, in either key order; and a `wire` key in another case | `bad_payload` and no strike for the first; `"WIRE":5` and `"Wire":5` are a `version_mismatch` naming the phone, no strike | `TestVersionMismatchRefused` (the VM12 cases, and `"WIRE":5`, `"Wire":5`) | today's single decode; delete the exact key `wire` only |
 
 Rows now: 244 live (243, plus W41; VM11 and VM12 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AK, 2026-12-08: P9r's three rulings
+
+P9r's build put three cases to the owner. Rulings, quoted exactly:
+
+* **AD138. `plan_kind` is counted and still read (amends AD111, row CX5).** The owner chose **"Count, still read
+  (Recommended)"**. An unknown event `type` is dropped before the reducer and counted. A `plan_kind` outside `items`
+  and `markdown` is a counted Receive violation, and the event is still read: an unknown kind still reaches the
+  reducer's `_applyIdentifiedPlan` (`transcript_reducer.dart:1174`), is kept, and draws no panel. A v0.26 history
+  holding `plan_kind: "file"` replays until P10 decides saved data. The guard test "a plan kind the phone does not know
+  draws no panel" (`identified_plans_test.dart`, MADR 0249 AR5a) stays, under CX5.
+* **AD139. The exit grep is an exact-path allowlist (amends P9r's exit).** The owner chose **"Allowlist exact files
+  (Recommended)"**. The check `git grep -n -w -e x-mcr-legacy -e x-mcr-feature -e AllowLegacyTunnelSecret -e
+  WireUnknown -- . ':!docs/decisions' ':!CHANGELOG.md'` also excludes, each by its path, `scripts/wiregen_test.py` and
+  `internal/wire/schema_test.go` (the refusal tests name the keywords) and
+  `docs/reports/0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md`, and exits 1 with no
+  other match. It is word-bounded (`-w`), so `TestWireUnknownMethodIsMethodNotFound`
+  (`internal/provider/acpagent/wireanswers_test.go`, older than P9r) is not a match and is not an allowlist entry.
+* **AD140. The unknown-type message is plain (amends row CX5, GV3).** The owner chose **"Plain message, fixtures gone
+  (Recommended)"**. An unknown event type's violation reads `unknown event type`, with no quoted type, in both
+  directions. The fixtures `unknown-event-type-quoted.json` and `unknown-event-type-escapes.json` (they tested the
+  quoting of the removed `unknownType`) are deleted; `unknown-event-type-receive.json` and
+  `unknown-event-type-send.json` list the plain message.
+
+No row is added or struck: CX5, GV3 and S7 are amended in place. 244 live rows.
 
 Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md adds optional members to `permission_request`, `question_request`, `permission.respond` and the resolved events, builds after this record's PLAN is complete (its AR4, G5), raises `SchemaRev` in its P2 (R10, superseding its W7), and ships in the release of this record's last schema-changing phase (its AR6, G7).

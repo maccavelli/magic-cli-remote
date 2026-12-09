@@ -1,1 +1,0 @@
-{"sessionId":"s","status":"error","nextSeq":2,"items":[{"kind":"system","seq":0,"text":"rate limited","isError":true,"errorKind":"rate_limit","retryAt":"2026-01-01T00:05:00.000Z","limitScope":"session","limitWindowMinutes":300},{"kind":"system","seq":1,"text":"Heads up","noticeSeverity":"warning","noticeDetail":"detail"}]}

@@ -54,7 +54,6 @@ KillSignal=SIGTERM
 # Environment=MCRELAY_HOSTS=devbox-1:long-random-registration-secret
 #
 # Hardening / edge (MADR 0017)
-# Environment=MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET=false
 # Environment=MCRELAY_TRUSTED_PROXIES=127.0.0.1/32
 
 # Run as a dedicated user in production.

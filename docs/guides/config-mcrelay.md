@@ -70,7 +70,6 @@ the unit’s `ExecStart`. Edit `hosts` / TLS before exposing the public edge.
 | `log.format` | `text` | `MCRELAY_LOG_FORMAT` | `--log-format` |
 | `data_dir` | *(empty — XDG mcrelay data home)* | `MCRELAY_DATA_DIR` | `--data-dir` |
 | `hosts` | *(empty — required)* | `MCRELAY_HOSTS` | `--allow` (merge) |
-| `allow_legacy_tunnel_secret` | `false` | `MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET` | `--allow-legacy-tunnel-secret` |
 | `trusted_proxies` | `[]` | `MCRELAY_TRUSTED_PROXIES` | `--trusted-proxy` (repeatable) |
 | `limits.max_hosts` | `32` | `MCRELAY_LIMITS_MAX_HOSTS` | *(yaml/env only)* |
 | `limits.max_phones_per_host` | `8` | `MCRELAY_LIMITS_MAX_PHONES_PER_HOST` | *(yaml/env only)* |
@@ -165,7 +164,6 @@ bound one.
 | `MCRELAY_TLS_ROUTE53_PROFILE` | `tls.letsencrypt.route53.profile` | AWS profile for DNS-01 |
 | `MCRELAY_TLS_ROUTE53_MAX_RETRIES` | `tls.letsencrypt.route53.max_retries` | AWS API attempts (`0` = the Route 53 provider's default of five) |
 | `MCRELAY_HOSTS` | host allowlist | Comma-separated `host_id:secret` entries |
-| `MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET` | `allow_legacy_tunnel_secret` | Allow registration secret on `/v1/tunnel` (default false) |
 | `MCRELAY_TRUSTED_PROXIES` | `trusted_proxies` | Comma-separated CIDRs/IPs of reverse proxies |
 | `MCRELAY_LIMITS_MAX_HOSTS` | `limits.max_hosts` | Max simultaneous registered hosts |
 | `MCRELAY_LIMITS_MAX_PHONES_PER_HOST` | `limits.max_phones_per_host` | Max concurrent phone splices per host |
@@ -196,7 +194,6 @@ export MCRELAY_TLS_CERT_FILE=/etc/ssl/mcrelay/fullchain.pem
 export MCRELAY_TLS_KEY_FILE=/etc/ssl/mcrelay/privkey.pem
 # Prefer env for secrets over committing them to YAML:
 export MCRELAY_HOSTS='devbox-1:your-long-registration-secret'
-export MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET=false
 export MCRELAY_TRUSTED_PROXIES='127.0.0.1/32'
 ```
 
@@ -353,7 +350,6 @@ Long options always use **two dashes** (`--flag`). Help is `--help` or `-h`.
 | `--tls-route53-region` | `tls.letsencrypt.route53.region` | `MCRELAY_TLS_ROUTE53_REGION` |
 | `--tls-route53-profile` | `tls.letsencrypt.route53.profile` | `MCRELAY_TLS_ROUTE53_PROFILE` |
 | `--allow` | merges into `hosts` | (also `MCRELAY_HOSTS`) |
-| `--allow-legacy-tunnel-secret` | `allow_legacy_tunnel_secret` | `MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET` |
 | `--allow-plaintext` | *(CLI only)* | Permit `tls.mode=off` on a non-loopback bind (0091 D5; lab/tests) |
 | `--trusted-proxy` | `trusted_proxies` | `MCRELAY_TRUSTED_PROXIES` |
 

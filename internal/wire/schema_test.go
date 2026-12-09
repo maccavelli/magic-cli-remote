@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ const (
 )
 
 // structuralKeys are the keywords extraction produces. Everything else in a
-// committed def (enum, description, x-mcr-open, x-mcr-bound, x-mcr-legacy and
+// committed def (enum, description, x-mcr-open, x-mcr-bound and
 // the other x-mcr-* keywords) is hand-written and not compared by S1.
 var structuralKeys = map[string]bool{
 	"type": true, "properties": true, "items": true, "additionalProperties": true,
@@ -70,9 +71,6 @@ var customJSON = map[string]string{
 	// MarshalJSON marshals plain(p), its own fields, each clipped: the shape
 	// is the struct's.
 	"event.CodexPayload": "same-shape",
-	// UnmarshalJSON also accepts the pre-0109 ordered answers array; the
-	// field carries x-mcr-legacy.
-	"protocol.QuestionRespondPayload": "legacy",
 }
 
 // protocolRoots is every protocol payload, reflected. S1p checks it against
@@ -495,7 +493,7 @@ func TestWireSchemaMatchesGoTypes(t *testing.T) {
 			t.Errorf("$defs.%s describes no Go type that a root reaches", name)
 		}
 	}
-	checkLegacy(t, defs)
+	checkNoLegacy(t, "$defs", defs)
 	checkRealNullFrame(t, defs)
 
 	vs := variants(t, defs)
@@ -561,26 +559,29 @@ func checkRealNullFrame(t *testing.T, defs map[string]any) {
 	}
 }
 
-// checkLegacy is row S1s's x-mcr-legacy case: a "legacy" type carries it on
-// at least one property, and nothing else carries it anywhere.
-func checkLegacy(t *testing.T, defs map[string]any) {
+// checkNoLegacy is row S1s's x-mcr-legacy case (AD110, row CX1): no node
+// carries x-mcr-legacy anywhere, and customJSON names no "legacy" type: every
+// payload accepts one shape.
+func checkNoLegacy(t *testing.T, at string, v any) {
 	t.Helper()
-	for name, d := range defs {
-		dm, _ := d.(map[string]any)
-		props, _ := dm["properties"].(map[string]any)
-		marked := 0
-		for key, p := range props {
-			pm, _ := p.(map[string]any)
-			if _, ok := pm["x-mcr-legacy"]; !ok {
-				continue
-			}
-			marked++
-			if customJSON[name] != "legacy" {
-				t.Errorf("$defs.%s.properties.%s carries x-mcr-legacy, but %s accepts no second shape", name, key, name)
-			}
+	switch n := v.(type) {
+	case map[string]any:
+		if _, ok := n["x-mcr-legacy"]; ok {
+			t.Errorf("[S1s] %s carries x-mcr-legacy, but no payload accepts a second shape", at)
 		}
-		if customJSON[name] == "legacy" && marked == 0 {
-			t.Errorf("$defs.%s accepts a legacy shape (customJSON) but no property carries x-mcr-legacy", name)
+		for k, c := range n {
+			checkNoLegacy(t, at+"/"+k, c)
+		}
+	case []any:
+		for i, c := range n {
+			checkNoLegacy(t, at+"/"+strconv.Itoa(i), c)
+		}
+	}
+	if at == "$defs" {
+		for name, kind := range customJSON {
+			if kind == "legacy" {
+				t.Errorf("[S1s] customJSON names %s as legacy", name)
+			}
 		}
 	}
 }

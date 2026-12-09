@@ -217,28 +217,3 @@ func (c *checker) required(p string, m map[string]any, keys ...string) {
 func (c *checker) unknown(p, k string) {
 	c.fail(c.at(p, k), ruleUnknownProperty)
 }
-
-// unknownType reports an event type the union does not hold: a failure on
-// Send, accepted on Receive (the union is open, MADR D7).
-func (c *checker) unknownType(p, t string) {
-	if c.dir == Send {
-		c.fail(c.at(p, "type"), "unknown event type "+strconv.Quote(t))
-	}
-}
-
-// either accepts the value when any alternative shape (x-mcr-legacy) passes;
-// otherwise it reports the first shape's violations.
-func (c *checker) either(_ string, _ any, alts ...func(*checker)) {
-	var first []Violation
-	for i, alt := range alts {
-		sub := &checker{dir: c.dir}
-		alt(sub)
-		if len(sub.out) == 0 {
-			return
-		}
-		if i == 0 {
-			first = sub.out
-		}
-	}
-	c.out = append(c.out, first...)
-}

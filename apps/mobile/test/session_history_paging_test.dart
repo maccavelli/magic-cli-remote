@@ -66,6 +66,28 @@ Envelope _page(
 void main() {
   backwardTests();
   capsTests();
+  test('[CX5] a forward page drops an event of an unknown type', () async {
+    final page = _page([1, 2]);
+    (page.payload!['events'] as List).insert(1, {
+      'type': 'from_the_future',
+      'session_id': 's1',
+      'seq': 9,
+    });
+    final events = await _PagedClient([page]).sessionHistory('s1');
+    expect(events.map((e) => e.seq), [1, 2], reason: '[CX5] dropped');
+  });
+
+  test('[CX5] a backward page drops an event of an unknown type', () async {
+    final page = _backwardPage([5, 6]);
+    (page.payload!['events'] as List).insert(0, {
+      'type': 'from_the_future',
+      'session_id': 's1',
+      'seq': 9,
+    });
+    final got = await _PagedClient([page]).sessionHistoryNewest('s1');
+    expect([for (final e in got.events) e.seq], [5, 6], reason: '[CX5]');
+  });
+
   test('follows truncated pages and accumulates the full ring', () async {
     final client = _PagedClient([
       _page([1, 2, 3], truncated: true, nextSinceSeq: 3),

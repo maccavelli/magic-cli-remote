@@ -77,21 +77,27 @@ func TestValidatorRejects(t *testing.T) {
 	}
 }
 
-// TestValidatorDirections is row GV3 (MADR D7, AD52): an open enum's unlisted
-// value and an unknown event type fail on Send and pass on Receive.
+// TestValidatorDirections is row GV3 (MADR D7, AD52, AD111): an agent-relayed
+// enum's unlisted value fails on Send and passes on Receive; an unknown event
+// type and a plan_kind outside its list fail in both directions.
 func TestValidatorDirections(t *testing.T) {
 	cases := []struct {
 		name string
 		v    any
 		path string
+		recv bool // a Receive violation is expected too
 	}{
-		{"open enum", mutate(t, validTool, func(m map[string]any) { m["status"] = "weird" }), "/status"},
-		{"unknown type", decode(t, `{"type":"future_event","session_id":"s"}`), "/type"},
+		{"open enum", mutate(t, validTool, func(m map[string]any) { m["status"] = "weird" }), "/status", false},
+		{"unknown type", decode(t, `{"type":"future_event","session_id":"s"}`), "/type", true},
+		{"plan_kind outside its list", mutate(t, validPlan, func(m map[string]any) { m["plan_kind"] = "file" }), "/plan_kind", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			onlyViolation(t, "GV3", wire.ValidateEvent(tc.v, wire.Send), tc.path, "")
-			if got := wire.ValidateEvent(tc.v, wire.Receive); len(got) != 0 {
+			got := wire.ValidateEvent(tc.v, wire.Receive)
+			if tc.recv {
+				onlyViolation(t, "GV3", got, tc.path, "")
+			} else if len(got) != 0 {
 				t.Errorf("[GV3] on Receive: %v; want none", got)
 			}
 		})

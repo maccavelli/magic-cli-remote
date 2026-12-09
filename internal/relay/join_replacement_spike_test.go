@@ -24,7 +24,7 @@ func TestSecondJoinCoexistsWithLingeringFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	if err := h.register("host-1", nil, func() {}); err != nil {
 		t.Fatal(err)
 	}

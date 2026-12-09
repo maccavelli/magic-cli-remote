@@ -215,13 +215,13 @@ func TestWireOpsCitationsHold(t *testing.T) {
 }
 
 // openEnums is MADR AD2's list of agent-relayed enums, as schema locations.
-// The event union's own x-mcr-open covers the type discriminator.
+// The event union and plan_kind are not in it: both are the daemon's, closed
+// (AD111, row CX5).
 var openEnums = []string{
 	"$defs/event.ConfigOption/properties/kind",
 	"$defs/event.PlanEntry/properties/priority",
 	"$defs/event.PlanEntry/properties/status",
 	"$defs/variant.agent_notice/properties/notice_severity",
-	"$defs/variant.identified_plan/properties/plan_kind",
 	"$defs/variant.tool_call/properties/status",
 	"$defs/variant.tool_call/properties/tool_kind",
 	"$defs/variant.tool_call_update/properties/status",
@@ -236,6 +236,9 @@ func closedEnums(t *testing.T) map[string][]string {
 	return map[string][]string{
 		"$defs/protocol.Envelope/properties/type":     envelopeTypes(t),
 		"$defs/protocol.ErrorPayload/properties/code": protocol.ErrorCodes(),
+		// plan_kind is the daemon's: acpagent maps a plan to items or markdown
+		// and declines any other shape (AD111, row CX5).
+		"$defs/variant.identified_plan/properties/plan_kind": {event.PlanKindItems, event.PlanKindMarkdown},
 		// The join plane's type enum is closed, and its values are compared with
 		// the relay's Type… constants by TestWireSchemaCoversRelayFrames (RL1),
 		// so S7 lists it with no registry of its own.
@@ -283,14 +286,14 @@ func envelopeTypes(t *testing.T) []string {
 }
 
 // TestOpenEnumsAreAgentRelayed is row S7: every enum says whether it is open;
-// exactly AD2's agent-relayed enums are, and the event union is open on its
-// type. The daemon-defined enums are closed and list exactly their Go
-// registry's values.
+// exactly AD2's agent-relayed enums are, and the event union is closed on its
+// type (AD111). The daemon-defined enums, plan_kind among them, are closed and
+// list exactly their Go registry's values.
 func TestOpenEnumsAreAgentRelayed(t *testing.T) {
 	doc := loadSchema(t)
 	union, _ := defsOf(t, doc)[unionDef].(map[string]any)
-	if open, _ := union["x-mcr-open"].(bool); !open {
-		t.Errorf("[S7] $defs.%s must carry x-mcr-open: true (an unknown type is kept)", unionDef)
+	if _, has := union["x-mcr-open"]; has {
+		t.Errorf("[S7] $defs.%s must not carry x-mcr-open: the event union is closed (an unknown type is a violation)", unionDef)
 	}
 	wantClosed := closedEnums(t)
 	var found, closed []string

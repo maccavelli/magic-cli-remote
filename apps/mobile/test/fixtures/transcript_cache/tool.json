@@ -1,1 +1,0 @@
-{"sessionId":"s","status":"idle","nextSeq":1,"items":[{"kind":"tool","seq":0,"text":"ls","toolId":"t1","toolName":"bash","toolStatus":"completed","toolKind":"execute","diffs":[{"path":"a.go","old_text":"x","new_text":"y"}]}]}

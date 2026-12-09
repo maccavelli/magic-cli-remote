@@ -53,8 +53,7 @@ def base_schema():
         "title": "mcremote-wire",
         "description": "fixture",
         "$defs": {
-            "event": {"oneOf": [{"$ref": "#/$defs/variant.identified_plan"}, {"$ref": "#/$defs/variant.plan"}],
-                      "x-mcr-open": True},
+            "event": {"oneOf": [{"$ref": "#/$defs/variant.identified_plan"}, {"$ref": "#/$defs/variant.plan"}]},
             "event.Event": {
                 "type": "object",
                 "additionalProperties": False,
@@ -66,8 +65,7 @@ def base_schema():
                     "data": {"type": ["string", "null"], "contentEncoding": "base64"},
                     "raw": {"x-mcr-raw": True},
                     "kind": {"type": "string", "enum": ["a", "b"], "x-mcr-open": True},
-                    "answers": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}},
-                                "x-mcr-legacy": [{"type": "array", "items": {"type": "string"}}]},
+                    "answers": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
                 },
                 "x-mcr-order": ["type", "seq", "plan_content", "retry_at", "data", "raw", "kind", "answers"],
             },
@@ -196,7 +194,8 @@ class Validators(unittest.TestCase):
 
     def test_union_dispatches_on_type(self):
         self.assertIn('case "plan":\n\t\tc.d_variant_plan(p, v)', self.go)
-        self.assertIn("c.unknownType(p, t)", self.go)
+        self.assertIn('c.fail(c.at(p, "type"), "unknown event type")', self.go, "[CX5] the union is closed")
+        self.assertNotIn("unknownType", self.go, "[CX5] no open-union path")
 
     def test_closed_object_reports_unknown_keys(self):
         self.assertIn("c.unknown(p, k)", self.go)
@@ -207,8 +206,9 @@ class Validators(unittest.TestCase):
         self.assertIn('c.required(p, m, "seq", "type")', wiregen.go_validators(s))
 
     def test_rules_are_emitted(self):
-        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enum(", "c.either(", "c.constant("):
+        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enum(", "c.constant("):
             self.assertIn(call, self.go)
+        self.assertNotIn("c.either(", self.go, "[CX1] no alternative shape")
 
     def test_property_ref_is_inlined(self):
         # variant.plan's seq is a $ref to event.Event/properties/seq: an integer check, not a def call.
@@ -238,12 +238,10 @@ class DartValidators(unittest.TestCase):
 
     def test_union_dispatches_on_type(self):
         self.assertIn("case 'plan':\n      _checkVariantPlan(c, p, v);", self.dart)
-        self.assertIn("c.unknownType(p, t);", self.dart)
+        self.assertNotIn("unknownType", self.dart, "[CX5] no open-union path")
 
     def test_closed_union_fails_on_unknown_type(self):
-        s = base_schema()
-        s["$defs"]["event"]["x-mcr-open"] = False
-        self.assertIn("c.fail(c.at(p, 'type'), 'unknown event type');", "\n".join(wiregen.dart_validators(s)))
+        self.assertIn("c.fail(c.at(p, 'type'), 'unknown event type');", self.dart, "[CX5]")
 
     def test_closed_object_reports_unknown_keys(self):
         self.assertIn("c.unknown(p, k);", self.dart)
@@ -262,8 +260,9 @@ class DartValidators(unittest.TestCase):
         self.assertIn("c.required(p, m, const ['seq', 'type']);", "\n".join(wiregen.dart_validators(s)))
 
     def test_rules_are_emitted(self):
-        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enumOf(", "c.either(", "c.constant("):
+        for call in ("c.bound(", "c.dateTime(", "c.base64(", "c.enumOf(", "c.constant("):
             self.assertIn(call, self.dart)
+        self.assertNotIn("c.either(", self.dart, "[CX1] no alternative shape")
 
     def test_raw_field_case_does_not_fall_through(self):
         start = self.dart.index("void _checkEventEvent(")
@@ -432,9 +431,18 @@ class Refusals(unittest.TestCase):
         self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["retry_at"].update({"format": "uri"}),
                      "$defs/event.Event/properties/retry_at: format must be date-time")
 
-    def test_legacy_shape(self):
-        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["answers"].update({"x-mcr-legacy": {}}),
-                     "$defs/event.Event/properties/answers: x-mcr-legacy must be a list of schemas")
+    def test_legacy_shape_is_refused_by_path(self):
+        self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["answers"].update(
+            {"x-mcr-legacy": [{"type": "array", "items": {"type": "string"}}]}),
+                     "$defs/event.Event/properties/answers: unknown keyword x-mcr-legacy")  # [CX1]
+
+    def test_feature_keyword_is_refused_by_path(self):
+        self.refused(lambda s: s["$defs"]["variant.plan"].update({"x-mcr-feature": "keyframe"}),
+                     "$defs/variant.plan: unknown keyword x-mcr-feature")  # [CX6]
+
+    def test_an_open_union_is_refused(self):
+        self.refused(lambda s: s["$defs"]["event"].update({"x-mcr-open": True}),
+                     "$defs/event: a union is closed")  # [CX5]
 
     def test_content_encoding(self):
         self.refused(lambda s: s["$defs"]["event.Event"]["properties"]["data"].update({"contentEncoding": "base32"}),
@@ -650,8 +658,11 @@ class DartTarget(unittest.TestCase):
             wiregen.dart_wire(s)
         self.assertIn("names keys event.Event lacks: device_id", str(cm.exception))
 
-    def test_unknown_types_go_to_wire_unknown(self):
-        self.assertIn("final t => WireUnknown(t, m),", wiregen.dart_wire(self.real()), "[D4]")
+    def test_unknown_types_read_as_null(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("static WireEvent? fromWire(Object? v) {", text, "[CX5]")
+        self.assertIn("      _ => null,\n", text, "[CX5] an unknown type is no event")
+        self.assertNotIn("WireUnknown", text, "[CX5] no catch-all event")
 
     def test_raw_and_nullable_shapes(self):
         s = self.real()
@@ -677,19 +688,12 @@ class DartTarget(unittest.TestCase):
         self.assertIn("DateTime? get retryAtTime => _time(retryAt);", text, "[AD64]")
         self.assertIn("DateTime? get timestampTime => _time(timestamp);", text, "[AD64]")
 
-    def test_a_legacy_shape_other_than_an_ordered_map_is_refused(self):
-        s = self.real()
-        s["$defs"]["event.PlanEntry"]["properties"]["content"]["x-mcr-legacy"] = [{"type": "array"}]
-        with self.assertRaises(wiregen.GenError) as cm:
-            wiregen.dart_wire(s)
-        self.assertIn("$defs/event.PlanEntry/properties/content: the Dart target reads only an ordered-list legacy",
-                      str(cm.exception))
-
-    def test_the_ordered_map_legacy_form_is_read_by_index(self):
+    def test_the_answers_map_is_read_keyed_only(self):
         text = wiregen.dart_wire(self.real())
         block = text[text.index("final class WireQuestionRespondPayload "):]
         block = block[:block.index("\n}\n")]
-        self.assertIn("answers: _mapOrOrdered(m['answers'], ", block, "[AD66] the legacy list read by index")
+        self.assertIn("answers: _map(m['answers'], ", block, "[CX1] the keyed form only")
+        self.assertNotIn("_mapOrOrdered", text, "[CX1] no ordered-list reader")
 
     def test_unsupported_shape_names_its_path(self):
         s = self.real()
@@ -748,16 +752,6 @@ class DartTarget(unittest.TestCase):
         block = block[:block.index("\n}\n")]
         self.assertIn("blob: _raw(m, 'blob')", block, "[AD64] a sent JSON null kept apart from an absent key")
         self.assertIn("'blob': ?blob,", block, "[AD64] written when sent, null included")
-
-    def test_a_map_legacy_form_other_than_an_ordered_list_is_refused(self):
-        s = self.real()
-        props = s["$defs"]["event.PlanEntry"]["properties"]
-        props["tags"] = {"type": "object", "additionalProperties": {"type": "string"},
-                         "x-mcr-legacy": [{"type": "string"}]}
-        s["$defs"]["event.PlanEntry"]["x-mcr-order"].append("tags")
-        with self.assertRaises(wiregen.GenError) as cm:
-            wiregen.dart_wire(s)
-        self.assertIn("tags: the Dart target reads only an ordered-list legacy form of a map", str(cm.exception))
 
     def test_nullable_items_raw_null_and_the_zero_event(self):
         text = wiregen.dart_wire(self.real())

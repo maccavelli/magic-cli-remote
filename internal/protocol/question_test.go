@@ -7,24 +7,34 @@ import (
 	"testing"
 )
 
-func TestQuestionRespondPayloadKeyedAndLegacyCompatibility(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		raw  string
-	}{
-		{"keyed", `{"session_id":"s","question_id":"q","answers":{"field":["yes"]}}`},
-		{"legacy ordered", `{"session_id":"s","question_id":"q","answers":[["yes"],["no"]]}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			var payload QuestionRespondPayload
-			if err := json.Unmarshal([]byte(tc.raw), &payload); err != nil {
-				t.Fatal(err)
-			}
-			if payload.SessionID != "s" || payload.QuestionID != "q" || len(payload.Answers) == 0 {
-				t.Fatalf("payload = %+v", payload)
-			}
-		})
-	}
+// TestQuestionRespondPayloadRefusesOrderedArray is row CX1 (0251): answers is
+// keyed by question id only; the pre-0109 ordered array is an undecodable
+// payload, which the daemon answers as bad_payload.
+func TestQuestionRespondPayloadRefusesOrderedArray(t *testing.T) {
+	t.Run("[CX1] keyed", func(t *testing.T) {
+		var payload QuestionRespondPayload
+		raw := `{"session_id":"s","question_id":"q","answers":{"field":["yes"]}}`
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.SessionID != "s" || payload.QuestionID != "q" || len(payload.Answers) != 1 {
+			t.Fatalf("payload = %+v", payload)
+		}
+	})
+	t.Run("[CX1] ordered array is refused", func(t *testing.T) {
+		var payload QuestionRespondPayload
+		raw := `{"session_id":"s","question_id":"q","answers":[["yes"],["no"]]}`
+		if err := json.Unmarshal([]byte(raw), &payload); err == nil {
+			t.Fatalf("[CX1] the ordered array decoded as %+v, want an error", payload)
+		}
+	})
+	t.Run("[CX1] null answers decode empty", func(t *testing.T) {
+		var payload QuestionRespondPayload
+		raw := `{"session_id":"s","question_id":"q","answers":null,"cancelled":true}`
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil || payload.Answers != nil || !payload.Cancelled {
+			t.Fatalf("payload = %+v, err = %v", payload, err)
+		}
+	})
 }
 
 // TestQuestionRespondPayloadDeclined is PLAN 0191 L1 step 1: declined is an

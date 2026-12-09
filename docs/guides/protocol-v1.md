@@ -17,9 +17,13 @@ which tests check against the daemon's Go types. Where this guide and the
 schema disagree on a field's name, type or omission, the schema is right; the
 prose here stays the place for meaning and rules.
 
-Validation against the schema is **open on receipt, closed on send**. A
-receiver accepts an event type or an agent-relayed enum value it does not know
-(a newer peer may send it); a sender must only send listed values. Nothing is
+Validation against the schema is **open on receipt, closed on send** for the
+enums an agent relays (an agent may send a value this build does not list): a
+receiver accepts an unlisted value there, and a sender must only send listed
+values. The event `type` and every daemon-defined enum (`plan_kind` among them)
+are closed in both directions: an unknown event type or `plan_kind` is a
+violation, and the phone drops an event of an unknown type before the reducer.
+The phone and the daemon are expected to run the same schema. Nothing is
 refused for its shape alone:
 
 - **Requests the daemon receives** are checked against the def the schema's
@@ -1300,9 +1304,8 @@ a plan:
 
 - `answers` is keyed by each request item's additive `id`; each value is the
   list of selected labels or free-text entries. Numeric ids (`"0"`, `"1"`, …)
-  represent ordered provider dialects. For compatibility, the daemon still
-  accepts the pre-0109 array shape and assigns those numeric ids, but new
-  clients must send the keyed object.
+  represent ordered provider dialects. The pre-0109 array shape is refused as
+  `bad_payload`: clients must send the keyed object.
 - `cancelled: true` rejects the form (`POST /question/{id}/reject` on OpenCode;
   `{"outcome":"cancelled"}` on grok). Answering nothing is also a rejection: grok
   refuses an accepted outcome that carries no answers.

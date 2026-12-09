@@ -17,6 +17,7 @@ import 'package:magic_cli_remote/data/protocol/pair_uri.dart';
 import 'package:magic_cli_remote/data/protocol/transport_policy.dart';
 import 'package:magic_cli_remote/data/protocol/wire_frames.dart';
 import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
+import 'package:magic_cli_remote/data/protocol/wire_validation.dart';
 import 'package:magic_cli_remote/data/ws/mcremote_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -141,7 +142,7 @@ void main() {
         throwsA(isA<TypeError>()),
         reason: '[LN1] the hand parser threw on it, and the frame was lost',
       );
-      expectLenient(sessionEventFromWire(wireDecode(line), plain), 'LN1');
+      expectLenient(sessionEventFromWire(wireDecode(line), plain)!, 'LN1');
     });
 
     test('[SW1] every known type is read by the generated parser', () {
@@ -152,20 +153,42 @@ void main() {
         throwsA(isA<TypeError>()),
         reason: '[SW1] the hand parser throws on it',
       );
-      final e = sessionEventFromWire(wireDecode(line), plain);
+      final e = sessionEventFromWire(wireDecode(line), plain)!;
       expect(e.permissionId, 'perm-1', reason: '[SW1] read, and kept');
       expect(e.toolName, isNull, reason: '[SW1] the wrong-typed field null');
       expect(e.seq, 4, reason: '[SW1]');
     });
 
-    test('[SW1] a type outside wireOps is read by SessionEvent.fromJson', () {
-      const line =
-          '{"type":"future_event","session_id":"s","seq":2,"text":"t"}';
-      final plain = jsonDecode(line) as Map<String, dynamic>;
-      final e = sessionEventFromWire(wireDecode(line), plain);
-      expect(e.type, 'future_event', reason: '[SW1] kept as today');
-      expect(e.text, 't', reason: '[SW1]');
-      expect(e.seq, 2, reason: '[SW1]');
+    test(
+      '[CX5] a type outside wireOps is no event, with a tree or without',
+      () {
+        const line =
+            '{"type":"future_event","session_id":"s","seq":2,"text":"t"}';
+        final plain = jsonDecode(line) as Map<String, dynamic>;
+        expect(
+          sessionEventFromWire(wireDecode(line), plain),
+          isNull,
+          reason: '[CX5] dropped before the reducer',
+        );
+        expect(
+          sessionEventFromWire(null, plain),
+          isNull,
+          reason: '[CX5] dropped when the exact-text decoder refused the frame',
+        );
+      },
+    );
+
+    test('[CX5] a dropped unknown type is counted as a Receive violation', () {
+      const text =
+          '{"v":1,"type":"event","payload":{"event":{"type":"future_event","session_id":"s","seq":2}}}';
+      final validation = WireValidation(enabled: true);
+      validation.observe(decodeFrame(text));
+      expect(validation.total, 1, reason: '[CX5] counted once');
+      expect(
+        validation.counts.keys.single.toString(),
+        'future_event /type',
+        reason: '[CX5] by type and path',
+      );
     });
 
     test(
@@ -184,7 +207,7 @@ void main() {
           (frame.map['payload'] as Map<String, dynamic>)['event']
               as Map<String, dynamic>,
         );
-        expect(ev.seq, 3, reason: '[FB1] read by SessionEvent.fromJson');
+        expect(ev!.seq, 3, reason: '[FB1] read by SessionEvent.fromJson');
       },
     );
 

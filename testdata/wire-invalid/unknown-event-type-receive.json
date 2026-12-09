@@ -4,5 +4,10 @@
   "frame": {
     "type": "no_such_type"
   },
-  "violations": []
+  "violations": [
+    {
+      "path": "/type",
+      "rule": "unknown event type"
+    }
+  ]
 }

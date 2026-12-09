@@ -609,8 +609,7 @@
         {
           "$ref": "#/$defs/variant.user_message"
         }
-      ],
-      "x-mcr-open": true
+      ]
     },
     "event.ApprovalItem": {
       "additionalProperties": false,
@@ -3721,17 +3720,6 @@
             "type": "array"
           },
           "type": "object",
-          "x-mcr-legacy": [
-            {
-              "items": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "type": "array"
-            }
-          ],
           "x-mcr-omit": "empty"
         },
         "cancelled": {
@@ -5849,10 +5837,6 @@
         "host_id": {
           "type": "string"
         },
-        "secret": {
-          "type": "string",
-          "x-mcr-omit": "empty"
-        },
         "session_id": {
           "type": "string"
         },
@@ -5869,8 +5853,7 @@
       "x-mcr-order": [
         "session_id",
         "host_id",
-        "token",
-        "secret"
+        "token"
       ]
     },
     "request.Empty": {
@@ -6750,7 +6733,7 @@
           ],
           "type": "string",
           "x-mcr-omit": "empty",
-          "x-mcr-open": true
+          "x-mcr-open": false
         },
         "plan_removed": {
           "$ref": "#/$defs/event.Event/properties/plan_removed"
@@ -7731,7 +7714,7 @@
       "x-mcr-retention": "anchor"
     }
   },
-  "$id": "https://github.com/maccavelli/magic-cli-remote/schema/mcremote-wire/1",
+  "$id": "https://github.com/maccavelli/magic-cli-remote/schema/mcremote-wire/2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "The daemon-to-phone wire (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md). Struct defs are extracted from the Go types and checked by internal/wire's tests; the event variants and every x-mcr-* keyword are hand-written.",
   "title": "mcremote-wire",

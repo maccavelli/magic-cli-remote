@@ -3771,3 +3771,105 @@ are caught as before (RL4's schema side is the recorded overlap); no anchor move
 | `run-on-host --need windows -- make ci-windows` | the Windows laptop | 0 | "ci-windows-local: ALL SELECTED CHECKS PASSED" |
 
 `make live-supervisors` is not part of these gates (acceptance only).
+
+#### P9r execution, 2026-12-08: built; the full gates wait
+
+Built from `0a2e5c26` with the P9 code and 0246 P1 and 0257 P1 in the tree. Rulings, quoted in MADR Amendment AK:
+**"Count, still read (Recommended)"** (a `plan_kind` outside its list is counted and the event is read; only an
+unknown event type is dropped), **"Allowlist exact files (Recommended)"** (the exit grep), **"Plain message, fixtures
+gone (Recommended)"**. Each is a deviation from the PLAN's text above: CX5's "frame dropped" narrows to the type; the exit
+grep below replaces the one in P9r's Exit; the unknown-type violation carries no quoted type.
+
+* **Rows.** CX1 to CX6 and the amended S1s, S7 and GV3, as P9r lists them. Added by the build, inside those rows:
+  `scripts/wiregen.py` refuses `x-mcr-open` on a union ("a union is closed", CX5); the Dart facade
+  `sessionEventFromWire` and `WireEvent.fromWire` and `decode` return null for an unknown type (CX5); the host's
+  once-only log for a dial with no `tunnel_token` (CX4). Removed beyond the P9r table: `testdata/wire-invalid/` files
+  `legacy-neither-shape`, `unknown-event-type-quoted` and `-escapes`, with the other three `legacy-*`/`-accepted`
+  files renamed (AD140); `deploy/systemd`, `configs/mcrelay.example.yaml` and `README.md` lines naming
+  `allow_legacy_tunnel_secret`. SchemaRev rose 1 to 2: `--check-rev` against the parent's schema exited 1 ("an open enum
+  was closed", `plan_kind`) at rev 1 and 0 at rev 2; the closed union, the removed `x-mcr-legacy` and the removed
+  `relay.TunnelPayload.secret` are also on the rev rule's list.
+* **Red lines** (each test failed at the base on its own assertion): CX1 `TestQuestionRespondPayloadRefusesOrderedArray`
+  ("the ordered array decoded as {... Answers:map[0:[yes] 1:[no]]...}, want an error"); CX2
+  `TestLoadHistoryRunsNoSchemaCheck` (a WARN "history event fails the wire schema; kept"); CX4 relay
+  `TestTunnelClaimNeedsDialToken` ("relay.TunnelPayload has a Secret field", and `unknown_session` where `bad_payload`
+  was wanted); CX4 host `TestHostRefusesDialWithoutToken` ("opened /v1/tunnel 2 times", no log); GV3
+  `TestValidatorDirections` ("violations []; want exactly one at /type"); `scripts/wiregen_test.py` (6 failures).
+  Not red at the base: S7, S1s and the Dart CX5 cases, written alongside the change; their proof is the plants.
+* **Plants**, by `go-shared` `plant.py` at `e4deec5`, through `run-heavy`: 13 run, 13 caught on the second run (the
+  first run caught 7: the others failed because a second row's test also failed, fixed by tag `[CX2]` on
+  `TestAGoodHistoryLoadsQuietly`, tag `[DV2,GV3]` on a receive-direction fixture, and a hash edit on schema plants).
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| CX1 | put back `QuestionRespondPayload.UnmarshalJSON`'s ordered branch | `question_test.go:28` `[CX1] the ordered array decoded as` |
+| CX1 | the generator accepts `x-mcr-legacy` | `test_legacy_shape_is_refused_by_path` |
+| CX6 | the generator accepts `x-mcr-feature` | `test_feature_keyword_is_refused_by_path` |
+| CX5 | the generator accepts an open union | `test_an_open_union_is_refused` |
+| CX2 | `LoadHistory` logs a warning | `history_load_test.go:30` |
+| CX4 | `TunnelPayload.Secret` again | `tunnel_claim_test.go:17` |
+| CX4 | the hub claims with an empty token | `hub_test.go:184` `[CX4]` |
+| CX4 | the host dials with no token | `dial_token_test.go` "opened /v1/tunnel 2 times" |
+| S1s | an `x-mcr-legacy` node in the schema | `schema_test.go:496` `[S1s]` |
+| S7 | the event union marked open | `semantics_test.go:296` `[S7]` (the generator also refuses it, `wiregen.py:313-314`, but the Go test is what the plant run saw) |
+| S7 | `plan_kind` marked open | `semantics_test.go:367` `[S7]` |
+| GV3 | accept an unknown type on receipt | `validate_test.go:99` `[GV3]` |
+| CX5 | route an unknown type to `SessionEvent.fromJson` again | `wire_frames_test.dart` `[CX5] dropped before the reducer` |
+| CX5 | rewrite an unknown `plan_kind` in the reducer (pass 2, new) | `identified_plans_test.dart` "Actual: 'items'" |
+
+* **S1s's own plant** (`RetryAt` `omitzero` to `omitempty`): `plant.py` does not count it caught, because the corpus
+  tests `[D5,D5c]` also fail (`TestCorpusRoundTrip`), so what ran instead is the `x-mcr-legacy` node above, which is the
+  part P9r amended. The row's own plant does fail the row: `go test -run TestWireSchemaMatchesGoTypes ./internal/wire/`
+  on a scratch copy with the tag changed fails with `schema_test.go:485: $defs.event.Event.properties.retry_at is
+  {"format":"date-time","type":"string","x-mcr-omit":"zero"}, Go says {... "x-mcr-omit":"empty"}`. This is the
+  plant's state at P9r's base too, not a regression.
+* **Branch audit.** `sessionEventFromWire` (`wire_frames.dart`): the null arm of
+  `WireEvent.fromWire(wire)?.toSessionEvent()` is unreachable: `wireOps` (`wiregen.py:2439`) and the union cases
+  (`wiregen.py:2364-2376`) are built from one `variants` list. The probe `probe_union.py` (scratch, stdlib) read the
+  generated `wire_gen.dart` and found 38 `wireOps` types, 38 union arms, and an empty difference both ways;
+  `wire_tables_test.dart` `[S4a]` holds it. Reachable and tested: an unknown type with a tree, and with none
+  (`wire_frames_test.dart` `[CX5]`), the live event stream (`wire_validation_test.dart` `[CX5]`), a forward and a
+  backward history page (`session_history_paging_test.dart` `[CX5]`).
+* **Pass 2 (code review findings).** The guard "a plan kind the phone does not know draws no panel"
+  (`identified_plans_test.dart`) is restored under CX5, with the plant above. The CHANGELOG says an `ExecStart` still
+  passing `--allow-legacy-tunnel-secret` no longer starts `mcrelay serve`. `TestHostRefusesDialWithoutToken` waits on
+  the fake relay's signal after its second dial write, not a sleep; `GOMAXPROCS=2 go test -race -count=50` of it
+  passed on the Mac (`run-heavy`) and on the Linux machine (`run-on-host --need linux --race`).
+* **Exit grep, amended (AD139):** `git grep -n -w -e x-mcr-legacy -e x-mcr-feature -e AllowLegacyTunnelSecret -e
+  WireUnknown -- . ':!docs/decisions' ':!CHANGELOG.md' ':!scripts/wiregen_test.py' ':!internal/wire/schema_test.go'
+  ':!docs/reports/0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md'` exits 1 on the tree.
+* **Fast checks, all exit 0:** `go test` of `internal/wire`, `protocol`, `relay`, `relayhost`, `cli`, `scripts`, `ws`
+  and `session`; `go vet ./...`; `gofmt -l`; `scripts/wiregen_test.py` (166); `wiregen.py --check`; `--check-rev` against
+  the parent's schema; `flutter analyze`; the Flutter suite (2195 before the last test additions, then the changed
+  files); `make check-records`; `make markdownlint-docs` and `-records`. The three full gates have not run.
+
+#### P9r build pass 3, 2026-12-08: deviation — the host test could pass with a host that logs on every dial
+
+Evidence: `internal/relayhost/dial_token_test.go` closed its signal once the fake relay had written the second dial,
+and the test then cancelled, so the host might never have read the second dial; "logged once" proved nothing about it.
+A third build pass on one phase is a deviation, put to the owner. The owner's ruling, quoted exactly: **"Fix the test,
+then commit (Recommended)"** (the commit waits for the three gates; nothing is staged here).
+
+* The fake relay now sends three dials: `s1` and `s2` with no `tunnel_token`, then `s3` with one. The host reads dials
+  in order, so its first `/v1/tunnel` is its answer to `s3`, proof that `s1` and `s2` were handled. The test waits for
+  that, then asserts exactly one tunnel hit and exactly one `tunnel_token` log line.
+* New plant: the host logs on every dial (`noTokenOnce.Do` removed). Caught: `dial_token_test.go:108` "the host logged
+  the missing token 2 times for two dials without one, want once". The earlier plant (the host dials with no token)
+  is caught too: "/v1/tunnel was reached 2 times for three dials ... want 1".
+* `GOMAXPROCS=2 go test -race -count=50 -run TestHostRefusesDialWithoutToken ./internal/relayhost/` passed on the Mac
+  (`run-heavy`) and on the Linux machine (`run-on-host --need linux --race`). `go test ./internal/relayhost/`, `gofmt`,
+  `go vet` and `golangci-lint run ./internal/relayhost/...` are clean.
+* Correction: the base commit in the P9r execution entry is `0a2e5c26`, not `5a707cd7`.
+
+#### P9r review and gates, 2026-12-08
+
+* **Review.** The coordinator's code review of pass 1 found three Important and two Minor issues, closed in pass 2
+  under the owner's three rulings (AD138-AD140); a delta review approved pass 2 except one test gap, closed by pass 3
+  under the owner's ruling.
+* **Full gates (exit codes, on the pass-2 tree).** `make pre-add-check` 0 on the macOS host through `run-heavy`
+  (1125 files clean; a non-failing `lstat` line for the deleted `history_validation_test.go`); `make preflight` 0
+  through `run-heavy` ("All tests passed!", "preflight passed"); `go test -race -count=1 ./...` 0 on the Linux host
+  through `run-on-host --need linux --race`; `make ci-windows` 0 on the Windows host through `run-on-host --need
+  windows`. Pass 3 changed one test in `internal/relayhost` only; its package tests, lint and the `-race -count=50`
+  runs on both hosts above cover it. The build ran on a mainstream model at medium effort, the reviews on the review
+  agent, the gates on a lightweight model; the coordinator read each gate's exit status and tail before committing.

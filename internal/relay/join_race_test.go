@@ -18,7 +18,7 @@ func raceHub(t *testing.T) *hub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	if err := h.register("h1", control, func() {}); err != nil {
 		t.Fatalf("register: %v", err)
@@ -61,7 +61,7 @@ func TestPhoneGoneAfterClaimBeforePublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); err != nil {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); err != nil {
 		t.Fatalf("claim: %v", err)
 	}
 	if orphan := h.phoneGone(p); orphan != nil {
@@ -87,7 +87,7 @@ func TestPhoneGoneAfterPublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); err != nil {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); err != nil {
 		t.Fatalf("claim: %v", err)
 	}
 	tun := &websocket.Conn{}
@@ -124,7 +124,7 @@ func TestPhoneGonePendingIsCancel(t *testing.T) {
 	if got := h.phoneCount("h1"); got != 0 {
 		t.Fatalf("phones=%d, want 0", got)
 	}
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); !errors.Is(err, errUnknownSession) {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); !errors.Is(err, errUnknownSession) {
 		t.Fatalf("claim after cancel: err=%v, want unknown_session", err)
 	}
 	assertNoDivergence(t, h)
@@ -141,7 +141,7 @@ func TestAbandonAfterPhoneGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); err != nil {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); err != nil {
 		t.Fatalf("claim: %v", err)
 	}
 	if orphan := h.phoneGone(p); orphan != nil {
@@ -170,7 +170,7 @@ func TestPhoneGoneAfterAbandon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); err != nil {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); err != nil {
 		t.Fatalf("claim: %v", err)
 	}
 	h.abandonTunnel(p)

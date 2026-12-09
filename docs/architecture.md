@@ -93,16 +93,18 @@ phone's `AuthContract*` Dart types into `wire_gen.dart`; the Go side uses the mo
 generated for them. Nothing on the wire carries them yet.
 
 The generator also writes `internal/wire/validate_gen.go`: a checker per schema definition, which `internal/wire`'s
-`ValidateEvent` and `Validate` run in either direction (on send an open enum must hold a listed value; on receipt it
-may hold any). `testdata/wire-corpus/` holds what the real producers emit: `acpagent` (through gobble's Spec for
-the 0.12.0 capture), `codex`, `httpagent` and the session manager, each case marked as capture- or input-driven, with
+`ValidateEvent` and `Validate` run in either direction (on send an open, agent-relayed enum must hold a listed
+value; on receipt it may hold any; the event `type` and the daemon-defined enums, `plan_kind` among them, are closed
+in both directions). `testdata/wire-corpus/` holds what the real producers emit: `acpagent` (through gobble's Spec
+for the 0.12.0 capture), `codex`, `httpagent` and the session manager, each case marked as capture- or input-driven, with
 ids, paths and times scrubbed. Every corpus frame validates and encodes back to its own bytes. A variant's `required`
 list holds the fields whose Go tag has neither `omitempty` nor `omitzero` and that every corpus frame of the type
 carries: the tags decide what is optional, and the corpus confirms what is present.
 
 For the phone, the generator writes `apps/mobile/lib/data/protocol/wire_gen.dart`: a sealed `WireEvent` with a
-class per event type and `WireUnknown` for a type the build does not know, every enum as `String` constants (open
-on receipt), a JSON decoder that keeps each number's text and each object's key order, an encoder that writes
+class per event type (a type the build does not know is no event: `WireEvent.fromWire` gives null, and the app drops
+the frame, counted by the schema check), every enum as `String` constants (the agent-relayed ones open on receipt),
+a JSON decoder that keeps each number's text and each object's key order, an encoder that writes
 Go's wire form (keys in each def's `x-mcr-order`, Go's string escapes), and `toSessionEvent()` for today's
 `SessionEvent`. Every corpus frame round-trips through it byte for byte, and its `toSessionEvent()` equals
 `SessionEvent.fromJson` field for field (`apps/mobile/test/wire_corpus_test.dart`, `wire_gen_parity_test.dart`).

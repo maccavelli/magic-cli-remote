@@ -61,12 +61,12 @@ apps/mobile/
 `scripts/wiregen.py`; do not edit it. Run `make wiregen` from the repository root with the Flutter that CI pins. It
 holds the wire's event types, `toSessionEvent()`, and the op, key and batch tables. The app reads the
 event types it knows through it, by way of the hand-written `lib/data/protocol/wire_frames.dart`; an unknown type
-goes through `SessionEvent.fromJson`. A `diagnostics_changed` event raises the session's `diagnosticsChangedSeq`,
+is dropped before the reducer, counted by the schema check (a frame the exact-text decoder refused still goes through
+`SessionEvent.fromJson`). A `diagnostics_changed` event raises the session's `diagnosticsChangedSeq`,
 and an open diagnostics sheet reloads its report when that rises. `test/wire_gen_parity_test.dart` and
 `test/wire_corpus_test.dart` check the two paths agree over the wire corpus. The payload types in it are not read
 by the app yet; `test/wire_payloads_test.dart` checks them against the Go-written fixtures and the hand-written
-classes. `test/transcript_cache_fixture_test.dart` holds golden cache files, one per `ChatItem` kind; a cache
-format change that is not meant fails it
+classes. `test/transcript_cache_seq_test.dart` holds the cache's `nextSeq` repair
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](../../../docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
 CI builds the Android APK with JDK 25 (`actions/setup-java`, Temurin). `scripts/build-apk.sh`

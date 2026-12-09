@@ -241,10 +241,12 @@ void main() {
       expect(find.textContaining('the diagram'), findsOneWidget);
     });
 
-    // MADR 0249 Amendment A, AR5a (AD7a): a plan kind the phone does not know,
-    // such as a v0.26 daemon's file plan, is kept but draws no panel, and
-    // nothing throws; the plans around it are drawn as before.
-    testWidgets('a plan kind the phone does not know draws no panel', (
+    // MADR 0249 Amendment A, AR5a (AD7a), kept under 0251 row CX5 (the owner's
+    // ruling "Count, still read"): a plan kind the phone does not know, such as
+    // a v0.26 daemon's file plan, is counted by the schema check but still read:
+    // it is kept and draws no panel, nothing throws, and the plans around it are
+    // drawn as before. It stays until P10 decides saved data.
+    testWidgets('[CX5] a plan kind the phone does not know draws no panel', (
       tester,
     ) async {
       final events = [

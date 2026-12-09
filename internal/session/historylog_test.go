@@ -3,16 +3,13 @@ package session
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
-	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // storeWithLog returns a Store whose warnings land in buf.
@@ -147,68 +144,6 @@ func TestAGoodHistoryLoadsQuietly(t *testing.T) {
 		t.Fatalf("loaded %d of 2 events", len(got))
 	}
 	if strings.Contains(buf.String(), "WARN") {
-		t.Errorf("a good history warned:\n%s", buf.String())
-	}
-}
-
-// TestAV026FilePlanInHistoryStillLoads is MADR 0249 Amendment A, AR5b (AD7a):
-// a history saved by v0.26 holds an identified plan of the file shape, which
-// v0.27 no longer produces. It loads as stored, without its plan_uri, the
-// events around it intact, and is replayed as stored; no migration rewrites it.
-func TestAV026FilePlanInHistoryStillLoads(t *testing.T) {
-	body := []byte(`{"events":[` +
-		`{"type":"notice","seq":1,"text":"before"},` +
-		`{"type":"identified_plan","session_id":"s","seq":2,"plan_id":"p3","plan_kind":"file","plan_uri":"file:///home/<user>/PLAN.md"},` +
-		`{"type":"notice","seq":3,"text":"after"}]}`)
-	store, buf := storeWithLog(t, "v026-1", body)
-
-	got := store.LoadHistory("v026-1")
-	if len(got) != 3 {
-		t.Fatalf("loaded %d of 3 events: %+v", len(got), got)
-	}
-	if got[0].Text != "before" || got[2].Text != "after" {
-		t.Errorf("the events around the file plan changed: %+v, %+v", got[0], got[2])
-	}
-	if p := got[1]; p.Type != event.TypeIdentifiedPlan || p.PlanID != "p3" || p.PlanKind != "file" || p.Seq != 2 {
-		t.Errorf("the v0.26 file plan loaded as %+v; want it as stored, kind file", p)
-	}
-	// The only warning is row V5's (0251 D7, AD88): the file's events fail the
-	// schema, so it warns once, naming the first failing seq, and keeps them.
-	// Nothing drops the transcript.
-	out := buf.String()
-	if strings.Count(out, "WARN") != 1 ||
-		!strings.Contains(out, `msg="history event fails the wire schema; kept" session_id=v026-1 first_seq=1 events=3`) {
-		t.Errorf("a v0.26 history warned other than V5's one schema warning:\n%s", out)
-	}
-
-	// Row S6i-b (0251 Amendment R): validated on receipt, this history yields
-	// exactly its known violations. The open plan_kind accepts file there.
-	var doc struct {
-		Events []json.RawMessage `json:"events"`
-	}
-	if err := json.Unmarshal(body, &doc); err != nil {
-		t.Fatal(err)
-	}
-	var viols []string
-	for i, raw := range doc.Events {
-		v, err := wire.Decode(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, viol := range wire.ValidateEvent(v, wire.Receive) {
-			viols = append(viols, fmt.Sprintf("%d %s %s", i, viol.Path, viol.Rule))
-		}
-	}
-	want := []string{
-		"0 /session_id missing required property",
-		"0 /timestamp missing required property",
-		"1 /timestamp missing required property",
-		"1 /plan_uri unknown property",
-		"2 /session_id missing required property",
-		"2 /timestamp missing required property",
-	}
-	if !slices.Equal(viols, want) {
-		t.Errorf("[S6i-b] the v0.26 history's violations on receipt are\n  %s\nwant exactly\n  %s",
-			strings.Join(viols, "\n  "), strings.Join(want, "\n  "))
+		t.Errorf("[CX2] a good history warned:\n%s", buf.String())
 	}
 }

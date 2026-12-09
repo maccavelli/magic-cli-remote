@@ -51,15 +51,17 @@ int wireTreeReads = 0;
 /// The event in [wire] (its exact-text tree) or [plain] (its plain form).
 /// Every type the schema knows ([wireOps]) is read by the generated parser,
 /// which never throws on receipt: a field of the wrong type reads as null and
-/// the rest is kept (AD71, AD75; rows LN1 and SW1). A type the build does not
-/// know, and a frame with no tree, are read by [SessionEvent.fromJson], which a
-/// later record retires (RT1).
-SessionEvent sessionEventFromWire(Object? wire, Map<String, dynamic> plain) {
+/// the rest is kept (AD71, AD75; rows LN1 and SW1). A frame with no tree (the
+/// exact-text decoder refused it, row FB1) is read by [SessionEvent.fromJson],
+/// which a later record retires (RT1). A type the build does not know is no
+/// event: null, so the caller drops the frame before the reducer. The schema
+/// check has counted it already, in debug and profile builds (AD111, row CX5).
+SessionEvent? sessionEventFromWire(Object? wire, Map<String, dynamic> plain) {
   if (wire is Map<String, Object?>) {
     wireTreeReads++;
-    if (wireOps.containsKey(wire['type'])) {
-      return WireEvent.fromWire(wire).toSessionEvent();
-    }
+    if (!wireOps.containsKey(wire['type'])) return null;
+    return WireEvent.fromWire(wire)?.toSessionEvent();
   }
+  if (!wireOps.containsKey(plain['type'])) return null;
   return SessionEvent.fromJson(plain);
 }

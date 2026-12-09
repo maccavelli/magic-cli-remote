@@ -14,14 +14,13 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - The daemon checks each request it receives against the wire schema. A request that does not match is still handled
   exactly as before. The daemon logs at most one warning per request, naming its type and the first field that does
   not match, and at most once a minute for each. Its count of mismatches is bounded, whatever a client sends. A debug
-  build (`make debug`) also checks each event it sends, and logs one that does not match as an error. A saved
-  transcript event that does not match is kept, with one warning for the file each time the daemon runs. See
+  build (`make debug`) also checks each event it sends, and logs one that does not match as an error. See
   [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
   (AD6, Amendments Y, Z and AA).
 - A debug or profile build of the phone checks each event and reply it receives against the wire schema. The Recent
   errors screen shows one line with the number of mismatches and the most frequent type and field, kept current while
-  the screen is open; the first mismatch of each is also listed there. Nothing is dropped. A release build does not
-  check. See the same record (AD83, AD92).
+  the screen is open; the first mismatch of each is also listed there. Nothing is dropped except an event of a type
+  the build does not know (see Changed). A release build does not check. See the same record (AD83, AD92).
 
 ### Changed
 
@@ -55,6 +54,29 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   `0`, with one warning at start naming the key: remove it. Every other provider keeps its timeout. See
   [0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](docs/decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md)
   (D18, AR5).
+- `question.respond` refuses the pre-0109 ordered `answers` array as `bad_payload`: `answers` is an object keyed by
+  question id. The phone has sent only that form. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (AD110, row CX1).
+- The phone drops an event of a type it does not know, before it reaches the transcript, and a debug or profile build
+  counts it as a mismatch. Before, such an event was passed on and ignored. `plan_kind` outside `items` and `markdown`
+  is a mismatch too. The event type and `plan_kind` are closed in the schema; the enums an agent relays stay open. See
+  the same record (AD111, AD121, row CX5).
+- The daemon loads a saved transcript (`history.json`) without checking its events against the wire schema, and no
+  longer warns about one that does not match. See the same record (AD109, row CX2).
+- The wire schema's revision is now 2: the schema dropped `x-mcr-legacy`, closed the event union and `plan_kind`, and
+  dropped `secret` from the `tunnel` frame. A phone and a daemon built before and after this change refuse each other
+  with `version_mismatch`. See the same record (AD98, rows CX1, CX4 and CX5).
+
+### Removed
+
+- mcrelay no longer accepts the host's registration secret on `/v1/tunnel`: the `allow_legacy_tunnel_secret` setting,
+  `--allow-legacy-tunnel-secret` and `MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET` are gone, and a `tunnel` frame that carries
+  `secret` is refused as `bad_payload`. A host claims a tunnel with the token from its `dial`; a host that gets a
+  `dial` with no `tunnel_token` does not open the tunnel and logs once, naming the missing token. Remove the setting
+  from your config and environment (an old value there is ignored). A service unit whose `ExecStart` still passes
+  `--allow-legacy-tunnel-secret` no longer starts `mcrelay serve` (an unknown flag): remove the flag. See the same record (AD113, row CX4) and
+  [docs/guides/ops-mcrelay.md](docs/guides/ops-mcrelay.md).
 
 ### Fixed
 

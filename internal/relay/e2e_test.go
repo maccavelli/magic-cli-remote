@@ -272,11 +272,8 @@ func hostEchoTunnels(ctx context.Context, t *testing.T, base, hostID, secret str
 		if err != nil {
 			return
 		}
-		// R12: claim with dial token; secret only as legacy fallback.
+		// R12: claim with the dial token, the only credential (0251 AD113).
 		tp := relay.TunnelPayload{SessionID: sess.SessionID, HostID: hostID, Token: sess.TunnelToken}
-		if sess.TunnelToken == "" {
-			tp.Secret = secret
-		}
 		tenv, _ := relay.NewEnvelope(relay.TypeTunnel, "t", tp)
 		b, _ := json.Marshal(tenv)
 		if err := tun.Write(ctx, websocket.MessageText, b); err != nil {

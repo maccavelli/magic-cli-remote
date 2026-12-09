@@ -30,9 +30,7 @@ type hub struct {
 	// can never be "fixed" into a double release.
 	suspect map[string]slotDivergence
 	limits  Limits
-	// allowLegacyTunnelSecret permits secret-based tunnel claims (D13 default false).
-	allowLegacyTunnelSecret bool
-	log                     *slog.Logger
+	log     *slog.Logger
 }
 
 type hostSlot struct {
@@ -68,7 +66,7 @@ func (p *pendingJoin) closeDone() {
 	p.doneOnce.Do(func() { close(p.done) })
 }
 
-func newHub(allow []HostCredential, limits Limits, allowLegacy bool, log *slog.Logger) *hub {
+func newHub(allow []HostCredential, limits Limits, log *slog.Logger) *hub {
 	m := make(map[string][32]byte, len(allow))
 	for _, c := range allow {
 		m[c.HostID] = c.SecretHash
@@ -77,14 +75,13 @@ func newHub(allow []HostCredential, limits Limits, allowLegacy bool, log *slog.L
 		log = slog.Default()
 	}
 	return &hub{
-		allow:                   m,
-		hosts:                   make(map[string]*hostSlot),
-		pending:                 make(map[string]*pendingJoin),
-		phones:                  make(map[string]int),
-		suspect:                 make(map[string]slotDivergence),
-		limits:                  limits,
-		allowLegacyTunnelSecret: allowLegacy,
-		log:                     log.With(slog.String("component", "relay.hub")),
+		allow:   m,
+		hosts:   make(map[string]*hostSlot),
+		pending: make(map[string]*pendingJoin),
+		phones:  make(map[string]int),
+		suspect: make(map[string]slotDivergence),
+		limits:  limits,
+		log:     log.With(slog.String("component", "relay.hub")),
 	}
 }
 
@@ -255,8 +252,8 @@ func (h *hub) beginJoin(hostID string, phone *websocket.Conn) (*pendingJoin, err
 }
 
 // claimTunnel authenticates a tunnel dial and removes the join from pending so
-// no second dial can claim it. Prefer short-lived token (R12); legacy
-// registration secret only when AllowLegacyTunnelSecret (MADR 0017 D13).
+// no second dial can claim it. The short-lived dial token (R12) is the only
+// credential (0251 AD113): the registration secret claims nothing.
 //
 // It deliberately does NOT hand the connection to the waiting phone handler.
 // Publishing is a separate step (publishTunnel) that the caller must run only
@@ -265,7 +262,7 @@ func (h *hub) beginJoin(hostID string, phone *websocket.Conn) (*pendingJoin, err
 // frame reach the host while the host was still reading its text-framed
 // tunnel_ok ("expected text frame, got MessageBinary"), and briefly put two
 // goroutines on the same websocket writer.
-func (h *hub) claimTunnel(sessionID, hostID, token, secret string) (*pendingJoin, error) {
+func (h *hub) claimTunnel(sessionID, hostID, token string) (*pendingJoin, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	p, ok := h.pending[sessionID]
@@ -278,15 +275,6 @@ func (h *hub) claimTunnel(sessionID, hostID, token, secret string) (*pendingJoin
 	authOK := false
 	if token != "" && p.tunnelToken != "" {
 		authOK = subtle.ConstantTimeCompare([]byte(token), []byte(p.tunnelToken)) == 1
-	}
-	if !authOK && secret != "" && h.allowLegacyTunnelSecret {
-		// Legacy path: long-lived registration secret (opt-in only, D13).
-		authOK = h.checkSecret(hostID, secret)
-		if authOK {
-			h.log.Info("tunnel claimed with legacy registration secret",
-				slog.String("host_id", hostID),
-				slog.String("session_id", sessionID))
-		}
 	}
 	if !authOK {
 		return nil, errUnauthorized

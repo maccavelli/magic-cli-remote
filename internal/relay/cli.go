@@ -162,26 +162,25 @@ func newServeCmd(cfgFile, logLevel, logFormat *string) *cobra.Command {
 	// Flags bound through bindRelayFlags land in FileConfig via Load; their
 	// local variables exist only to register the flag (0115 F15).
 	var (
-		listenHost              string
-		listenPort              int
-		dataDir                 string
-		tlsMode                 string
-		tlsCert                 string
-		tlsKey                  string
-		tlsDomains              []string
-		tlsEmail                string
-		tlsACMEDir              string
-		tlsStaging              bool
-		tlsHTTPPort             int
-		tlsChallenge            string
-		tlsR53Zone              string
-		tlsR53Region            string
-		tlsR53Profile           string
-		allows                  []string
-		allowLegacyTunnelSecret bool
-		trustedProxies          []string
-		allowPlaintext          bool
-		detachConsole           bool
+		listenHost     string
+		listenPort     int
+		dataDir        string
+		tlsMode        string
+		tlsCert        string
+		tlsKey         string
+		tlsDomains     []string
+		tlsEmail       string
+		tlsACMEDir     string
+		tlsStaging     bool
+		tlsHTTPPort    int
+		tlsChallenge   string
+		tlsR53Zone     string
+		tlsR53Region   string
+		tlsR53Profile  string
+		allows         []string
+		trustedProxies []string
+		allowPlaintext bool
+		detachConsole  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -321,7 +320,6 @@ Empty tls.mode auto-selects: domains+email → letsencrypt; cert files → files
 	fs.StringVar(&tlsR53Region, "tls-route53-region", "", "AWS region for Route 53 DNS-01; env MCRELAY_TLS_ROUTE53_REGION")
 	fs.StringVar(&tlsR53Profile, "tls-route53-profile", "", "AWS profile for Route 53 DNS-01; env MCRELAY_TLS_ROUTE53_PROFILE")
 	fs.StringArrayVar(&allows, "allow", nil, "allowed host registration host_id:secret (repeatable; merges with config)")
-	fs.BoolVar(&allowLegacyTunnelSecret, "allow-legacy-tunnel-secret", false, "allow registration secret on /v1/tunnel (default false; MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET)")
 	fs.StringArrayVar(&trustedProxies, "trusted-proxy", nil, "trusted reverse-proxy CIDR or IP for XFF (repeatable; MCRELAY_TRUSTED_PROXIES)")
 	fs.BoolVar(&allowPlaintext, "allow-plaintext", false, "permit a non-loopback listen with tls.mode=off (0091 D5; tests/lab only)")
 	// Hidden: only the Windows scheduled task passes it (MADR 0159 D7).

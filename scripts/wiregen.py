@@ -50,8 +50,8 @@ DELIVERY = ("control", "droppable")
 CLASSES = {"anchor": "ClassAnchor", "content": "ClassContent", "progress": "ClassProgress",
            "telemetry": "ClassTelemetry"}
 MCR_KEYWORDS = {"x-mcr-op", "x-mcr-op-when", "x-mcr-key", "x-mcr-delivery", "x-mcr-retention", "x-mcr-batch",
-                "x-mcr-bound", "x-mcr-open", "x-mcr-omit", "x-mcr-raw", "x-mcr-legacy", "x-mcr-redact", "x-mcr-order",
-                "x-mcr-feature", "x-mcr-go-only", "x-mcr-request", "x-mcr-response"}
+                "x-mcr-bound", "x-mcr-open", "x-mcr-omit", "x-mcr-raw", "x-mcr-redact", "x-mcr-order",
+                "x-mcr-go-only", "x-mcr-request", "x-mcr-response"}
 # The envelope maps (AD81, AD85, AD86; rows RV1 and RS1): keyword -> the Go and Dart names of its map.
 ENVELOPE_MAPS = {"x-mcr-request": ("requestDefs", "wireRequestDefs"),
                  "x-mcr-response": ("responseDefs", "wireResponseDefs")}
@@ -309,14 +309,9 @@ def _node(schema: dict, node, path: str, errs: list) -> None:
             pass  # the contract's open objects: an unknown member is dropped by a reader, never refused
         elif ap is not False:
             _node(schema, ap, f"{path}/additionalProperties", errs)
-    if "x-mcr-legacy" in node:
-        legacy = node["x-mcr-legacy"]
-        if not isinstance(legacy, list) or not legacy:
-            errs.append(f"{path}: x-mcr-legacy must be a list of schemas")
-        else:
-            for i, alt in enumerate(legacy):
-                _node(schema, alt, f"{path}/x-mcr-legacy/{i}", errs)
     if "oneOf" in node:
+        if node.get("x-mcr-open"):
+            errs.append(f"{path}: a union is closed (0251 AD111); x-mcr-open is read on an enum only")
         arms = node["oneOf"]
         if not isinstance(arms, list) or not arms:
             errs.append(f"{path}: oneOf must be a non-empty list")
@@ -470,10 +465,7 @@ def _check_def(schema: dict, node: dict) -> list:
             out.append(f"\tcase {json.dumps(typ)}:")
             out.append(f"\t\tc.{checker_name(target)}(p, v)")
         out.append("\tdefault:")
-        if node.get("x-mcr-open"):
-            out.append("\t\tc.unknownType(p, t)")
-        else:
-            out.append('\t\tc.fail(c.at(p, "type"), "unknown event type")')
+        out.append('\t\tc.fail(c.at(p, "type"), "unknown event type")')
         out.append("\t}")
         return out
     props = node.get("properties", {})
@@ -513,16 +505,6 @@ def _check(schema: dict, node: dict, x: str, q: str, indent: int, depth: int) ->
         merged = dict(resolve(schema, node["$ref"]))
         merged.update({k: v for k, v in node.items() if k != "$ref"})
         return _check(schema, merged, x, q, indent, depth)
-    if "x-mcr-legacy" in node:
-        main = {k: v for k, v in node.items() if k != "x-mcr-legacy"}
-        alts = [main] + list(node["x-mcr-legacy"])
-        out = [f"{tab}c.either({q}, {x},"]
-        for alt in alts:
-            out.append(f"{tab}\tfunc(c *checker) {{")
-            out += _check(schema, alt, x, q, indent + 2, depth + 1) or [f"{tab}\t\t_ = c"]
-            out.append(f"{tab}\t}},")
-        out.append(f"{tab})")
-        return out
     if node.get("x-mcr-raw"):
         return []
     if "const" in node:
@@ -728,27 +710,6 @@ final class _WireChecker {
   }
 
   void unknown(String p, String k) => fail(at(p, k), 'unknown property');
-
-  /// An event type the union does not hold: a failure on send, accepted on
-  /// receive (the union is open, MADR D7).
-  void unknownType(String p, String t) {
-    if (dir == WireDirection.send) {
-      fail(at(p, 'type'), 'unknown event type ${_goQuote(t)}');
-    }
-  }
-
-  /// Accepts the value when any alternative shape (x-mcr-legacy) passes;
-  /// otherwise reports the first shape's violations.
-  void either(List<void Function(_WireChecker)> alts) {
-    List<WireViolation>? first;
-    for (final alt in alts) {
-      final sub = _WireChecker(dir);
-      alt(sub);
-      if (sub.out.isEmpty) return;
-      first ??= sub.out;
-    }
-    out.addAll(first ?? const []);
-  }
 }
 
 final _goTime = RegExp(
@@ -862,10 +823,7 @@ def _dart_check_def(schema: dict, node: dict) -> list:
         for typ, target in sorted(arms):
             out += [f"    case {dart_str(typ)}:", f"      {dart_checker_name(target)}(c, p, v);"]
         out.append("    default:")
-        if node.get("x-mcr-open"):
-            out.append("      c.unknownType(p, t);")
-        else:
-            out.append("      c.fail(c.at(p, 'type'), 'unknown event type');")
+        out.append("      c.fail(c.at(p, 'type'), 'unknown event type');")
         out.append("  }")
         return out
     props = node.get("properties", {})
@@ -907,15 +865,6 @@ def _dart_check(schema: dict, node: dict, x: str, q: str, indent: int, depth: in
         merged = dict(resolve(schema, node["$ref"]))
         merged.update({k: v for k, v in node.items() if k != "$ref"})
         return _dart_check(schema, merged, x, q, indent, depth)
-    if "x-mcr-legacy" in node:
-        main = {k: v for k, v in node.items() if k != "x-mcr-legacy"}
-        out = [f"{tab}c.either(["]
-        for alt in [main] + list(node["x-mcr-legacy"]):
-            out.append(f"{tab}  (c) {{")
-            out += _dart_check(schema, alt, x, q, indent + 2, depth + 1)
-            out.append(f"{tab}  }},")
-        out.append(f"{tab}]);")
-        return out
     if node.get("x-mcr-raw"):
         return []
     if "const" in node:
@@ -1753,17 +1702,6 @@ Map<String, T>? _map<T extends Object>(Object? v, T? Function(Object?) read) =>
       }
     : null;
 
-/// A map that an older peer sent as an ordered list of its values: read with
-/// each value's index as its key, as Go's reader does (AD66, AD77).
-Map<String, T>? _mapOrOrdered<T extends Object>(
-  Object? v,
-  T? Function(Object?) read,
-) => v is List<Object?>
-    ? {
-        for (final (i, e) in v.indexed) '$i': ?read(e),
-      }
-    : _map(v, read);
-
 /// A raw field: [wireJsonNull] when it was sent as JSON null, null when it was
 /// not sent at all, so the two are written back as Go writes them (AD64).
 Object? _raw(Map<String, Object?> m, String key) =>
@@ -1841,15 +1779,12 @@ class Shape:
     def __init__(self, schema: dict, node: dict, path: str):
         self.ref = None
         self.item = None
-        self.legacy_ordered = False
         typ = node.get("type")
         # A list or map item Go can write as null ([T, "null"], or any raw value) is kept as null (AD64).
         self.nullable = (isinstance(typ, list) and "null" in typ) or bool(node.get("x-mcr-raw"))
         self.kind = self._kind(schema, node, path)
 
     def _kind(self, schema: dict, node: dict, path: str) -> str:
-        if "x-mcr-legacy" in node and not isinstance(node.get("additionalProperties"), dict):
-            raise GenError(f"{path}: the Dart target reads only an ordered-list legacy form of a map")
         if node.get("x-mcr-raw"):
             return "raw"
         typ = node.get("type")
@@ -1878,15 +1813,6 @@ class Shape:
             return "list"
         if typ == "object" and isinstance(node.get("additionalProperties"), dict):
             self.item = Shape(schema, node["additionalProperties"], path + "/additionalProperties")
-            legacy = node.get("x-mcr-legacy")
-            if legacy is not None:
-                # The one legacy shape on the wire: a map whose old form was an ordered list of its values, read
-                # with the index as the key, as Go's QuestionRespondPayload.UnmarshalJSON reads it (AD66, AD77).
-                alt = legacy[0] if isinstance(legacy, list) and len(legacy) == 1 else None
-                if not (isinstance(alt, dict) and alt.get("type") == "array"
-                        and json.dumps(alt.get("items"), sort_keys=True) == json.dumps(node["additionalProperties"], sort_keys=True)):
-                    raise GenError(f"{path}: the Dart target reads only an ordered-list legacy form of a map")
-                self.legacy_ordered = True
             return "map"
         raise GenError(f"{path}: the Dart target has no shape for this property yet")
 
@@ -1918,9 +1844,7 @@ class Shape:
             fn = "_listN" if self.item.nullable else "_list"
             return f"{fn}({src}, {self.item.read_fn()})"
         if self.kind == "map":
-            fn = "_mapOrOrdered" if self.legacy_ordered else "_map"
-            if self.item.nullable:
-                fn += "N"
+            fn = "_mapN" if self.item.nullable else "_map"
             return f"{fn}({src}, {self.item.read_fn()})"
         return {
             "raw": src, "string": f"_str({src})", "time": f"_str({src})", "boolean": f"_bool({src})",
@@ -2093,7 +2017,6 @@ def session_event_args(typ: str, fields: list, schema: dict) -> list:
 DART_OPTIONAL_HELPERS = [
     ("_listN", 'List<T?>? _listN<T extends Object>(Object? v, T? Function(Object?) read) =>\n    v is List<Object?> ? [for (final e in v) read(e)] : null;\n\n'),
     ("_mapN", 'Map<String, T?>? _mapN<T extends Object>(Object? v, T? Function(Object?) read) =>\n    v is Map<String, Object?>\n    ? {for (final MapEntry(:key, :value) in v.entries) key: read(value)}\n    : null;\n\n'),
-    ("_mapOrOrderedN", "Map<String, T?>? _mapOrOrderedN<T extends Object>(\n  Object? v,\n  T? Function(Object?) read,\n) => v is List<Object?>\n    ? {for (final (i, e) in v.indexed) '$i': read(e)}\n    : _mapN(v, read);\n\n"),
 ]
 
 
@@ -2476,8 +2399,8 @@ def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
         "import 'models.dart';",
         DART_RUNTIME.rstrip(),
         "",
-        "/// One event on the wire. A type this build does not know is [WireUnknown],",
-        "/// kept whole, so a new type never breaks an old phone (AD66, row D4).",
+        "/// One event on the wire. A type this build does not know is no event: [fromWire]",
+        "/// gives null, and the schema check counts the frame (AD111, row CX5).",
         "sealed class WireEvent implements WireValue {",
         "  const WireEvent();",
         "",
@@ -2492,34 +2415,18 @@ def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
         "  /// (AD65, row D1).",
         "  SessionEvent toSessionEvent();",
         "",
-        "  /// Reads a decoded frame; anything that is not an object is an empty [WireUnknown].",
-        "  static WireEvent fromWire(Object? v) {",
+        "  /// Reads a decoded frame; null for anything that is not an object, and for a",
+        "  /// type this build does not know.",
+        "  static WireEvent? fromWire(Object? v) {",
         "    final m = _obj(v) ?? const <String, Object?>{};",
         "    return switch (_str(m['type']) ?? '') {",
         *union_cases,
-        "      final t => WireUnknown(t, m),",
+        "      _ => null,",
         "    };",
         "  }",
         "",
-        "  /// Decodes one frame's text.",
-        "  static WireEvent decode(String text) => fromWire(wireDecode(text));",
-        "}",
-        "",
-        "/// An event type this build does not know, kept as received (AD66, row D4).",
-        "final class WireUnknown extends WireEvent {",
-        "  const WireUnknown(this.type, this.raw);",
-        "",
-        "  @override",
-        "  final String type;",
-        "",
-        "  /// The frame as decoded.",
-        "  final Map<String, Object?> raw;",
-        "",
-        "  @override",
-        "  Map<String, Object?> toWire() => raw;",
-        "",
-        "  @override",
-        "  SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));",
+        "  /// Decodes one frame's text; null as [fromWire] gives it.",
+        "  static WireEvent? decode(String text) => fromWire(wireDecode(text));",
         "}",
     ]
     tables = []
@@ -2548,8 +2455,6 @@ def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
         tables += [f"  {dart_str(t)}: {dart_str(d)}," for t, d in sorted(envelope_map(defs, keyword).items())]
         tables += ["};"]
     used = "\n".join(body)
-    if "_mapOrOrderedN(" in used:
-        used += "_mapN("
     extra = [h.rstrip() for name, h in DART_OPTIONAL_HELPERS if f"{name}(" in used]
     checks = [""] + dart_validators(schema)
     return "\n".join(head + ([""] + extra if extra else []) + tables + enum_lines + body + dart_contract(schema)

@@ -32,7 +32,7 @@ const ruleKinds = [
   'not base64',
   'missing required property',
   'unknown property',
-  'unknown event type "',
+  'unknown event type',
 ];
 
 List<File> jsonFiles(String dir) =>

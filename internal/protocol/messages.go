@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strconv"
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/picker"
@@ -1339,7 +1338,8 @@ type PermissionReceiptPayload struct {
 }
 
 // QuestionRespondPayload answers a question_request event (MADR 0020 Sprint 1b).
-// answers[i] is the selected label list for questions[i]; cancelled rejects.
+// answers is keyed by question id (the pre-0109 ordered array is refused as
+// undecodable, 0251 AD110); cancelled rejects.
 // Declined is the user's explicit "no", distinct from cancel, on a form that
 // offered it with allow_decline (MADR 0191 D3).
 type QuestionRespondPayload struct {
@@ -1348,39 +1348,6 @@ type QuestionRespondPayload struct {
 	Answers    provider.QuestionAnswers `json:"answers,omitempty"`
 	Cancelled  bool                     `json:"cancelled,omitempty"`
 	Declined   bool                     `json:"declined,omitempty"`
-}
-
-// UnmarshalJSON accepts both keyed answers and the pre-0109 ordered array.
-func (p *QuestionRespondPayload) UnmarshalJSON(data []byte) error {
-	type base struct {
-		SessionID  string          `json:"session_id"`
-		QuestionID string          `json:"question_id"`
-		Answers    json.RawMessage `json:"answers"`
-		Cancelled  bool            `json:"cancelled"`
-		Declined   bool            `json:"declined"`
-	}
-	var b base
-	if err := json.Unmarshal(data, &b); err != nil {
-		return err
-	}
-	p.SessionID, p.QuestionID, p.Cancelled = b.SessionID, b.QuestionID, b.Cancelled
-	p.Declined = b.Declined
-	if len(b.Answers) == 0 || string(b.Answers) == "null" {
-		p.Answers = nil
-		return nil
-	}
-	if err := json.Unmarshal(b.Answers, &p.Answers); err == nil {
-		return nil
-	}
-	var ordered [][]string
-	if err := json.Unmarshal(b.Answers, &ordered); err != nil {
-		return fmt.Errorf("answers must be an object keyed by question id or a legacy array: %w", err)
-	}
-	p.Answers = make(provider.QuestionAnswers, len(ordered))
-	for i, values := range ordered {
-		p.Answers[strconv.Itoa(i)] = values
-	}
-	return nil
 }
 
 // LogValue intentionally omits answer contents, including secret form fields.

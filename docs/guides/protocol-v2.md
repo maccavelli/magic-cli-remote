@@ -189,7 +189,7 @@ the user decide.
 The keyed `question.respond` object and additive question `id`, `secret`, and
 option `description` fields documented in protocol v1 are base-protocol
 additions and therefore apply unchanged on negotiated v2 connections. The
-legacy ordered answer array remains decode-only compatibility.
+legacy ordered answer array is refused as `bad_payload`.
 
 ## v2 additions by phase (all shipped)
 

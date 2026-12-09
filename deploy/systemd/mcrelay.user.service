@@ -42,7 +42,6 @@ WorkingDirectory=%h
 ExecStart=%h/.local/bin/mcrelay serve --config %h/.config/mcrelay/config.yaml
 # Examples:
 # ExecStart=%h/.local/bin/mcrelay serve --config %h/.config/mcrelay/config.yaml --listen-port 443
-# ExecStart=%h/.local/bin/mcrelay serve --config %h/.config/mcrelay/config.yaml --allow-legacy-tunnel-secret
 
 Restart=always
 RestartSec=5
@@ -100,7 +99,6 @@ Environment=XDG_RUNTIME_DIR=%t
 # Environment=MCRELAY_HOSTS=devbox-1:long-random-registration-secret
 #
 # Hardening / edge (MADR 0017)
-# Environment=MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET=false
 # Environment=MCRELAY_TRUSTED_PROXIES=127.0.0.1/32
 #
 # Limits (all optional; defaults in docs/guides/config-mcrelay.md)

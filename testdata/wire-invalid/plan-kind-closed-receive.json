@@ -1,0 +1,16 @@
+{
+  "def": "variant.identified_plan",
+  "direction": "receive",
+  "frame": {
+    "type": "identified_plan",
+    "session_id": "s",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "plan_kind": "file"
+  },
+  "violations": [
+    {
+      "path": "/plan_kind",
+      "rule": "not one of the enum"
+    }
+  ]
+}

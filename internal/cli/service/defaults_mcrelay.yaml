@@ -55,11 +55,6 @@ hosts:
   - id: change-me
     secret: "replace-me-min-16chars"
 
-# MADR 0017 D13: allow long-lived registration secret on /v1/tunnel (default false).
-# Prefer dial tunnel_token (R12). Env: MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET
-# Flag: --allow-legacy-tunnel-secret
-allow_legacy_tunnel_secret: false
-
 # MADR 0017 E1: reverse proxies that may set X-Forwarded-For.
 # Empty = ignore XFF (safe default). Env: MCRELAY_TRUSTED_PROXIES
 # Flag: --trusted-proxy (repeatable)

@@ -251,16 +251,6 @@ hosts:
 	}
 }
 
-func TestToServerConfigLegacyFlag(t *testing.T) {
-	cfg := DefaultsFile()
-	cfg.Hosts = []HostEntry{{ID: "h1", Secret: "sixteen-chars-min-1"}}
-	cfg.AllowLegacyTunnelSecret = true
-	srv := cfg.ToServerConfig()
-	if !srv.AllowLegacyTunnelSecret {
-		t.Fatal("expected legacy flag")
-	}
-}
-
 func TestToServerConfigBlanksSecrets(t *testing.T) {
 	const secret = "sixteen-chars-min-1"
 	cfg := DefaultsFile()
@@ -432,11 +422,11 @@ func TestServeFlagsSingleMechanism(t *testing.T) {
 	fs := pflag.NewFlagSet("serve", pflag.ContinueOnError)
 	fs.Int("listen-port", 0, "")
 	fs.String("tls-mode", "", "")
-	fs.Bool("allow-legacy-tunnel-secret", false, "")
+	fs.Bool("tls-acme-staging", false, "")
 	if err := fs.Parse([]string{
 		"--listen-port", "9443",
 		"--tls-mode", "off",
-		"--allow-legacy-tunnel-secret",
+		"--tls-acme-staging",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -453,8 +443,8 @@ func TestServeFlagsSingleMechanism(t *testing.T) {
 	if cfg.TLS.Mode != TLSModeOff {
 		t.Fatalf("tls.mode=%q, want off", cfg.TLS.Mode)
 	}
-	if !cfg.AllowLegacyTunnelSecret {
-		t.Fatal("allow_legacy_tunnel_secret should be true via bindRelayFlags alone")
+	if !cfg.TLS.LetsEncrypt.Staging {
+		t.Fatal("tls.letsencrypt.staging should be true via bindRelayFlags alone")
 	}
 }
 

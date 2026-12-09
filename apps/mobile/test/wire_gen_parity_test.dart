@@ -80,8 +80,9 @@ const syntheticFrames = <(String, String)>[
 void expectParity(String name, String line) {
   final json = jsonDecode(line) as Map<String, dynamic>;
   final hand = SessionEvent.fromJson(json);
-  final gen = WireEvent.decode(line);
-  expect(gen, isNot(isA<WireUnknown>()), reason: '[D1] $name: a known type');
+  final decoded = WireEvent.decode(line);
+  expect(decoded, isNotNull, reason: '[D1] $name: a known type');
+  final gen = decoded!;
   expect(gen.type, json['type'], reason: '[D1] $name: its type');
   expect(
     (gen as dynamic).timestampTime,
@@ -135,7 +136,7 @@ void main() {
     test('[D1] $name: toSessionEvent() equals SessionEvent.fromJson', () {
       expectParity(name, line);
       expect(
-        wireEncode(WireEvent.decode(line).toWire()),
+        wireEncode(WireEvent.decode(line)!.toWire()),
         line,
         reason: '[D1] $name: written back as received',
       );
@@ -146,26 +147,15 @@ void main() {
     const line =
         '{"type":"identified_plan","session_id":"s","timestamp":"2026-01-01T00:00:00Z",'
         '"entries":[{"content":"a","status":"blocked","priority":"urgent"}],'
-        '"plan_id":"p","plan_kind":"file"}';
+        '"plan_id":"p"}';
     final ev = WireEvent.decode(line);
     expect(ev, isA<WireIdentifiedPlanEvent>(), reason: '[D3]');
-    final plan = ev as WireIdentifiedPlanEvent;
-    expect(plan.planKind, 'file', reason: '[D3] plan_kind');
-    expect(
-      WireIdentifiedPlanPlanKind.all,
-      isNot(contains('file')),
-      reason: '[D3] outside the list',
-    );
+    final plan = ev! as WireIdentifiedPlanEvent;
     expect(plan.entries!.single.status, 'blocked', reason: '[D3] entry status');
     expect(
       plan.entries!.single.priority,
       'urgent',
       reason: '[D3] entry priority',
-    );
-    expect(
-      ev.toSessionEvent().planKind,
-      'file',
-      reason: '[D3] carried to SessionEvent',
     );
     expect(
       wireEncode(ev.toWire()),
@@ -174,27 +164,55 @@ void main() {
     );
   });
 
-  test('[D4] an unknown event type is WireUnknown and ignored as today', () {
+  test('[CX5] an unknown event type is no event', () {
     const line =
         '{"type":"future_event","session_id":"s","timestamp":"2026-01-01T00:00:00Z","novel":{"x":[1,2.5]}}';
-    final ev = WireEvent.decode(line);
-    expect(ev, isA<WireUnknown>(), reason: '[D4]');
-    expect(ev.type, 'future_event', reason: '[D4] type kept');
-    expect(wireEncode(ev.toWire()), line, reason: '[D4] kept whole');
-    final se = ev.toSessionEvent();
-    final today = SessionEvent.fromJson(
-      jsonDecode(line) as Map<String, dynamic>,
-    );
+    expect(WireEvent.decode(line), isNull, reason: '[CX5] no catch-all class');
     expect(
-      dumpEvent(se),
-      dumpEvent(today),
-      reason: '[D4] the same SessionEvent as today',
+      wireValidateEvent(
+        wireDecode(line),
+        WireDirection.receive,
+      ).map((v) => '${v.path} ${v.rule}').toList(),
+      ['/type unknown event type'],
+      reason: '[CX5] a Receive violation, as on send',
     );
   });
 
-  test('[D4] a frame that is not an object is an empty WireUnknown', () {
-    final ev = WireEvent.decode('[1]');
-    expect(ev, isA<WireUnknown>(), reason: '[D4]');
-    expect(ev.type, '', reason: '[D4]');
+  test('[CX5] a frame that is not an object is no event', () {
+    expect(WireEvent.decode('[1]'), isNull, reason: '[CX5]');
   });
+
+  test('[CX5] a plan_kind outside its list is a Receive violation', () {
+    const line =
+        '{"type":"identified_plan","session_id":"s","timestamp":"2026-01-01T00:00:00Z",'
+        '"plan_id":"p","plan_kind":"file"}';
+    expect(
+      wireValidateEvent(
+        wireDecode(line),
+        WireDirection.receive,
+      ).map((v) => '${v.path} ${v.rule}').toList(),
+      ['/plan_kind not one of the enum'],
+      reason: '[CX5] plan_kind is closed',
+    );
+    final ev = WireEvent.decode(line);
+    expect(
+      (ev! as WireIdentifiedPlanEvent).planKind,
+      'file',
+      reason: '[CX5] the reader keeps what it is given; the check counts it',
+    );
+  });
+
+  test(
+    '[CX5] an agent-relayed enum value outside its list passes on receipt',
+    () {
+      const line =
+          '{"type":"identified_plan","session_id":"s","timestamp":"2026-01-01T00:00:00Z",'
+          '"entries":[{"content":"a","status":"blocked"}],"plan_id":"p"}';
+      expect(
+        wireValidateEvent(wireDecode(line), WireDirection.receive),
+        isEmpty,
+        reason: '[CX5] status stays open',
+      );
+    },
+  );
 }

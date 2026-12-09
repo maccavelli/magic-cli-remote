@@ -79,14 +79,17 @@ void main() {
     );
   });
 
-  test('[D5] the legacy answers list is read by index, as Go reads it', () {
+  test('[CX1] the ordered answers list has no reader: answers is keyed only', () {
     const text =
         '{"session_id":"s","question_id":"q","answers":[["x"],["y","z"]]}';
     final v = WireQuestionRespondPayload.fromWire(wireDecode(text))!;
-    expect(v.answers, {
-      '0': ['x'],
-      '1': ['y', 'z'],
-    }, reason: '[D5] by index');
+    expect(v.answers, isNull, reason: '[CX1] a list is not a keyed map');
+    const keyed =
+        '{"session_id":"s","question_id":"q","answers":{"a":["x"],"b":["y","z"]}}';
+    expect(WireQuestionRespondPayload.fromWire(wireDecode(keyed))!.answers, {
+      'a': ['x'],
+      'b': ['y', 'z'],
+    }, reason: '[CX1] the keyed form');
   });
 
   final zeros =

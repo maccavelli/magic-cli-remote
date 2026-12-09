@@ -3037,7 +3037,10 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
             _ when identical(evMap, env.payload) => env.wirePayload,
             _ => null,
           };
-          _events.add(sessionEventFromWire(evWire, evMap));
+          // An event of a type this build does not know is dropped, already
+          // counted by the schema check (0251 AD111, row CX5).
+          final event = sessionEventFromWire(evWire, evMap);
+          if (event != null) _events.add(event);
         }
         return;
       }
@@ -3573,10 +3576,11 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
       final wires = res.wirePayload?['events'];
       for (final (i, e) in list.indexed) {
         final w = wires is List<Object?> && i < wires.length ? wires[i] : null;
+        // A type this build does not know is dropped (0251 AD111, row CX5).
         if (e is Map<String, dynamic>) {
-          out.add(sessionEventFromWire(w, e));
+          out.addAll([?sessionEventFromWire(w, e)]);
         } else if (e is Map) {
-          out.add(sessionEventFromWire(w, Map<String, dynamic>.from(e)));
+          out.addAll([?sessionEventFromWire(w, Map<String, dynamic>.from(e))]);
         }
       }
       final truncated = res.payload?['truncated'] == true;
@@ -3635,9 +3639,9 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
     for (final (i, e) in list.indexed) {
       final w = wires is List<Object?> && i < wires.length ? wires[i] : null;
       if (e is Map<String, dynamic>) {
-        events.add(sessionEventFromWire(w, e));
+        events.addAll([?sessionEventFromWire(w, e)]);
       } else if (e is Map) {
-        events.add(sessionEventFromWire(w, Map<String, dynamic>.from(e)));
+        events.addAll([?sessionEventFromWire(w, Map<String, dynamic>.from(e))]);
       }
     }
     final truncated = res.payload?['truncated'] == true;
@@ -3673,7 +3677,7 @@ class McremoteClient with CodexThreadsClient, CodexExecutionClient {
     return [
           for (final (i, event) in raw.indexed)
             if (event is Map)
-              sessionEventFromWire(
+              ?sessionEventFromWire(
                 wires is List<Object?> && i < wires.length ? wires[i] : null,
                 Map<String, dynamic>.from(event),
               ),

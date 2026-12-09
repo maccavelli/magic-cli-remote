@@ -5,9 +5,9 @@ package wire
 const (
 	// SchemaRev is the schema's revision: the integer ending its $id
 	// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD98).
-	SchemaRev = 1
+	SchemaRev = 2
 	// SchemaSHA256 is the SHA-256 of the schema file with CRLF read as LF, in lower-case hex.
-	SchemaSHA256 = "7b6a0aee495c0fd1153a8a2085a791d8803d83dc68d09d5cc740ce34c4adeb27"
+	SchemaSHA256 = "4ddbbaf6ecdb808e513e323f6b465ad22c45799e1c22ff9f853e9104c3efd65d"
 )
 
 // defCheckers maps each $defs entry to its checker
@@ -393,7 +393,7 @@ func (c *checker) d_event(p string, v any) {
 	case "user_message":
 		c.d_variant_user_message(p, v)
 	default:
-		c.unknownType(p, t)
+		c.fail(c.at(p, "type"), "unknown event type")
 	}
 }
 
@@ -2714,30 +2714,15 @@ func (c *checker) d_protocol_QuestionRespondPayload(p string, v any) {
 		q := c.at(p, k)
 		switch k {
 		case "answers":
-			c.either(q, x,
-				func(c *checker) {
-					if m1, ok := c.object(q, x); ok {
-						for _, k1 := range sortedKeys(m1) {
-							if a2, ok := c.array(c.at(q, k1), m1[k1]); ok {
-								for i2, e2 := range a2 {
-									c.str(c.index(c.at(q, k1), i2), e2)
-								}
-							}
-						}
-					}
-				},
-				func(c *checker) {
-					if a1, ok := c.array(q, x); ok {
+			if m0, ok := c.object(q, x); ok {
+				for _, k0 := range sortedKeys(m0) {
+					if a1, ok := c.array(c.at(q, k0), m0[k0]); ok {
 						for i1, e1 := range a1 {
-							if a2, ok := c.array(c.index(q, i1), e1); ok {
-								for i2, e2 := range a2 {
-									c.str(c.index(c.index(q, i1), i2), e2)
-								}
-							}
+							c.str(c.index(c.at(q, k0), i1), e1)
 						}
 					}
-				},
-			)
+				}
+			}
 		case "cancelled":
 			c.boolean(q, x)
 		case "declined":
@@ -4722,8 +4707,6 @@ func (c *checker) d_relay_TunnelPayload(p string, v any) {
 		switch k {
 		case "host_id":
 			c.str(q, x)
-		case "secret":
-			c.str(q, x)
 		case "session_id":
 			c.str(q, x)
 		case "token":
@@ -5485,7 +5468,7 @@ func (c *checker) d_variant_identified_plan(p string, v any) {
 			c.str(q, x)
 		case "plan_kind":
 			if s, ok := c.str(q, x); ok {
-				c.enum(q, s, true, "items", "markdown")
+				c.enum(q, s, false, "items", "markdown")
 			}
 		case "plan_removed":
 			c.boolean(q, x)

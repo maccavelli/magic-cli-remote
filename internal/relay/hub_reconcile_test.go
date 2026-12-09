@@ -13,7 +13,7 @@ func newReconcileHub(t *testing.T) *hub {
 		MaxHosts:          4,
 		MaxPhonesPerHost:  4,
 		MaxConcurrentJoin: 4,
-	}, false, nil)
+	}, nil)
 }
 
 func TestReconcileCorrectsLeakedSlotAfterTwoSweeps(t *testing.T) {

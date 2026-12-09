@@ -58,14 +58,13 @@ type SessionPayload struct {
 }
 
 // TunnelPayload claims a pending phone session (host → relay on /v1/tunnel).
-// Prefer Token (from dial) over Secret (legacy); new hosts send Token only.
+// A tunnel is claimed by the dial token only (0251 AD113): a frame carrying the
+// long-lived registration secret is refused as an unknown property.
 type TunnelPayload struct {
 	SessionID string `json:"session_id"`
 	HostID    string `json:"host_id"`
 	// Token is the short-lived claim from TypeDial (R12).
 	Token string `json:"token,omitempty"`
-	// Secret is the long-lived registration secret (legacy fallback).
-	Secret string `json:"secret,omitempty"`
 }
 
 // ErrorPayload is a typed join-plane error.

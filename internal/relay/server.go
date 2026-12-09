@@ -119,7 +119,7 @@ func New(cfg Config, log *slog.Logger) *Server {
 	}
 	s := &Server{
 		cfg:            cfg,
-		hub:            newHub(cfg.Allow, cfg.Limits, cfg.AllowLegacyTunnelSecret, log),
+		hub:            newHub(cfg.Allow, cfg.Limits, log),
 		log:            log.With(slog.String("component", "mcrelay")),
 		trustedProxies: cfg.TrustedProxies,
 		rate:           make(map[rateKey]*rateWindow),
@@ -858,8 +858,7 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 		_ = conn.Close(websocket.StatusPolicyViolation, "bad_payload")
 		return
 	}
-	pending, err := s.hub.claimTunnel(tun.SessionID, tun.HostID, tun.Token, tun.Secret)
-	tun.Secret = ""
+	pending, err := s.hub.claimTunnel(tun.SessionID, tun.HostID, tun.Token)
 	tun.Token = ""
 	env.Payload = nil
 	if err != nil {

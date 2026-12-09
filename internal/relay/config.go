@@ -174,10 +174,6 @@ type Config struct {
 	TLSConfig *tls.Config
 	// Allow is the set of host_id → secret hash allowed to register.
 	Allow []HostCredential
-	// AllowLegacyTunnelSecret permits /v1/tunnel claims with the long-lived
-	// registration secret when the dial token is omitted (MADR 0017 D13).
-	// Default false — hosts must use the short-lived tunnel_token from dial.
-	AllowLegacyTunnelSecret bool
 	// TrustedProxies are CIDRs (or bare IPs) of reverse proxies that may set
 	// X-Forwarded-For / X-Real-IP (MADR 0017 E1). Empty → RemoteAddr only;
 	// forwarded headers are ignored (safe default for a public edge).

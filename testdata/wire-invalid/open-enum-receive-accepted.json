@@ -1,11 +1,9 @@
 {
-  "def": "variant.identified_plan",
+  "def": "event.PlanEntry",
   "direction": "receive",
   "frame": {
-    "type": "identified_plan",
-    "session_id": "s",
-    "timestamp": "2026-01-01T00:00:00Z",
-    "plan_kind": "file"
+    "content": "c",
+    "status": "blocked"
   },
   "violations": []
 }

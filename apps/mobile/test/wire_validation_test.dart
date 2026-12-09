@@ -193,18 +193,21 @@ void main() {
   });
 
   test(
-    '[V4] an unknown event type and an unknown envelope type are accepted on receipt',
+    '[V4] an unknown envelope type is accepted on receipt; an unknown event type is counted (CX5)',
     () {
       final v = counting();
+      v.observe(
+        decodeFrame('{"v":1,"type":"from.the_future","payload":{"a":1}}'),
+      );
+      expect(v.total, 0, reason: 'an envelope type the map lacks: unchecked');
       v.observe(
         decodeFrame(
           '{"v":1,"type":"event","payload":{"event":{"type":"from_the_future"}}}',
         ),
       );
-      v.observe(
-        decodeFrame('{"v":1,"type":"from.the_future","payload":{"a":1}}'),
-      );
-      expect(v.total, 0);
+      expect(v.counts, {
+        const WireViolationKey('from_the_future', '/type'): 1,
+      }, reason: '[CX5] the event union is closed on receipt');
     },
   );
 
@@ -321,6 +324,58 @@ void main() {
     }, _RealHttp());
     expect(v.counts[const WireViolationKey('plan', '/entries')], 1);
   });
+
+  test(
+    '[CX5] the client drops an event of an unknown type and counts it',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      const unknown =
+          '{"v":1,"type":"event","payload":{"event":{"type":"from_the_future","session_id":"s"}}}';
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      unawaited(
+        server.forEach((request) async {
+          final socket = await WebSocketTransformer.upgrade(request);
+          socket.listen((raw) {
+            final req = jsonDecode(raw as String) as Map<String, dynamic>;
+            if (req['type'] == 'auth') {
+              socket.add(
+                jsonEncode({
+                  'v': 1,
+                  'type': 'auth_ok',
+                  'id': req['id'],
+                  'payload': {'device_id': 'dev', 'device_name': 'dev'},
+                }),
+              );
+              socket.add(unknown);
+              socket.add(goodPlan);
+            }
+          });
+        }),
+      );
+      final v = counting();
+      final client = McremoteClient(wireValidation: v);
+      final seen = <String>[];
+      final sub = client.events.listen((e) => seen.add(e.type));
+      addTearDown(() async {
+        await sub.cancel();
+        await client.disconnect();
+        await server.close(force: true);
+      });
+      await HttpOverrides.runWithHttpOverrides(() async {
+        await client.connect(
+          hostInput:
+              'ws://${InternetAddress.loopbackIPv4.address}:${server.port}',
+          token: 'mcr_dev',
+          mode: TlsMode.off,
+        );
+        for (var i = 0; i < 100 && seen.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      }, _RealHttp());
+      expect(seen, ['plan'], reason: '[CX5] only the known event arrives');
+      expect(v.counts[const WireViolationKey('from_the_future', '/type')], 1);
+    },
+  );
 
   test('[PC1] the app records through ErrorRecorder', () async {
     SharedPreferences.setMockInitialValues({});

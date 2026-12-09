@@ -360,15 +360,6 @@ Map<String, T>? _map<T extends Object>(Object? v, T? Function(Object?) read) =>
     ? {for (final MapEntry(:key, :value) in v.entries) key: ?read(value)}
     : null;
 
-/// A map that an older peer sent as an ordered list of its values: read with
-/// each value's index as its key, as Go's reader does (AD66, AD77).
-Map<String, T>? _mapOrOrdered<T extends Object>(
-  Object? v,
-  T? Function(Object?) read,
-) => v is List<Object?>
-    ? {for (final (i, e) in v.indexed) '$i': ?read(e)}
-    : _map(v, read);
-
 /// A raw field: [wireJsonNull] when it was sent as JSON null, null when it was
 /// not sent at all, so the two are written back as Go writes them (AD64).
 Object? _raw(Map<String, Object?> m, String key) =>
@@ -400,8 +391,8 @@ abstract interface class WireValue {
   Map<String, Object?> toWire();
 }
 
-/// One event on the wire. A type this build does not know is [WireUnknown],
-/// kept whole, so a new type never breaks an old phone (AD66, row D4).
+/// One event on the wire. A type this build does not know is no event: [fromWire]
+/// gives null, and the schema check counts the frame (AD111, row CX5).
 sealed class WireEvent implements WireValue {
   const WireEvent();
 
@@ -416,8 +407,9 @@ sealed class WireEvent implements WireValue {
   /// (AD65, row D1).
   SessionEvent toSessionEvent();
 
-  /// Reads a decoded frame; anything that is not an object is an empty [WireUnknown].
-  static WireEvent fromWire(Object? v) {
+  /// Reads a decoded frame; null for anything that is not an object, and for a
+  /// type this build does not know.
+  static WireEvent? fromWire(Object? v) {
     final m = _obj(v) ?? const <String, Object?>{};
     return switch (_str(m['type']) ?? '') {
       'agent_notice' => WireAgentNoticeEvent.fromWire(m)!,
@@ -461,29 +453,12 @@ sealed class WireEvent implements WireValue {
       'turn_complete' => WireTurnCompleteEvent.fromWire(m)!,
       'usage_update' => WireUsageUpdateEvent.fromWire(m)!,
       'user_message' => WireUserMessageEvent.fromWire(m)!,
-      final t => WireUnknown(t, m),
+      _ => null,
     };
   }
 
-  /// Decodes one frame's text.
-  static WireEvent decode(String text) => fromWire(wireDecode(text));
-}
-
-/// An event type this build does not know, kept as received (AD66, row D4).
-final class WireUnknown extends WireEvent {
-  const WireUnknown(this.type, this.raw);
-
-  @override
-  final String type;
-
-  /// The frame as decoded.
-  final Map<String, Object?> raw;
-
-  @override
-  Map<String, Object?> toWire() => raw;
-
-  @override
-  SessionEvent toSessionEvent() => SessionEvent.fromJson(_plainMap(raw));
+  /// Decodes one frame's text; null as [fromWire] gives it.
+  static WireEvent? decode(String text) => fromWire(wireDecode(text));
 }
 
 Map<String, T?>? _mapN<T extends Object>(
@@ -494,11 +469,11 @@ Map<String, T?>? _mapN<T extends Object>(
     : null;
 
 /// The schema's revision: the integer ending its `$id` (AD98, row NR1).
-const int wireSchemaRev = 1;
+const int wireSchemaRev = 2;
 
 /// SHA-256 of the schema file with CRLF read as LF, in lower-case hex (AD98, row NR1).
 const String wireSchemaSha256 =
-    '7b6a0aee495c0fd1153a8a2085a791d8803d83dc68d09d5cc740ce34c4adeb27';
+    '4ddbbaf6ecdb808e513e323f6b465ad22c45799e1c22ff9f853e9104c3efd65d';
 
 /// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
 const wireOps = <String, String>{
@@ -4226,7 +4201,7 @@ final class WireQuestionRespondPayload implements WireValue {
     return WireQuestionRespondPayload(
       sessionId: _str(m['session_id']),
       questionId: _str(m['question_id']),
-      answers: _mapOrOrdered(m['answers'], (v) => _list(v, _str)),
+      answers: _map(m['answers'], (v) => _list(v, _str)),
       cancelled: _bool(m['cancelled']),
       declined: _bool(m['declined']),
     );
@@ -6958,12 +6933,7 @@ final class WireRelaySessionPayload implements WireValue {
 
 /// A host's claim of a pending phone session on /v1/tunnel.
 final class WireRelayTunnelPayload implements WireValue {
-  const WireRelayTunnelPayload({
-    this.sessionId,
-    this.hostId,
-    this.token,
-    this.secret,
-  });
+  const WireRelayTunnelPayload({this.sessionId, this.hostId, this.token});
 
   /// Reads a decoded object; null when [v] is not one.
   static WireRelayTunnelPayload? fromWire(Object? v) {
@@ -6973,7 +6943,6 @@ final class WireRelayTunnelPayload implements WireValue {
       sessionId: _str(m['session_id']),
       hostId: _str(m['host_id']),
       token: _str(m['token']),
-      secret: _str(m['secret']),
     );
   }
 
@@ -6983,15 +6952,12 @@ final class WireRelayTunnelPayload implements WireValue {
 
   final String? token;
 
-  final String? secret;
-
   /// This value in Go's wire form, keys in Go's order (AD63, AD64).
   @override
   Map<String, Object?> toWire() => <String, Object?>{
     'session_id': sessionId ?? '',
     'host_id': hostId ?? '',
     'token': ?token,
-    'secret': ?secret,
   };
 }
 
@@ -11451,27 +11417,6 @@ final class _WireChecker {
   }
 
   void unknown(String p, String k) => fail(at(p, k), 'unknown property');
-
-  /// An event type the union does not hold: a failure on send, accepted on
-  /// receive (the union is open, MADR D7).
-  void unknownType(String p, String t) {
-    if (dir == WireDirection.send) {
-      fail(at(p, 'type'), 'unknown event type ${_goQuote(t)}');
-    }
-  }
-
-  /// Accepts the value when any alternative shape (x-mcr-legacy) passes;
-  /// otherwise reports the first shape's violations.
-  void either(List<void Function(_WireChecker)> alts) {
-    List<WireViolation>? first;
-    for (final alt in alts) {
-      final sub = _WireChecker(dir);
-      alt(sub);
-      if (sub.out.isEmpty) return;
-      first ??= sub.out;
-    }
-    out.addAll(first ?? const []);
-  }
 }
 
 final _goTime = RegExp(
@@ -11843,7 +11788,7 @@ void _checkEvent(_WireChecker c, String p, Object? v) {
     case 'user_message':
       _checkVariantUserMessage(c, p, v);
     default:
-      c.unknownType(p, t);
+      c.fail(c.at(p, 'type'), 'unknown event type');
   }
 }
 
@@ -14416,45 +14361,22 @@ void _checkProtocolQuestionRespondPayload(_WireChecker c, String p, Object? v) {
     final q = c.at(p, k);
     switch (k) {
       case 'answers':
-        c.either([
-          (c) {
-            {
-              final m1 = c.object(q, x);
-              if (m1 != null) {
-                for (final k1 in _goSortedKeys(m1)) {
-                  {
-                    final a2 = c.array(c.at(q, k1), m1[k1]);
-                    if (a2 != null) {
-                      for (var i2 = 0; i2 < a2.length; i2++) {
-                        final e2 = a2[i2];
-                        c.str(c.index(c.at(q, k1), i2), e2);
-                      }
-                    }
+        {
+          final m0 = c.object(q, x);
+          if (m0 != null) {
+            for (final k0 in _goSortedKeys(m0)) {
+              {
+                final a1 = c.array(c.at(q, k0), m0[k0]);
+                if (a1 != null) {
+                  for (var i1 = 0; i1 < a1.length; i1++) {
+                    final e1 = a1[i1];
+                    c.str(c.index(c.at(q, k0), i1), e1);
                   }
                 }
               }
             }
-          },
-          (c) {
-            {
-              final a1 = c.array(q, x);
-              if (a1 != null) {
-                for (var i1 = 0; i1 < a1.length; i1++) {
-                  final e1 = a1[i1];
-                  {
-                    final a2 = c.array(c.index(q, i1), e1);
-                    if (a2 != null) {
-                      for (var i2 = 0; i2 < a2.length; i2++) {
-                        final e2 = a2[i2];
-                        c.str(c.index(c.index(q, i1), i2), e2);
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-        ]);
+          }
+        }
       case 'cancelled':
         c.boolean(q, x);
       case 'declined':
@@ -16418,8 +16340,6 @@ void _checkRelayTunnelPayload(_WireChecker c, String p, Object? v) {
     switch (k) {
       case 'host_id':
         c.str(q, x);
-      case 'secret':
-        c.str(q, x);
       case 'session_id':
         c.str(q, x);
       case 'token':
@@ -17211,7 +17131,7 @@ void _checkVariantIdentifiedPlan(_WireChecker c, String p, Object? v) {
         {
           final s = c.str(q, x);
           if (s != null) {
-            c.enumOf(q, s, true, const ['items', 'markdown']);
+            c.enumOf(q, s, false, const ['items', 'markdown']);
           }
         }
       case 'plan_removed':

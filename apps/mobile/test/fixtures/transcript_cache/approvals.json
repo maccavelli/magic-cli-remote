@@ -1,1 +1,0 @@
-{"sessionId":"s","status":"idle","nextSeq":1,"items":[{"kind":"approvals","seq":0,"toolId":"g1","toolStatus":"running","approvals":[{"tool_name":"bash","detail":"go test","time":"2026-01-01T00:00:00.000Z"}]}]}

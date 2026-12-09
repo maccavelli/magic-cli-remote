@@ -54,7 +54,7 @@ func TestWriteControlHasADeadline(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	if err := h.register("h1", control, func() {}); err != nil {
 		t.Fatal(err)
 	}

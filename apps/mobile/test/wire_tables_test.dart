@@ -21,7 +21,7 @@ SessionEvent ev(String type, Map<String, Object?> fields) => WireEvent.decode(
     'timestamp': '2026-01-01T00:00:00Z',
     ...fields,
   }),
-).toSessionEvent();
+)!.toSessionEvent();
 
 SessionTranscript fold(List<SessionEvent> events) {
   var t = const SessionTranscript(sessionId: 's');
@@ -195,7 +195,7 @@ void main() {
   test('[S4a] the tables cover every type the parser knows', () {
     for (final t in wireOps.keys) {
       final probe = WireEvent.fromWire({'type': t});
-      expect(probe, isNot(isA<WireUnknown>()), reason: '[S4a] $t');
+      expect(probe, isNotNull, reason: '[S4a] $t');
     }
     expect(wireOps, hasLength(38), reason: '[S4a] one op per type');
     expect(wireKeys.keys.every(wireOps.containsKey), isTrue, reason: '[S4a]');

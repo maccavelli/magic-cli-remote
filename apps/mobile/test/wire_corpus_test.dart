@@ -51,7 +51,7 @@ void main() {
         hand = applySessionEvent(hand, SessionEvent.fromJson(plain));
         swapped = applySessionEvent(
           swapped,
-          sessionEventFromWire(wireDecode(line), plain),
+          sessionEventFromWire(wireDecode(line), plain)!,
         );
       }
       expect(
@@ -71,11 +71,11 @@ void main() {
         final ev = WireEvent.decode(line);
         expect(
           ev,
-          isNot(isA<WireUnknown>()),
+          isNotNull,
           reason: '[X5c,D5] $name:${i + 1} is a known type',
         );
         expect(
-          wireEncode(ev.toWire()),
+          wireEncode(ev!.toWire()),
           line,
           reason: '[X5c,D5] $name:${i + 1}',
         );
@@ -109,7 +109,7 @@ void main() {
     const line =
         '{"type":"notice","session_id":"s","timestamp":"2026-01-01T00:00:00Z",'
         r'"text":"\u003ca\u003e \u0026 \u2028\u2029 \b\f\n\r\t \u0001 \" \\ é 😀"}';
-    final ev = WireEvent.decode(line);
+    final ev = WireEvent.decode(line)!;
     expect(wireEncode(ev.toWire()), line, reason: '[X5c] escapes');
   });
 
@@ -118,7 +118,7 @@ void main() {
     () {
       const line =
           '{"type":"notice","session_id":"s","timestamp":"2026-01-01T00:00:00Z","text":"a\\ud800b"}';
-      final ev = WireEvent.decode(line);
+      final ev = WireEvent.decode(line)!;
       expect(
         wireEncode(ev.toWire()),
         '{"type":"notice","session_id":"s","timestamp":"2026-01-01T00:00:00Z","text":"a\\ufffdb"}',
@@ -195,7 +195,7 @@ void main() {
           '"min_length":0,"max_length":0,"min_items":0,"max_items":0}]}',
     ]) {
       expect(
-        wireEncode(WireEvent.decode(line).toWire()),
+        wireEncode(WireEvent.decode(line)!.toWire()),
         line,
         reason: '[X5c] $line',
       );

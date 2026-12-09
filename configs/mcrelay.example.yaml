@@ -57,11 +57,6 @@ hosts:
   - id: devbox-1
     secret: "replace-with-long-registration-secret"
 
-# Tunnel claims use short-lived dial tokens (R12). Only enable if an old
-# mcremote still sends the registration secret on /v1/tunnel (MADR 0017 D13).
-# MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET / --allow-legacy-tunnel-secret
-allow_legacy_tunnel_secret: false
-
 # Reverse proxies that may set X-Forwarded-For (MADR 0017 E1). Empty = ignore
 # forwarded headers (safe default). MCRELAY_TRUSTED_PROXIES / --trusted-proxy
 # trusted_proxies:

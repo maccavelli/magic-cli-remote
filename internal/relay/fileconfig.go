@@ -25,9 +25,6 @@ type FileConfig struct {
 	DataDir string       `mapstructure:"data_dir"`
 	Hosts   []HostEntry  `mapstructure:"hosts"`
 	Limits  LimitsConfig `mapstructure:"limits"`
-	// AllowLegacyTunnelSecret permits /v1/tunnel claims with the long-lived
-	// registration secret (MADR 0017 D13). Default false.
-	AllowLegacyTunnelSecret bool `mapstructure:"allow_legacy_tunnel_secret"`
 	// TrustedProxies are CIDRs or bare IPs of reverse proxies that may set
 	// X-Forwarded-For (MADR 0017 E1). Empty = ignore forwarded headers.
 	TrustedProxies []string `mapstructure:"trusted_proxies"`
@@ -261,7 +258,6 @@ func Load(opts LoadOptions) (FileConfig, error) {
 	_ = v.BindEnv("limits.register_idle_seconds", "MCRELAY_LIMITS_REGISTER_IDLE_SECONDS")
 	_ = v.BindEnv("limits.splice_idle_seconds", "MCRELAY_LIMITS_SPLICE_IDLE_SECONDS")
 	_ = v.BindEnv("limits.splice_max_seconds", "MCRELAY_LIMITS_SPLICE_MAX_SECONDS")
-	_ = v.BindEnv("allow_legacy_tunnel_secret", "MCRELAY_ALLOW_LEGACY_TUNNEL_SECRET")
 	_ = v.BindEnv("trusted_proxies", "MCRELAY_TRUSTED_PROXIES")
 	// Comma-separated host_id:secret list (secrets prefer env over YAML).
 	_ = v.BindEnv("hosts_csv", "MCRELAY_HOSTS")
@@ -510,7 +506,6 @@ func setFileDefaults(v *viper.Viper) {
 	v.SetDefault("limits.register_idle_seconds", d.Limits.RegisterIdleSeconds)
 	v.SetDefault("limits.splice_idle_seconds", d.Limits.SpliceIdleSeconds)
 	v.SetDefault("limits.splice_max_seconds", d.Limits.SpliceMaxSeconds)
-	v.SetDefault("allow_legacy_tunnel_secret", false)
 	v.SetDefault("trusted_proxies", []string{})
 	v.SetDefault("hosts_csv", "")
 }
@@ -535,7 +530,6 @@ func bindRelayFlags(v *viper.Viper, flags *pflag.FlagSet) error {
 		{"tls-route53-zone-id", "tls.letsencrypt.route53.hosted_zone_id"},
 		{"tls-route53-region", "tls.letsencrypt.route53.region"},
 		{"tls-route53-profile", "tls.letsencrypt.route53.profile"},
-		{"allow-legacy-tunnel-secret", "allow_legacy_tunnel_secret"},
 		// trusted-proxy is StringArray — applied in serve after Load when Changed.
 	}
 	for _, p := range pairs {
@@ -799,13 +793,12 @@ func (c *FileConfig) ToServerConfig() Config {
 	tls := c.TLS.Normalized()
 	proxies, _ := ParseTrustedProxies(c.TrustedProxies) // validated in Validate
 	return Config{
-		ListenAddr:              c.Addr(),
-		TLSCertFile:             tls.CertFile,
-		TLSKeyFile:              tls.KeyFile,
-		Allow:                   creds,
-		AllowLegacyTunnelSecret: c.AllowLegacyTunnelSecret,
-		TrustedProxies:          proxies,
-		Limits:                  lim,
+		ListenAddr:     c.Addr(),
+		TLSCertFile:    tls.CertFile,
+		TLSKeyFile:     tls.KeyFile,
+		Allow:          creds,
+		TrustedProxies: proxies,
+		Limits:         lim,
 	}
 }
 

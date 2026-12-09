@@ -31,7 +31,7 @@ type invalidFrame struct {
 var ruleKinds = []string{
 	"want an object", "want an array", "want a string", "want an integer", "want a number", "want a boolean",
 	`want "`, "not one of the enum", "longer than its bound of ", "not an RFC 3339 date-time", "not base64",
-	"missing required property", "unknown property", `unknown event type "`,
+	"missing required property", "unknown property", "unknown event type",
 }
 
 func readInvalidFrames(t *testing.T) map[string]invalidFrame {
@@ -106,7 +106,13 @@ func TestInvalidFramesViolate(t *testing.T) {
 			}
 		}
 		if !slices.Equal(got, want) {
-			t.Errorf("[DV2] %s (%s, %s): violations %v; the file lists %v", name, f.Def, f.Direction, got, want)
+			// A Receive-direction file also holds GV3's direction rows (an unknown event type and a plan_kind
+			// outside its list fail on receipt; an agent-relayed enum's unlisted value does not).
+			row := "DV2"
+			if f.Direction == "receive" {
+				row = "DV2,GV3"
+			}
+			t.Errorf("[%s] %s (%s, %s): violations %v; the file lists %v", row, name, f.Def, f.Direction, got, want)
 		}
 	}
 	for _, k := range ruleKinds {

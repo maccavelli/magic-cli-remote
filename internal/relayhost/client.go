@@ -75,6 +75,10 @@ type Client struct {
 	tunnels  sync.WaitGroup
 	rootCtx  context.Context
 	rootStop context.CancelFunc
+
+	// noTokenOnce limits the missing-tunnel_token log to one line per client
+	// (0251 AD113): every dial of such a relay would repeat it.
+	noTokenOnce sync.Once
 }
 
 // New returns a client. Call [Client.Run] in a goroutine.
@@ -216,6 +220,14 @@ func (c *Client) session(ctx context.Context, backoff *time.Duration) error {
 			if sess.SessionID == "" {
 				continue
 			}
+			if sess.TunnelToken == "" {
+				// A tunnel is claimed by the dial token only (0251 AD113): the
+				// registration secret is never sent on /v1/tunnel.
+				c.noTokenOnce.Do(func() {
+					c.log.Warn("dial carries no tunnel_token; not opening a tunnel (the relay must send the token with every dial)")
+				})
+				continue
+			}
 			// Use root lifecycle ctx so tunnels survive control reconnect but
 			// not daemon shutdown (MADR 0056 M-5).
 			c.mu.Lock()
@@ -252,15 +264,12 @@ func (c *Client) openTunnel(ctx context.Context, base, sessionID, tunnelToken st
 	// After auth, bridge runs until either side closes; use parent ctx.
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 
-	// Prefer short-lived dial token (MADR 0016 R12); fall back to registration
-	// secret only if the relay omitted the token (older mcrelay).
+	// The short-lived dial token (MADR 0016 R12) is the only credential; the
+	// caller never passes an empty one (0251 AD113).
 	payload := relay.TunnelPayload{
 		SessionID: sessionID,
 		HostID:    c.cfg.HostID,
 		Token:     tunnelToken,
-	}
-	if tunnelToken == "" {
-		payload.Secret = c.cfg.Secret
 	}
 	tenv, err := relay.NewEnvelope(relay.TypeTunnel, "t", payload)
 	if err != nil {

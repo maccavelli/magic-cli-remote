@@ -17,8 +17,8 @@ import (
 // completeTunnel runs the claim+publish pair that handleTunnel performs, for
 // tests that assert on the combined outcome. Production splits the two so the
 // tunnel_ok handshake completes before handlePhone can start splicing.
-func (h *hub) completeTunnel(sessionID, hostID, token, secret string, tunnel *websocket.Conn) (*pendingJoin, error) {
-	p, err := h.claimTunnel(sessionID, hostID, token, secret)
+func (h *hub) completeTunnel(sessionID, hostID, token string, tunnel *websocket.Conn) (*pendingJoin, error) {
+	p, err := h.claimTunnel(sessionID, hostID, token)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func TestNewUsesResolvedLimits(t *testing.T) {
 
 func TestHubCancelJoinReleasesPhone(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	// Fake control conn is never used for read/write in these unit tests.
 	var control *websocket.Conn
 	if err := h.register("h1", control, func() {}); err != nil {
@@ -85,7 +85,7 @@ func TestHubCancelJoinReleasesPhone(t *testing.T) {
 
 func TestHubUnregisterReleasesPendingPhones(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	if err := h.register("h1", control, func() {}); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestHubUnregisterReleasesPendingPhones(t *testing.T) {
 
 func TestHubAlreadyClaimedReleasesPhone(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	if err := h.register("h1", control, func() {}); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestHubAlreadyClaimedReleasesPhone(t *testing.T) {
 		t.Fatalf("after cancel %d", h.phoneCount("h1"))
 	}
 	// Tunnel arrives late — pending gone → unknown_session, not a leak.
-	_, err = h.completeTunnel(p.sessionID, "h1", p.tunnelToken, "", nil)
+	_, err = h.completeTunnel(p.sessionID, "h1", p.tunnelToken, nil)
 	if err == nil {
 		t.Fatal("expected unknown_session")
 	}
@@ -153,7 +153,7 @@ func TestHubAlreadyClaimedReleasesPhone(t *testing.T) {
 
 func TestHubTunnelTokenAuth(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	_ = h.register("h1", control, func() {})
 	p, err := h.beginJoin("h1", nil)
@@ -164,37 +164,26 @@ func TestHubTunnelTokenAuth(t *testing.T) {
 		t.Fatal("expected tunnel token")
 	}
 	// Wrong token rejected.
-	if _, err := h.completeTunnel(p.sessionID, "h1", "bad-token", "", nil); err == nil {
+	if _, err := h.completeTunnel(p.sessionID, "h1", "bad-token", nil); err == nil {
 		t.Fatal("expected unauthorized")
 	}
 	// Token works (R12).
 	var tun *websocket.Conn
-	if _, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, "", tun); err != nil {
+	if _, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, tun); err != nil {
 		t.Fatal(err)
 	}
 	h.endPhone("h1")
 
-	// Legacy secret rejected by default (MADR 0017 D13).
+	// [CX4] a claim with no token is refused: the dial token is the only
+	// credential (0251 AD113).
 	p2, err := h.beginJoin("h1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.completeTunnel(p2.sessionID, "h1", "", "sixteen-chars-min-1", tun); err == nil {
-		t.Fatal("expected unauthorized when legacy secret disabled")
+	if _, err := h.completeTunnel(p2.sessionID, "h1", "", tun); err == nil {
+		t.Fatal("[CX4] a tunnel claim with no dial token was accepted")
 	}
 	h.cancelJoin(p2.sessionID)
-
-	// Legacy secret works when opted in.
-	hLegacy := newHub([]HostCredential{cred}, DefaultLimits(), true, nil)
-	_ = hLegacy.register("h1", control, func() {})
-	p3, err := hLegacy.beginJoin("h1", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := hLegacy.completeTunnel(p3.sessionID, "h1", "", "sixteen-chars-min-1", tun); err != nil {
-		t.Fatalf("legacy secret with flag: %v", err)
-	}
-	hLegacy.endPhone("h1")
 }
 
 func TestHubPhonesSurviveHostUnregister(t *testing.T) {
@@ -202,7 +191,7 @@ func TestHubPhonesSurviveHostUnregister(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
 	lim := DefaultLimits()
 	lim.MaxPhonesPerHost = 1
-	h := newHub([]HostCredential{cred}, lim, false, nil)
+	h := newHub([]HostCredential{cred}, lim, nil)
 	var c1, c2 *websocket.Conn
 	_ = h.register("h1", c1, func() {})
 	p, err := h.beginJoin("h1", nil)
@@ -210,7 +199,7 @@ func TestHubPhonesSurviveHostUnregister(t *testing.T) {
 		t.Fatal(err)
 	}
 	var tun *websocket.Conn
-	if _, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, "", tun); err != nil {
+	if _, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, tun); err != nil {
 		t.Fatal(err)
 	}
 	if h.phoneCount("h1") != 1 {
@@ -265,7 +254,7 @@ func TestValidateHostAndSessionID(t *testing.T) {
 
 func TestHubExpireStalePending(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	_ = h.register("h1", control, func() {})
 	p, _ := h.beginJoin("h1", nil)
@@ -284,13 +273,13 @@ func TestHubExpireStalePending(t *testing.T) {
 func TestHubAlreadyClaimedWhenReadyFull(t *testing.T) {
 	// ready is buffered(1); if we somehow double-complete, second should release.
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var control *websocket.Conn
 	_ = h.register("h1", control, func() {})
 	p, _ := h.beginJoin("h1", nil)
 	// First complete succeeds (puts tunnel on ready).
 	var tun *websocket.Conn
-	p2, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, "", tun)
+	p2, err := h.completeTunnel(p.sessionID, "h1", p.tunnelToken, tun)
 	if err != nil || p2 == nil {
 		t.Fatalf("first complete: %v", err)
 	}
@@ -298,7 +287,7 @@ func TestHubAlreadyClaimedWhenReadyFull(t *testing.T) {
 		t.Fatalf("phones after claim %d", h.phoneCount("h1"))
 	}
 	// Second complete: pending already deleted.
-	_, err = h.completeTunnel(p.sessionID, "h1", p.tunnelToken, "", tun)
+	_, err = h.completeTunnel(p.sessionID, "h1", p.tunnelToken, tun)
 	if err == nil {
 		t.Fatal("expected unknown_session")
 	}
@@ -314,7 +303,7 @@ func TestHubAlreadyClaimedWhenReadyFull(t *testing.T) {
 
 func TestHubReRegisterPreservesPhoneCount(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	var c1, c2 *websocket.Conn
 	_ = h.register("h1", c1, func() {})
 	_, _ = h.beginJoin("h1", nil)
@@ -378,14 +367,14 @@ func TestPendingJoinCloseDoneConcurrent(t *testing.T) {
 // tunnel). Publishing is publishTunnel's job, after the write.
 func TestHubClaimTunnelDoesNotPublish(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	_ = h.register("h1", nil, func() {})
 	p, err := h.beginJoin("h1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	claimed, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, "")
+	claimed, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken)
 	if err != nil {
 		t.Fatalf("claim: %v", err)
 	}
@@ -397,7 +386,7 @@ func TestHubClaimTunnelDoesNotPublish(t *testing.T) {
 	}
 
 	// The claim is exclusive even though nothing was published yet.
-	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, ""); err == nil {
+	if _, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken); err == nil {
 		t.Fatal("second claim should fail with unknown_session")
 	}
 
@@ -416,13 +405,13 @@ func TestHubClaimTunnelDoesNotPublish(t *testing.T) {
 // release the slot and close ready rather than stranding it until join timeout.
 func TestHubAbandonTunnelReleasesWaitingPhone(t *testing.T) {
 	cred, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
-	h := newHub([]HostCredential{cred}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred}, DefaultLimits(), nil)
 	_ = h.register("h1", nil, func() {})
 	p, err := h.beginJoin("h1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken, "")
+	claimed, err := h.claimTunnel(p.sessionID, "h1", p.tunnelToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +472,7 @@ func wsPair(t *testing.T) (server, client *websocket.Conn) {
 func TestHubReplacementDoesNotHoldLockOnStaleClose(t *testing.T) {
 	cred1, _ := ParseAllowFlag("h1:sixteen-chars-min-1")
 	cred2, _ := ParseAllowFlag("h2:sixteen-chars-min-2")
-	h := newHub([]HostCredential{cred1, cred2}, DefaultLimits(), false, nil)
+	h := newHub([]HostCredential{cred1, cred2}, DefaultLimits(), nil)
 	serverA, clientA := wsPair(t)
 	serverB, _ := wsPair(t)
 	serverC, _ := wsPair(t)
