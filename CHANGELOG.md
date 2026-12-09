@@ -49,6 +49,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - OpenCode 2.4.4 is now the version the OpenCode provider was checked against, by a new capture of its wire; 2.1.0
   stays the minimum. On 2.4.4 the daemon logs the engine's version instead of a drift warning. See
   [0255-MADR-re-pin-opencode-to-2.4.4.md](docs/decisions/0255-MADR-re-pin-opencode-to-2.4.4.md).
+- A gobble permission or question now waits until you answer it. Before, the daemon cancelled it after 120 seconds, and
+  gobble was told it was cancelled. `providers.gobble.permission_timeout_seconds` is no longer in the shipped configs or
+  the setup seed, and a value set in your file or in `MCREMOTE_PROVIDERS_GOBBLE_PERMISSION_TIMEOUT_SECONDS` is read as
+  `0`, with one warning at start naming the key: remove it. Every other provider keeps its timeout. See
+  [0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](docs/decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md)
+  (D18, AR5).
 
 ### Fixed
 

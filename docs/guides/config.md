@@ -120,7 +120,7 @@ through the provider sections.
 | `providers.gobble.always_approve` | `false` |
 | `providers.gobble.default_cwd` | *(empty — sessions start in the daemon user's home directory)* |
 | `providers.gobble.model` | *(empty — gobble's own default, `defaultProvider` and `defaultModel` in gobble's `settings.yaml`)*. Pin `<upstream>/<model>`, e.g. `opencode-zen/deepseek-v4.1-flash` |
-| `providers.gobble.permission_timeout_seconds` | `120` (`0` = wait forever). Also bounds how long a phone permission notification stays actionable (MADR 0101) |
+| `providers.gobble.permission_timeout_seconds` | *(not set)* — a gobble permission or question waits until it is answered, so there is no timeout and the key is not in the shipped configs. A value set in the file or the environment is read as `0`, with one warning at start naming the key; remove it ([0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](../decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md), AR5). A phone permission notification for gobble therefore stays actionable until the prompt is answered or cancelled (Stop, or gobble withdrawing the request) (MADR 0101) |
 | `providers.gobble.prewarm` | `false` — keep one spare `gobble acp` ready. Off so the first session pays the cold start (about half a second in the 0179 capture) instead of holding a process idle (MADR 0089 D5). Turn on from the phone or set `true` here |
 | `providers.gobble.turn_stall_notice_seconds` | `120` — notice when a running turn goes silent (`0` = off) |
 | `providers.gobble.fs_roots` | `[]` — has no effect: the daemon offers gobble no client files, and gobble reads and writes locally in the session's directory (MADR 0179 D2) |
@@ -475,7 +475,7 @@ All use the `MCREMOTE_` prefix. Nested YAML keys use underscores.
 | `MCREMOTE_PROVIDERS_GOBBLE_ALWAYS_APPROVE` | `providers.gobble.always_approve` | Auto-approve gobble tool requests |
 | `MCREMOTE_PROVIDERS_GOBBLE_DEFAULT_CWD` | `providers.gobble.default_cwd` | gobble fallback session CWD |
 | `MCREMOTE_PROVIDERS_GOBBLE_MODEL` | `providers.gobble.model` | gobble model (`<upstream>/<model>`) |
-| `MCREMOTE_PROVIDERS_GOBBLE_PERMISSION_TIMEOUT_SECONDS` | `providers.gobble.permission_timeout_seconds` | gobble permission timeout seconds |
+| `MCREMOTE_PROVIDERS_GOBBLE_PERMISSION_TIMEOUT_SECONDS` | `providers.gobble.permission_timeout_seconds` | gobble permission timeout seconds: read as 0, with a warning, when set (0257 AR5) |
 | `MCREMOTE_PROVIDERS_GOBBLE_PREWARM` | `providers.gobble.prewarm` | Keep a spare `gobble acp` ready |
 | `MCREMOTE_PROVIDERS_GOBBLE_TURN_STALL_NOTICE_SECONDS` | `providers.gobble.turn_stall_notice_seconds` | gobble turn stall notice threshold |
 | `MCREMOTE_PROVIDERS_GOBBLE_AUTH_METHOD_ID` | `providers.gobble.auth_method_id` | The upstream gobble's handshake authenticates |

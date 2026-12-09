@@ -602,3 +602,47 @@ Rows after this amendment: 128. Decided 119, two of them superseded and kept for
 | M17 | gobble-cli `acpserver/rules.go:52-53`; `acpserver/question.go:187`; `acpserver/grants.go:140` |
 | N8's guard | `internal/provider/gobble/gobble_test.go:384` |
 | M14's and L2's guards | `internal/provider/acpagent/elicitation_test.go:225`; `session_test.go:130`; `lifecycle_test.go:131`, `:222` |
+
+## Amendment B, 2026-12-08 (P0): X9 superseded, and L8's clock seam
+
+**Why.** P0's premise check (Amendment A, X9) found that gobble sends no diff before it asks. gobble's `session/request_permission`
+carries the call's title, its `rawInput` (the call's arguments) and `_meta.gobble`; the diff exists only in a finished call's
+`tool.Result` and goes out as content of the terminal `tool_call_update` (gobble-cli `acpserver/prompt.go:185-193` for the start,
+`:286-299` for the diff, `acpserver/question.go:172-178` for the ask, `tool/builtin/edit.go:77`; the same at the v0.12.0 tag; the
+0.12.0 fixture holds no permission to read, its `meta.json` says none was asked). The owner ruled on 2026-12-08, quoted exactly:
+**"Carry rawInput; show as details (Recommended)"**, and on L8's missing clock, **"Add a clock seam"**. X9 is superseded by the rows
+below; the state table above is annotated, not rewritten. The record stays `accepted`: both rulings are the owner's, and each row
+below is decided.
+
+### Rows
+
+| Row | Condition | Outcome | Test | Plant | Status |
+| --- | --- | --- | --- | --- | --- |
+| X9 | A Details view of the diff or raw input on the card | Superseded by RI1 to RI9. gobble's edit arguments (`rawInput`) hold the old and new text; the diff itself is not on the wire before the answer, and stays out of scope | none | none | superseded |
+| RI1 | A permission request whose ACP `toolCall.rawInput` is a JSON object, from an agent whose Spec opted in (RI8) | `permission_request` gains optional `raw_input`: the object's compact JSON text, agent-neutral (`acpagent` copies the request's own member; no hook, no provider named) | `TestPermissionRawInputCarried` (new, `acpagent`, a `vendor.a` Spec); `TestWireSchemaMatchesGoTypes` (extended) | `raw_input` dropped in `RequestPermission` | decided |
+| RI2 | `rawInput` whose compact text exceeds 16384 bytes | `raw_input` is the first 16384 bytes cut on a rune boundary, and `raw_input_cut` is true. The daemon enforces the bytes (it cuts); the schema's `maxLength` counts characters, so it bounds `raw_input` at 16384 characters, a ceiling no cut text exceeds (a character is at least one byte); `TestWireSchemaMatchesGoTypes` checks the member's bound. The cut text is shown as text, never parsed as JSON (a cut object is not valid JSON, and the phone does not try) | `TestPermissionRawInputCarried/oversize` (new: a 20000-byte object and a 6000-rune CJK string, each cut at or below 16384 bytes on a rune boundary, `raw_input_cut` true); `permission_card_test.dart` `details_cut` (the cut text drawn verbatim) | the cut removed; the bytes counted as characters (a CJK input accepted at 18000 bytes) | decided |
+| RI3 | `rawInput` that is not an object (a string, an array, a number) | Carried as its compact JSON text, the same member; the phone shows it as text | `…/non_object` (new) | a non-object dropped | decided |
+| RI4 | No `rawInput`, or JSON `null` | No `raw_input`; no Details toggle | `…/absent` (new); `permission_card_test.dart` `details_absent` | a toggle drawn with nothing behind it | decided |
+| RI5 | A permission card whose prompt has `raw_input` | A "Details" toggle, closed at open, which shows the text as plain text (never Markdown or links, U23), monospaced, scrolling, with the "cut" mark when `raw_input_cut` | `permission_card_test.dart` `details_toggle`, `details_cut` (new) | the details shown open at card open; the cut mark dropped | decided |
+| RI6 | *(restated by RI8)* An ACP agent that has not opted in (grok, opencode, any plain agent) sends `rawInput` | Its frames and history are unchanged: no `raw_input`, today's sheet, no Details; W8 stands unamended (byte-identical frames) | `TestCorpusMatchesProducers` (existing, unchanged); `prompt_cards_gate_test.dart` `no_details_in_sheet` (new) | `raw_input` emitted for every agent | decided |
+| RI7 | A notification, a signed receipt and `question_request` | None carries `raw_input` (the receipt attests the option, R8; a notification holds the title) | `TestReceiptOmitsRawInput` (new, `internal/session`); `prompt_notification_test.dart` (extended) | `raw_input` put in the Statement | decided |
+| AL8 | L8 needs a clock moved 24 hours and `acpagent` has none (`time.NewTimer` at `session.go:2754` and `extensions.go:154`) | `acpagent.Config` gains an optional `NewTimer func(time.Duration) Timer` (`Timer{C, Stop}`), defaulting to `time.NewTimer`; both ask waits arm their timer through it; no product code sets it | `TestGobblePromptWaitsWithoutTimeout` (a fake clock moved 24 h, with its 120 s control); `TestConfigNewTimerArmsTheAsksTimer` (new, `acpagent`) | the seam ignored, `time.NewTimer` called directly | decided |
+| RI8 | Which agents carry `raw_input`. Owner, 2026-12-08, quoted exactly: **"Only agents that opt in (Recommended)"** | `raw_input` is carried only when the agent's Spec sets a neutral flag (`Spec.CarryRawInput`; gobble's Spec sets it); every other agent's frames and history are unchanged, which keeps `acpagent`'s rule that no raw `rawInput` JSON enters the event stream beyond the 120-character `in:` summary (`session.go:3125-3166`) and the audit's exclusion (`:2578-2581`) for them | `TestPermissionRawInputOnlyWhenOptedIn` (new, `acpagent`: a `vendor.a` Spec with the flag carries it, one without does not); `TestCorpusMatchesProducers` (the non-gobble corpora unchanged); `TestGobbleCarriesRawInput` (new, `gobble`) | the flag ignored (every agent carries it); the flag not set by gobble | decided |
+| RI9 | Where `raw_input` lives. Owner, 2026-12-08, quoted exactly: **"Live only, never stored (Recommended)"** | `raw_input` is on the live `permission_request` event and in `session.pending_asks` only; it is stripped from the stored anchor (the daemon's `history.json`) and from the phone's transcript cache, and is absent on replay and after a cold start. A prompt still pending after a reconnect gets it from `session.pending_asks`; one answered or withdrawn has none to show | `TestStoredPermissionRequestHoldsNoRawInput` (new, `internal/session`: the event in `history.json` and in a replay has none, `pending_asks` has it); `transcript_cache_test.dart` `no_raw_input_stored` (new: the cache holds none); `permission_card_test.dart` `details_after_replay_absent` | the member persisted | decided |
+| A7 | The Details toggle for a screen reader and a large text scale | The toggle has a label ("Details") and an expanded state (`Semantics.expanded`); its text is readable by a screen reader and follows the text scale (2.0 scrolls, never clips); its tap target is at least 48 by 48 dp | `prompt_card_a11y_test.dart` `details` (new: semantics label and expanded state, text at scale 2.0, tap target) | the toggle unlabelled, the text clipped at scale 2.0 | decided |
+
+Rows annotated in place: X9 (superseded), L8 (its clock is AL8's), RI1, RI2 and RI6 (restated by RI8 and RI9, in this amendment). W8 stands. Rows after
+this amendment: 139. Decided 130, two of them superseded and kept for history (T2, W7); X9 superseded; out of scope 8 (X1 to X8); open 0.
+
+### Which case is missing? (on this amendment's changes only)
+
+Found and added: the other agents' frames (RI6), the notification and receipt (RI7), absent and null (RI4). Checked and held: a
+secret inside `rawInput` (the phone is the owner's own device and history is the owner's; the bound and RI7 are the controls; the
+phone only renders it); a minion's ask (its `rawInput` is the same ACP member); a re-ask (a new request carries its own `rawInput`).
+
+### Further evidence
+
+| Claim | Source |
+| --- | --- |
+| X9's premise fails | gobble-cli `acpserver/prompt.go:185-193`, `:286-299`; `acpserver/question.go:172-178`; `tool/builtin/edit.go:77`, `write.go:37`; `internal/provider/gobble/testdata/wire/0.12.0/meta.json` ("no permission was asked") |
+| AL8 | `internal/provider/acpagent/session.go:2753-2757`; `internal/provider/acpagent/extensions.go:153-157` |

@@ -902,6 +902,7 @@ the full defaults table and env map.
 | `auth` | `require_device_token`, `require_client_key`, `allowed_origins` |
 | `pair` | `advertise_host` |
 | `providers.fake` | `enabled` |
+| `providers.gobble` | `enabled`, `bin`, `args`, `always_approve`, `default_cwd`, `model`, `prewarm`, `turn_stall_notice_seconds`, `fs_roots`, `auth_method_id`, `mcp_servers`; no `permission_timeout_seconds`: a gobble prompt waits until it is answered, and a value set is read as `0` with a warning |
 | `providers.grok` | `enabled`, `bin`, `args`, `always_approve`, `default_cwd`, `model`, `reasoning_effort`, `permission_mode`, `no_subagents`, `disable_web_search`, `sandbox`, `permission_timeout_seconds`, `prewarm`, `turn_stall_notice_seconds`, `stream_coalesce_ms`, `fs_roots`, `auth_method_id`, `mcp_servers` |
 | `providers.opencode` | `enabled`, `bin`, `args`, `always_approve`, `default_cwd`, `model`, `permission_timeout_seconds`, `prewarm`, `turn_stall_notice_seconds`, `fs_roots`, `auth_method_id`, `mcp_servers`, `allow_remote_shell` |
 | `providers.codex` | `enabled`, `bin`, `always_approve`, `default_cwd`, `model`, `permission_timeout_seconds` (default `900`), `prewarm`, `turn_stall_notice_seconds`, `stream_coalesce_ms`, `approval_policy`, `sandbox_mode`, `allow_full_access`, `sandbox_broken_policy`, `transport`, `listen_address`, `ws_auth_mode`, `reconnect_attempts`, `environments`, `standalone_processes_enabled`, `standalone_process_env_allowlist` |

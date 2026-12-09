@@ -1659,3 +1659,5 @@ missing-case review added OPEN-8 to OPEN-15 there.)*
   `docs/decisions/0076-MADR-auth-error-kinds-and-doc-drift.md`.
 * gobble-cli: `docs/decisions/0051-MADR-sign-in-through-acp-elicitation-on-the-sdk-auth-contract.md`,
   `docs/decisions/0052-MADR-finish-the-chatgpt-plan-sign-in-on-the-sdk-engine.md`.
+
+Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md shares the gobble Spec, `acpagent/elicitation.go` and the schema with this record (its R3: whichever phase lands second re-grounds the other's lines). Its P2 waits for this record's P6 (its G8) and then raises `SchemaRev` too (its R10).

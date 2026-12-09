@@ -65,6 +65,11 @@ type Config struct {
 	// as cancelled. Zero disables the timeout (wait indefinitely). Prevents a
 	// missed notification from hanging the agent forever.
 	PermissionTimeout time.Duration
+	// NewTimer starts the timer a permission or question wait arms when
+	// PermissionTimeout is above zero. Nil uses time.NewTimer. It is a seam for
+	// tests that move a clock (MADR 0257, P1 amendment, L8); no product code
+	// sets it.
+	NewTimer func(time.Duration) Timer
 	// Prewarm keeps one spare initialized agent process ready (see package
 	// doc above). The daemon must call Provider.EnsureWarm to arm it.
 	Prewarm bool
@@ -111,6 +116,21 @@ type Config struct {
 	// the static list was when the agent cannot answer. Nil keeps none
 	// (MADR 0235 D1).
 	SavedCatalogs *saved.Store
+}
+
+// Timer is a started timer: C delivers the expiry, Stop disarms it.
+type Timer struct {
+	C    <-chan time.Time
+	Stop func() bool
+}
+
+// timer starts a timer of d through c.NewTimer, or time.NewTimer.
+func (c Config) timer(d time.Duration) Timer {
+	if c.NewTimer != nil {
+		return c.NewTimer(d)
+	}
+	t := time.NewTimer(d)
+	return Timer{C: t.C, Stop: t.Stop}
 }
 
 // StreamCoalesceWindow reports the streaming-text coalescing window, defaulting

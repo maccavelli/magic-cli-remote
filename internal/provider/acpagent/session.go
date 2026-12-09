@@ -2751,7 +2751,7 @@ func (s *session) awaitDecision(ctx context.Context, permID string, req event.Ev
 	// channel nil, which blocks in select — i.e. waits indefinitely as before.
 	var timeout <-chan time.Time
 	if s.cfg.PermissionTimeout > 0 {
-		t := time.NewTimer(s.cfg.PermissionTimeout)
+		t := s.cfg.timer(s.cfg.PermissionTimeout)
 		defer t.Stop()
 		timeout = t.C
 	}

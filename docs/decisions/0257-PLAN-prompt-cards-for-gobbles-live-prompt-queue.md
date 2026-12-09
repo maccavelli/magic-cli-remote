@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: in-progress
 date: 2026-12-08
 associated-madr: "0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md"
 ---
@@ -332,6 +332,123 @@ that phase's commit and P3's. P4's live runs use that release.
 Every decided row of the MADR's state table and of its Amendment A in exactly one phase (the row map, as annotated);
 X1 to X9 none.
 
+## Amendment B, 2026-12-08 (P0 deviations ruled by the owner)
+
+**Why.** The MADR's Amendment B: X9's premise failed, and L8's fake clock had no seam. The owner ruled "Carry rawInput; show as
+details (Recommended)" and "Add a clock seam". Steps above are annotated, not rewritten.
+
+### P1, amended (file list)
+
+**Files.** Also `internal/provider/acpagent/config.go` (`Config.NewTimer`, `Timer`, `Config.timer`), `session.go` (`awaitDecision`'s
+timer, `:2754`) and `extensions.go` (`awaitQuestion`'s timer, `:154`), and a new `internal/provider/acpagent/timer_test.go`.
+
+| Row | Test | Red at the base because | Plant |
+| --- | --- | --- | --- |
+| AL8 | `TestConfigNewTimerArmsTheAsksTimer` (`acpagent`: a fake timer armed with the configured timeout for a permission and for a form; fired, each resolves cancelled with `timed_out`; with timeout 0 no timer is armed) | `Config` has no `NewTimer` | the ask waits call `time.NewTimer` directly |
+| L8 | `TestGobblePromptWaitsWithoutTimeout` on the seam: gobble's default config, a permission and a form pending, a fake clock moved 24 h, both still pending and answerable, no `timed_out`; a 120 s control on the same clock times out | there is no clock to move | a 120 s timer armed in the gobble config |
+
+The seam is an enabler, not a behaviour change: it was added before its test, with every existing `acpagent` test as its guard.
+
+### P2, amended (file list and tests)
+
+**Files.** Also `internal/event/event.go`, `internal/protocol`, the schema and `apps/mobile`'s generated reader: `permission_request`
+gains `raw_input` (at most 16384 bytes) and `raw_input_cut`; `internal/provider/acpagent/session.go`'s `RequestPermission` copies
+the request's `toolCall.rawInput` as compact JSON text, cut on a rune boundary.
+
+| Row | Test | Red at the base because | Plant |
+| --- | --- | --- | --- |
+| RI1 to RI4 | `TestPermissionRawInputCarried`, `…/oversize`, `…/non_object`, `…/absent`; `TestWireSchemaMatchesGoTypes` | new | `raw_input` dropped; the cut removed; a non-object dropped |
+| RI2 | `…/oversize` counts bytes (a 20000-byte object, a 6000-rune CJK string); the schema bound is characters, the daemon's cut is bytes | new | the bytes counted as characters |
+| RI6, RI8 | `TestPermissionRawInputOnlyWhenOptedIn`; `TestGobbleCarriesRawInput`; `TestCorpusMatchesProducers` (the non-gobble corpora unchanged) | new; a guard | the opt-in flag ignored; gobble not setting it |
+| RI7 | `TestReceiptOmitsRawInput` (`internal/session`) | new | `raw_input` put in the Statement |
+| RI9 (daemon) | `TestStoredPermissionRequestHoldsNoRawInput` (`internal/session`: `history.json` and replay hold none; `pending_asks` has it) | new | the member persisted |
+
+### P3, amended (tests)
+
+| Row | Test | Red at the base because | Plant |
+| --- | --- | --- | --- |
+| RI4, RI5 | `permission_card_test.dart` `details_absent`, `details_toggle`, `details_cut` | new | the toggle drawn with nothing behind it; open at card open; the cut mark dropped |
+| RI6 | `prompt_cards_gate_test.dart` `no_details_in_sheet` | new | the Details drawn in today's sheet |
+| RI7 | `prompt_notification_test.dart` (extended) | new | `raw_input` in a notification |
+| RI9 (phone) | `transcript_cache_test.dart` `no_raw_input_stored`; `permission_card_test.dart` `details_after_replay_absent` | new | the member cached |
+| A7 | `prompt_card_a11y_test.dart` `details` (label, expanded state, text scale 2.0, 48 dp target) | new | the toggle unlabelled; the text clipped |
+
+### Row map, amended
+
+P1 also holds AL8 and L8; P2 holds X9's successors RI1 to RI4, RI6 and RI8 (daemon), RI7 (daemon), RI9 (daemon) and AL8's guard; P3 holds RI4 to RI6
+(phone), RI7 (phone), RI9 (phone) and A7; X9 none (superseded). The Amendment B rows RI8, RI9 and A7 were ruled or fixed on 2026-12-08 after P1's build; P1 is
+unaffected. Exit, restated: X1 to X8 none.
+
 ## Execution record
 
-Nothing executed. The pair is `proposed`.
+### P0 (2026-12-08)
+
+* **Re-ground at `00f47197`** (the MADR cited `eaeb0d65`; `git diff eaeb0d65 00f47197` over the Go files the MADR cites). No Go
+  file the MADR cites changed: `acpagent`, `event`, `ws`, `session`, `gobble`, `internal/protocol/messages.go` and the mobile `lib`
+  files are as cited, so every cited line number holds, including P1's (`section.go:26`, `defaults_mcremote.yaml:73`).
+  Moved: `go.mod` (0246 P1 added `go-llmprovider-sdk/authcontract v0.1.0` at `:13`): `acpext v0.6.0` is now `:16` (was `:15`);
+  `acp-go-sdk2 v1.38.0` stays `:11`. The schema grew by 502 lines: `variant.permission_request` `:6825` (was `:6332`),
+  `variant.permission_resolved` `:6876` (`:6383`), `variant.question_request` `:6961` (`:6468`), `variant.question_resolved` `:7012`
+  (`:6519`), `$id` `:7734` (`:7241`). No decision changes.
+* **Step 3, acpext's golden frames (G1).** Not read: G1 is unmet (acpext is at `v0.6.0`, the queue's tag is not out), so the D9
+  shape question stays P2's entry check.
+* **X9's premise check (P0 amended): failed.** The 0.12.0 fixture holds no permission (`meta.json`: "no permission was asked"); gobble's
+  source shows it sends no diff before it asks (the diff is built from `tool.Result.Diffs` after the call ran). Reported to the
+  owner as a missing row; ruled "Carry rawInput; show as details (Recommended)"; recorded as the MADR's Amendment B and this
+  amendment's rows RI1 to RI7. L8's clock: ruled "Add a clock seam"; row AL8.
+* **Pointer notes** added to `0179`, `0246` and `0251` (records only).
+* This PLAN is `in-progress`.
+
+### P1 (2026-12-08), pass 1
+
+* **Built.** `internal/provider/gobble/section.go` (default 0; `Validate` reads any value as 0 and keeps it; `New` writes one
+  warning naming the key and this record); `internal/provider/acpagent` `config.go`, `session.go`, `extensions.go` (the AL8
+  seam, added before its test, with the whole package as its guard); the key left out of the seed and the three example
+  configs; docs: `docs/guides/config.md` (the gobble row and the environment table), `README.md` (a `providers.gobble` row in
+  the key list, which had none), `CHANGELOG.md`. Architecture and the mobile guide name no gobble timeout.
+* **Red at the base plus the AL8 seam** (the gobble tests cannot compile at `00f47197`: `Config.NewTimer` is new; saved:
+  `0257p1/red-gobble.txt`, `red-seed.txt`): `TestGobbleDefaultWaitsForever` "default
+  permission_timeout_seconds = 120, want 0"; `TestGobbleTimeoutReadAsZeroWithOneWarning` file, environment, file_and_environment
+  and absent "the loaded value = 120/300, want 0" (zero_in_file passes: a guard); `TestGobblePromptWaitsWithoutTimeout/default_config`
+  "2 timers armed for gobble's asks, want none" with both asks cancelled at 2m0s; `TestSeedHasNoGobbleTimeout` four files
+  "providers.gobble.permission_timeout_seconds = 120". The L8 control passes at the base, as it should. `TestConfigNewTimerArmsTheAsksTimer`
+  could not be red first: its seam is its enabler (above).
+* **Plants** (go-shared `plant.py` at `e4deec5`, through `run-heavy`; failure lines are tagged with their rows): `default-120` (T1) caught;
+  `value-honoured` (AR5) caught; `warning-twice` (AR5) caught, "2 warnings about the key, want 1"; `key-back-in-seed` (AR5) caught;
+  `timer-armed-in-gobble-config` (L8) caught, "after 24 h: notice ... question timed out after 2m0s"; `seam-bypassed` (AL8) caught,
+  "0 timers armed, want 1". 6 run, 6 caught (five in the first run; the sixth, after its test's own failure line was tagged, in a second).
+* **Variations from the rows as written.** L8 uses the seam's fake clock, as amended. AR5's "a warning per session" is planted as a second
+  warning at provider build, since the warning is written once when the provider is built, not per session.
+* **Fast checks.** `go vet` and `gofmt -l` clean; `go test -count=1` over `gobble`, `acpagent`, `cli/service`, `registered`, `config`, `grok`,
+  `opencode`, `kilo` and `codex` pass; `make check-records` (`python3 scripts/check_records.py --check-all`) exit 0; markdownlint 0.24.0
+  over the two 0257 records, and over README, CHANGELOG and config.md: 0 issues. Not run, by instruction: E1 to E4 (the three full
+  gates and Flutter). Nothing is staged.
+
+### P1 (2026-12-08), pass 2 (code review: pass with notes, no Critical or Important)
+
+* **Records first.** MADR Amendment B gained RI8 and RI9 (the owner's rulings, "Only agents that opt in (Recommended)" and "Live only,
+  never stored (Recommended)") and A7, and restated RI1, RI2 and RI6 (W8 stands unamended); this PLAN's P2 and P3 amended tables carry their
+  tests. They are P2 and P3 rows: P1's code is unaffected.
+* **Review notes, all five taken.** (1) The L8 control now waits for both the permission's and the form's timed-out resolution
+  (`question_resolved` with `TimedOut`). (2) `TestConfigNewTimerArmsTheAsksTimer` asserts each wait stops its timer exactly once.
+  (3) `askBoth`'s doc comment named `waitStart`. (4) The red-at-base bullet above now says "base plus the AL8 seam". (5) `config.md`
+  said a notification stays actionable "until the turn ends"; a turn cannot end while an ask holds the agent, and Magic cancels an ask only
+  on Stop (`internal/provider/acpagent/session.go:1256-1289`) or when the agent ends its request's context (the `ctx.Done` case,
+  `:2775`), so it now says "until the prompt is answered or cancelled (Stop, or gobble withdrawing the request)".
+* **Plants, pass 2** (`run-heavy`, `plant.py` at `e4deec5`): `seam-bypassed` (AL8) caught again with the stop assertion in
+  place, "0 timers armed, want 1"; `timer-never-stopped` (AL8, `defer t.Stop()` replaced in both ask waits) caught, "the permission wait
+  stopped its timer 0 times, want 1"; `control-form-not-timed-out` (L8, the form wait's timer set to 48 h) caught, "timed out resolutions
+  map[permission_resolved:true] ... want the permission's and the form's". 3 run, 3 caught. The six pass-1 plants stand: their edits and their
+  tests' failure lines are unchanged.
+* **Checks.** Touched tests pass under `-race`; `go vet` clean; `make pre-add-check` over the eight Go files: gofmt, golangci-lint and
+  govulncheck clean. Records and markdownlint results are in the hand-back. E1 to E4 not run; nothing staged.
+
+#### P1 review and gates, 2026-12-08
+
+* **Review.** The coordinator's code review of P0 and P1 passed with four Minor notes, all taken in pass 2. A changes-only check of
+  Amendment B found two missing rows, ruled by the owner as RI8 and RI9, plus A7 and the RI2 wording, all recorded before P2.
+* **Full gates (exit codes, on the pass-2 tree).** `make pre-add-check` 0 on the macOS host through `run-heavy` (1121 files clean);
+  `make preflight` 0 through `run-heavy` ("preflight passed"); `go test -race -count=1 ./...` 0 on the Linux host through
+  `run-on-host --need linux --race`; `make ci-windows` 0 on the Windows host through `run-on-host --need windows`. The build ran on a
+  mainstream model at medium effort, the reviews on the review agent and a strongest-tier record reviewer, the gates on a lightweight
+  model; the coordinator read each gate's exit status and tail before committing.

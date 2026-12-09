@@ -1773,3 +1773,5 @@ files there are gobble-cli's own pair, written on the owner's word (Q4, 2026-11-
   R11: the phone's gobble device sign-in and key write read gobble's `method` and `step` lines (gobble `v0.7.0` and
   later), tested from a captured gobble `0.12.0` fixture; the PLAN's P8 builds it after the 0217 pin commit. F3, D3,
   D12 item 8, A9.3, the Consequences and "What gobble keeps" carry dated notes in place (P8 step 0).
+
+Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md is the first part of D15's native surface. Its rows R4 and N9 apply D13's acpext bump and recapture to the prompt-queue members, and extend D12 item 9's strict decode to `_meta.gobble.prompt`; R5 applies D14 gate 3.

@@ -2,6 +2,7 @@ package gobble
 
 import (
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -15,15 +16,24 @@ import (
 // account; the daemon passes it no --set and no GOBBLE_* variable (D1).
 type Section struct {
 	config.ACPProviderConfig `mapstructure:",squash"`
+
+	// ignoredTimeout is the permission_timeout_seconds the operator set, which
+	// gobble does not honour: Validate reads it as 0 and keeps it for the
+	// warning New writes (MADR 0257 AR5).
+	ignoredTimeout int
 }
+
+// timeoutRecord names the record that decides gobble's prompts wait for ever.
+const timeoutRecord = "0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md"
 
 // defaultSection is providers.gobble holding its defaults.
 func defaultSection() *Section {
 	return &Section{ACPProviderConfig: config.ACPProviderConfig{AgentCommon: config.AgentCommon{
-		Enabled:                  true,
-		Bin:                      binName,
-		AlwaysApprove:            false,
-		PermissionTimeoutSeconds: 120,
+		Enabled:       true,
+		Bin:           binName,
+		AlwaysApprove: false,
+		// gobble's prompts wait until they are answered (MADR 0257 D18, AR5).
+		PermissionTimeoutSeconds: 0,
 		// Off (MADR 0089 D5): the first session pays the cold start.
 		Prewarm:                false,
 		TurnStallNoticeSeconds: 120,
@@ -32,7 +42,15 @@ func defaultSection() *Section {
 
 // Validate checks providers.gobble. auth_method_id, when set, must be one of
 // gobble's agent auth methods, the ids acpext.AuthProviders names (D4).
+//
+// permission_timeout_seconds is accepted and read as 0, whatever its value: a
+// gobble prompt waits until it is answered (MADR 0257 AR5). A value that was
+// set is kept for New's one warning.
 func (s *Section) Validate() error {
+	if s.PermissionTimeoutSeconds != 0 {
+		s.ignoredTimeout = s.PermissionTimeoutSeconds
+		s.PermissionTimeoutSeconds = 0
+	}
 	if err := s.ValidateAgent(string(provider.IDGobble)); err != nil {
 		return err
 	}
@@ -70,6 +88,11 @@ func Descriptor() provider.Descriptor {
 			}
 			cfg := sec.providerConfig()
 			cfg.SavedCatalogs = b.SavedCatalogs
+			if sec.ignoredTimeout != 0 && b.Log != nil {
+				b.Log.Warn("providers.gobble.permission_timeout_seconds is ignored: a gobble prompt waits until it is answered; remove the key",
+					slog.String("key", "providers.gobble.permission_timeout_seconds"),
+					slog.Int("value", sec.ignoredTimeout), slog.String("record", timeoutRecord))
+			}
 			return New(cfg, b.Log)
 		},
 	}

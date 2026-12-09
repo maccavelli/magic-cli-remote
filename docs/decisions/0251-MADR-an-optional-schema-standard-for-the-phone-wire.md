@@ -2571,3 +2571,5 @@ rulings, 2026-12-06, quoted exactly:
 | VM12 | *(amended, AD137)* a `pair.claim` payload with a wrong type in a field other than `wire`, and `wire` wrong or not, in either key order; and a `wire` key in another case | `bad_payload` and no strike for the first; `"WIRE":5` and `"Wire":5` are a `version_mismatch` naming the phone, no strike | `TestVersionMismatchRefused` (the VM12 cases, and `"WIRE":5`, `"Wire":5`) | today's single decode; delete the exact key `wire` only |
 
 Rows now: 244 live (243, plus W41; VM11 and VM12 amended in place), by `scripts/count_record_rows.py`. Open: none.
+
+Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md adds optional members to `permission_request`, `question_request`, `permission.respond` and the resolved events, builds after this record's PLAN is complete (its AR4, G5), raises `SchemaRev` in its P2 (R10, superseding its W7), and ships in the release of this record's last schema-changing phase (its AR6, G7).

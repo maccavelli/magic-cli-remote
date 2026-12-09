@@ -151,7 +151,7 @@ func (s *session) awaitQuestion(ctx context.Context, qID string, req event.Event
 
 	var timeout <-chan time.Time
 	if s.cfg.PermissionTimeout > 0 {
-		t := time.NewTimer(s.cfg.PermissionTimeout)
+		t := s.cfg.timer(s.cfg.PermissionTimeout)
 		defer t.Stop()
 		timeout = t.C
 	}

@@ -101,9 +101,9 @@ providers:
     # gobble's own default
     # (defaultProvider and defaultModel in gobble's settings.yaml).
     model: ""
-    # How long a permission request waits for the phone, in seconds, before
-    # gobble is told it was cancelled. 0 = wait forever.
-    permission_timeout_seconds: 120
+    # permission_timeout_seconds is not a gobble key: a gobble prompt waits
+    # until it is answered (MADR 0257). A value set here is read as 0, with a
+    # warning.
     # true keeps one spare initialized gobble ready, so a session skips the
     # cold start (MADR 0089 D5). The phone can turn it on and off too.
     prewarm: false
