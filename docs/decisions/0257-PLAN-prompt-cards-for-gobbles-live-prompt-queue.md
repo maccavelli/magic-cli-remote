@@ -452,3 +452,32 @@ unaffected. Exit, restated: X1 to X8 none.
   `run-on-host --need linux --race`; `make ci-windows` 0 on the Windows host through `run-on-host --need windows`. The build ran on a
   mainstream model at medium effort, the reviews on the review agent and a strongest-tier record reviewer, the gates on a lightweight
   model; the coordinator read each gate's exit status and tail before committing.
+
+### P1 (2026-12-08), pass 3: deviation, CI red on master at `5a707cd7`
+
+**Found.** CI failed in `TestGobblePromptWaitsWithoutTimeout`, and the same two tests passed on the builder's host in passes 1 and 2.
+Linux, "Test (race, all packages)": `control_120s_times_out`, `prompt_wait_test.go:150`, "timed out resolutions map[permission_resolved:true] within 5s, want
+the permission's and the form's". macOS, "Test (race, darwin, cgo-free)": `default_config`, `prompt_wait_test.go:99`, "acptest: no question_request event
+within 5s". Both are the test's, not the product's. Pre-existing: no; they are P1's own tests, passing here under load-free runs.
+
+**Diagnosis.** Two races in the test, one per failure. (1) `askBoth` waited with `acptest.Next(permission)` and then `acptest.Next(question)`
+(`prompt_wait_test.go:98-99` before the fix). The two requests are handled on separate goroutines, so their events reach the stream in either
+order, and `Next` discards every event it is not looking for: with the form's request first, the second wait never sees it. (2) A wait emits its
+request and then arms its timer (`internal/provider/acpagent/session.go:2752-2757`, `extensions.go:150-157`), so a test that moves the fake clock
+when it sees the request can move it before the form's timer exists; the timer is then armed at now+120 s and never fires. The 5 s of
+`acptest.Next` and of the control's own deadline turned each into a failure after five wall-clock seconds.
+
+**Owner's ruling**, quoted exactly: **"Make the test deterministic (Recommended)"**. Resolution, in `internal/provider/gobble/prompt_wait_test.go` only:
+`collect` reads the event stream once and keeps every event until each wanted type has been seen, so arrival order does not matter; the
+fake clock counts a timer's deadline from the start of the test, so a timer armed after the clock has passed it fires at once, whichever of
+"arm" and "advance" comes first; the default case answers both asks after moving the clock, and checks the settled state after the answers
+reached the agent (no timer armed, no notice, no cancelled or timed-out resolution), with no sleep; every wait is bounded by the test binary's own
+deadline (`t.Deadline()`, ten seconds short of it, ten minutes with none), not a fixed five seconds. `acptest.AnswerTo`'s own 5 s budget still
+bounds the agent receiving an answer that was already sent (`internal/provider/acpagent/acptest`, not in this pass's scope).
+
+**Proof.** `GOMAXPROCS=2 go test -race -count=50 -run TestGobblePromptWaitsWithoutTimeout ./internal/provider/gobble/`: on the Linux host through
+`run-on-host --need linux --race`, `ok`, status 0; on the Mac through `run-heavy`, `ok`, status 0. Plants re-run (5 run, 5 caught): L8
+`timer-armed-in-gobble-config` (caught in `default_config`, "answering the form after 24 h: unknown or expired question"), T1 `default-120`,
+AL8 `seam-bypassed`, AL8 `timer-never-stopped`, and L8 `control-form-not-timed-out` (caught by the control's wait for the form's timed-out
+resolution). `gofmt`, `go vet` and `make pre-add-check` over the file: clean. The earlier failing form was not reproduced here before the fix; the
+diagnosis rests on the two code paths above and on CI's two failure lines. Not run, by instruction: E1 to E4. Nothing is staged.
