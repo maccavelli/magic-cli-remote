@@ -503,6 +503,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0256 | PLAN | Implement sending a directed release only to its target | [0256-PLAN-send-a-directed-release-only-to-its-target.md](decisions/0256-PLAN-send-a-directed-release-only-to-its-target.md) |
 | 0257 | MADR | Prompt cards on the phone for gobble's live prompt queue, carried agent-neutrally | [0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md) |
 | 0257 | PLAN | Implement prompt cards on the phone for gobble's live prompt queue | [0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md) |
+| 0258 | MADR | Move this repository to Go 1.27.5 and the x modules it needs | [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
+| 0258 | PLAN | Implement moving this repository to Go 1.27.5 and the x modules it needs | [0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…
