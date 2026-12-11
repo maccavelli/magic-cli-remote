@@ -14,6 +14,7 @@ import 'package:magic_cli_remote/data/chat/transcript_reducer.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
 import 'package:magic_cli_remote/data/protocol/wire_frames.dart';
 import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
+import 'package:magic_cli_remote/data/protocol/wire_state.dart';
 
 import 'support/wire_dump.dart';
 
@@ -59,6 +60,20 @@ void main() {
         dumpTranscript(hand),
         reason: '[D2] $name',
       );
+    });
+  }
+
+  // Row K2: the Dart fold of every case is byte-identical to the state.json
+  // the Go fold wrote (internal/wire TestCorpusFold). A case whose events carry
+  // plan_removed also checks row S8.
+  for (final c in cases) {
+    final name = c.uri.pathSegments.reversed.skip(1).first;
+    test('[K2,S8] $name: the fold equals state.json byte for byte', () {
+      final lines = File(
+        '${c.path}/events.jsonl',
+      ).readAsLinesSync().where((l) => l.isNotEmpty);
+      final want = File('${c.path}/state.json').readAsStringSync();
+      expect('${wireFoldLines(lines).doc()}\n', want, reason: '[K2,S8] $name');
     });
   }
 

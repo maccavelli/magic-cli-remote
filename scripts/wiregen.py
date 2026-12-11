@@ -41,6 +41,7 @@ MIN_PYTHON = (3, 12)
 SCHEMA = "schema/mcremote-wire.schema.json"
 GO_SEMANTICS = "internal/event/semantics_gen.go"
 GO_VALIDATE = "internal/wire/validate_gen.go"
+GO_FOLD = "internal/wire/fold_gen.go"
 PUBSPEC = "apps/mobile/pubspec.yaml"
 CORPUS = "testdata/wire-corpus"
 
@@ -125,7 +126,7 @@ def validate(schema: dict) -> list:
         path = f"$defs/{name}"
         _node(schema, node, path, errs)
         if name.startswith("variant."):
-            _variant(node, name[len("variant."):], path, errs)
+            _variant(schema, node, name[len("variant."):], path, errs)
         _order(node, name, path, errs)
     for keyword in ENVELOPE_MAPS:
         envelope_map(defs, keyword, errs)
@@ -213,7 +214,26 @@ def type_const(node) -> "str | None":
     return const if isinstance(const, str) else None
 
 
-def _variant(node: dict, typ: str, path: str, errs: list) -> None:
+def _op_when(schema: dict, node: dict, path: str, errs: list) -> None:
+    """Row S8 (AD27): x-mcr-op-when maps a boolean property of the variant to the op that applies when it is true."""
+    when = node["x-mcr-op-when"]
+    if not isinstance(when, dict) or not when:
+        errs.append(f"{path}: x-mcr-op-when must be a map from a boolean property to an op")
+        return
+    props = node.get("properties") if isinstance(node.get("properties"), dict) else {}
+    for field in sorted(when):
+        op = when[field]
+        if op not in OPS:
+            errs.append(f"{path}: x-mcr-op-when {field} must be one of {', '.join(OPS)}")
+        elif op == node.get("x-mcr-op"):
+            errs.append(f"{path}: x-mcr-op-when {field} names the type's own op")
+        prop = props.get(field)
+        target = resolve(schema, prop["$ref"]) if isinstance(prop, dict) and "$ref" in prop else prop
+        if not isinstance(target, dict) or target.get("type") != "boolean":
+            errs.append(f"{path}: x-mcr-op-when {field} must name a boolean property of the variant")
+
+
+def _variant(schema: dict, node: dict, typ: str, path: str, errs: list) -> None:
     if not isinstance(node, dict):
         return
     desc = node.get("description")
@@ -227,6 +247,8 @@ def _variant(node: dict, typ: str, path: str, errs: list) -> None:
         errs.append(f"{path}: x-mcr-op must be one of {', '.join(OPS)}")
     if "x-mcr-key" in node and not isinstance(node["x-mcr-key"], str):
         errs.append(f"{path}: x-mcr-key must be a string")
+    if "x-mcr-op-when" in node:
+        _op_when(schema, node, path, errs)
     if "x-mcr-batch" in node and not isinstance(node["x-mcr-batch"], bool):
         errs.append(f"{path}: x-mcr-batch must be true or false")
     const = type_const(node)
@@ -338,6 +360,8 @@ def go_semantics(schema: dict) -> str:
         "",
         "package event",
         "",
+        'import "slices"',
+        "",
         "// typeSemantics is one event type's delivery, retention class, merge op and",
         "// key, from its variant in the schema",
         "// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD4).",
@@ -346,6 +370,13 @@ def go_semantics(schema: dict) -> str:
         "class Class",
         "op string",
         "key string",
+        "opWhen []OpWhen",
+        "}",
+        "",
+        "// OpWhen is one conditional op (x-mcr-op-when): while the boolean field is true,",
+        "// the event folds as Op instead of the type's own op (row S8).",
+        "type OpWhen struct {",
+        "Field, Op string",
         "}",
         "",
         "// semantics holds every event type's semantics. A type it does not hold is",
@@ -365,6 +396,9 @@ def go_semantics(schema: dict) -> str:
         fields.append(f"op: {json.dumps(v['x-mcr-op'])}")
         if v.get("x-mcr-key"):
             fields.append(f"key: {json.dumps(v['x-mcr-key'])}")
+        if v.get("x-mcr-op-when"):
+            whens = ", ".join(f"{{{json.dumps(f)}, {json.dumps(o)}}}" for f, o in sorted(v["x-mcr-op-when"].items()))
+            fields.append(f"opWhen: []OpWhen{{{whens}}}")
         lines.append(f"\t{json.dumps(typ)}: {{{', '.join(fields)}}},")
     lines += [
         "}",
@@ -374,6 +408,12 @@ def go_semantics(schema: dict) -> str:
         "func OpOf(t Type) (op, key string) {",
         "s := semantics[t]",
         "return s.op, s.key",
+        "}",
+        "",
+        "// OpWhenOf returns an event type's conditional ops (x-mcr-op-when), sorted by field:",
+        "// nil for a type with none.",
+        "func OpWhenOf(t Type) []OpWhen {",
+        "return slices.Clone(semantics[t].opWhen)",
         "}",
     ]
     bounds = []
@@ -390,6 +430,174 @@ def go_semantics(schema: dict) -> str:
             lines.append(f"{name} = {bound}")
         lines.append(")")
     return "\n".join(lines) + "\n"
+
+
+# --- the keyed-state fold (AD2, AD10, AD27; rows K2 and S8) ------------------------------------------------------
+
+# The ops the keyed state folds: a keyed type's op, and any x-mcr-op-when op, must be one of them.
+FOLD_OPS = ("remove", "replace", "set", "upsert")
+
+
+def fold_rules(schema: dict) -> dict:
+    """The keyed types and how each folds: {type: (op, key, [(field, op), ...])}. A type is keyed when its op replaces
+    a snapshot (replace, set) or merges into the one snapshot (an upsert with no key path). Its key path is one plain
+    field name, and every op it can fold as is one the state holds; anything else is refused by type."""
+    out = {}
+    for name, node in sorted(schema["$defs"].items()):
+        if not name.startswith("variant."):
+            continue
+        typ = name[len("variant."):]
+        op, key = node.get("x-mcr-op"), node.get("x-mcr-key", "")
+        if not (op in ("replace", "set") or (op == "upsert" and not key)):
+            continue
+        if any(c in key for c in ".[]"):
+            raise GenError(f"{name}: a keyed type's x-mcr-key must be one field name, not {key!r}")
+        when = sorted((node.get("x-mcr-op-when") or {}).items())
+        for field, wop in when:
+            if wop not in FOLD_OPS:
+                raise GenError(f"{name}: x-mcr-op-when {field} folds as {wop!r}, which the keyed state does not hold")
+        out[typ] = (op, key, when)
+    return out
+
+
+def go_fold(schema: dict) -> str:
+    """internal/wire/fold_gen.go, before gofmt: the keyed types' fold rules and the fold's three steps, the key an
+    event folds under, the op it folds as and the merge of an upsert. Deterministic."""
+    lines = [
+        f"// Code generated by scripts/wiregen.py from {SCHEMA}. DO NOT EDIT.",
+        "",
+        "package wire",
+        "",
+        'import "github.com/maccavelli/magic-cli-remote/internal/event"',
+        "",
+        "// foldWhen is one x-mcr-op-when entry: while the boolean field is true, the event folds as op.",
+        "type foldWhen struct{ field, op string }",
+        "",
+        "// foldRule is how one keyed type folds: its x-mcr-op, its x-mcr-key field and its x-mcr-op-when entries.",
+        "type foldRule struct {",
+        "op, key string",
+        "when []foldWhen",
+        "}",
+        "",
+        "// foldRules holds every keyed type: the types whose op replaces a snapshot (replace, set) and the ones that",
+        "// merge into a single one (an upsert with no key path) (0251 MADR AD2, AD10, AD27).",
+        "var foldRules = map[event.Type]foldRule{",
+    ]
+    for typ, (op, key, when) in fold_rules(schema).items():
+        fields = [f"op: {json.dumps(op)}"]
+        if key:
+            fields.append(f"key: {json.dumps(key)}")
+        if when:
+            fields.append("when: []foldWhen{" + ", ".join(f"{{{json.dumps(f)}, {json.dumps(o)}}}" for f, o in when) + "}")
+        lines.append(f"{json.dumps(typ)}: {{{', '.join(fields)}}},")
+    lines += [
+        "}",
+        "",
+        "// Keyed reports whether t's events fold into the keyed state.",
+        "func Keyed(t event.Type) bool {",
+        "_, ok := foldRules[t]",
+        "return ok",
+        "}",
+        "",
+        "// foldKey is the value of t's key field in obj: empty for a type with no key path, which is one slot per",
+        "// session, and for an absent field.",
+        "func foldKey(t event.Type, obj map[string]any) string {",
+        "key := foldRules[t].key",
+        'if key == "" {',
+        'return ""',
+        "}",
+        "s, _ := obj[key].(string)",
+        "return s",
+        "}",
+        "",
+        "// foldOp is the op an event folds as: its type's own op, or the op of the first x-mcr-op-when field that is",
+        "// true on the event.",
+        "func foldOp(t event.Type, obj map[string]any) string {",
+        "rule := foldRules[t]",
+        "for _, w := range rule.when {",
+        "if on, _ := obj[w.field].(bool); on {",
+        "return w.op",
+        "}",
+        "}",
+        "return rule.op",
+        "}",
+        "",
+        "// foldMerge is an upsert's snapshot: what is held, with every field the event carries that is not empty",
+        "// laid over it. Null, an empty list and an empty object mean absent and keep what is held, as the",
+        "// reducers keep a list an event leaves out (row S4b); with nothing held they are left out too.",
+        "func foldMerge(held, obj map[string]any) map[string]any {",
+        "merged := make(map[string]any, len(held)+len(obj))",
+        "for k, v := range held {",
+        "merged[k] = v",
+        "}",
+        "for k, v := range obj {",
+        "if !foldEmpty(v) {",
+        "merged[k] = v",
+        "}",
+        "}",
+        "return merged",
+        "}",
+        "",
+        "func foldEmpty(v any) bool {",
+        "switch x := v.(type) {",
+        "case nil:",
+        "return true",
+        "case []any:",
+        "return len(x) == 0",
+        "case map[string]any:",
+        "return len(x) == 0",
+        "}",
+        "return false",
+        "}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def dart_fold(schema: dict) -> list:
+    """The Dart half of the fold, appended to wire_gen.dart's tables: the same rules and the same three steps."""
+    lines = ["", "/// How each keyed type folds: its `x-mcr-op`, `x-mcr-key` field and `x-mcr-op-when` entries (AD2, AD27).",
+             "const _foldRules = <String, ({String op, String key, Map<String, String> when})>{"]
+    for typ, (op, key, when) in fold_rules(schema).items():
+        inner = ", ".join(f"{dart_str(f)}: {dart_str(o)}" for f, o in when)
+        lines.append(f"  {dart_str(typ)}: (op: {dart_str(op)}, key: {dart_str(key)}, when: {{{inner}}}),")
+    lines += [
+        "};",
+        "",
+        "/// Whether [type]'s events fold into the keyed state (AD10).",
+        "bool wireKeyed(String type) => _foldRules.containsKey(type);",
+        "",
+        "/// The value of [type]'s key field in [event]: empty for a type with no key path, and for an absent field.",
+        "String wireFoldKey(String type, Map<String, Object?> event) {",
+        "  final key = _foldRules[type]?.key ?? '';",
+        "  if (key.isEmpty) return '';",
+        "  final v = event[key];",
+        "  return v is String ? v : '';",
+        "}",
+        "",
+        "/// The op [event] folds as: its type's own op, or the op of the first `x-mcr-op-when` field that is true.",
+        "String? wireFoldOp(String type, Map<String, Object?> event) {",
+        "  final rule = _foldRules[type];",
+        "  if (rule == null) return null;",
+        "  for (final MapEntry(:key, :value) in rule.when.entries) {",
+        "    if (event[key] == true) return value;",
+        "  }",
+        "  return rule.op;",
+        "}",
+        "",
+        "/// An upsert's snapshot: [held] with every field [event] carries that is not empty laid over it. Null, an",
+        "/// empty list and an empty object mean absent and keep what is held (row S4b).",
+        "Map<String, Object?> wireFoldMerge(Map<String, Object?>? held, Map<String, Object?> event) {",
+        "  final merged = <String, Object?>{...?held};",
+        "  for (final MapEntry(:key, :value) in event.entries) {",
+        "    if (!_wireFoldEmpty(value)) merged[key] = value;",
+        "  }",
+        "  return merged;",
+        "}",
+        "",
+        "bool _wireFoldEmpty(Object? v) =>",
+        "    v == null || (v is List && v.isEmpty) || (v is Map && v.isEmpty);",
+    ]
+    return lines
 
 
 # --- the Go validators (AD52) ------------------------------------------------------------------------------------
@@ -2441,10 +2649,18 @@ def dart_wire(schema: dict, stamp: "tuple | None" = None) -> str:
     tables += ["};", "", "/// Each keyed event type's `x-mcr-key` (AD73, row S4a).", "const wireKeys = <String, String>{"]
     tables += [f"  {dart_str(v[len('variant.'):])}: {dart_str(defs[v]['x-mcr-key'])}," for v in variants
                if defs[v].get("x-mcr-key")]
+    tables += ["};", "", "/// Each type's `x-mcr-op-when`: a boolean field that, while true, changes the fold's op (AD27, row S8).",
+               "const wireOpWhen = <String, Map<String, String>>{"]
+    for v in variants:
+        when = defs[v].get("x-mcr-op-when")
+        if when:
+            inner = ", ".join(f"{dart_str(f)}: {dart_str(o)}" for f, o in sorted(when.items()))
+            tables.append(f"  {dart_str(v[len('variant.'):])}: {{{inner}}},")
     tables += ["};", "", "/// The types a client may batch into one commit: `x-mcr-batch` (AD74, row G5a).",
                "const wireBatchable = <String>{"]
     tables += [f"  {dart_str(v[len('variant.'):])}," for v in variants if defs[v].get("x-mcr-batch")]
     tables += ["};"]
+    tables += dart_fold(schema)
     tables += ["", "/// A reader for each protocol payload root, by its schema def (AD77, rows D1 and D5).",
                "const wirePayloadReaders = <String, WireValue? Function(Object?)>{"]
     tables += [f"  {dart_str(r)}: {dart_def_class(r)}.fromWire," for r in roots]
@@ -2498,6 +2714,7 @@ def outputs(root: Path, schema: dict, go: bool, dart: bool, which, run, extra: "
     if go:
         out[GO_SEMANTICS] = format_go(go_semantics(schema), which=which, run=run)
         out[GO_VALIDATE] = format_go(go_validators(schema, stamp), which=which, run=run)
+        out[GO_FOLD] = format_go(go_fold(schema), which=which, run=run)
     if dart:
         lang = dart_language_version((root / PUBSPEC).read_text(encoding="utf-8"))
         out[DART_WIRE] = format_dart(dart_wire(schema, stamp), lang, which=which, run=run)

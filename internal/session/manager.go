@@ -272,6 +272,11 @@ type entry struct {
 	// seq is the per-session monotonic event sequence, stamped onto each event
 	// as it enters history (and therefore onto the broadcast copy too).
 	seq uint64
+	// keyed is the session's keyed state (0251 MADR AD10): every keyed type's
+	// current snapshot and its seq, updated in appendHistoryLocked under the
+	// lock that stamps seq, and never evicted with the ring (row K8). It is
+	// saved beside the events and emptied with them by /clear (row CL1).
+	keyed wire.State
 	// agentCommands is the set of slash commands the agent last advertised over
 	// ACP (available_commands), if any. Used to decide whether an unknown
 	// /command should be forwarded to the agent or reported as unavailable.
@@ -333,9 +338,12 @@ type entry struct {
 // persisted before this — are never matched by these rules. Guessing an
 // identity for them would let one retraction delete unrelated content.
 // Sequence gaps left by deletion are valid and expected.
-func (e *entry) appendHistoryLocked(ev *event.Event) {
+//
+// It returns the error from folding the event into the keyed state, if any; the
+// event is in the ring either way, and the caller logs it.
+func (e *entry) appendHistoryLocked(ev *event.Event) error {
 	if ev.Replay && e.hasReplayDuplicateLocked(ev) {
-		return
+		return nil
 	}
 	e.histGen = histGenSeq.Add(1)
 	switch {
@@ -353,10 +361,34 @@ func (e *entry) appendHistoryLocked(ev *event.Event) {
 	}
 	e.seq++
 	ev.Seq = e.seq
+	foldErr := e.foldKeyedLocked(ev)
 	e.history = append(e.history, *ev)
 	e.historyBytes += event.Bytes(ev)
 	e.indexReplayLocked(len(e.history) - 1)
 	e.enforceHistoryBudgetLocked()
+	return foldErr
+}
+
+// foldKeyedLocked folds a just-stamped event into the keyed state (AD10). Only
+// keyed types are encoded. A failure leaves the state as it was and is returned
+// for the caller to log, since the transcript itself is unaffected.
+func (e *entry) foldKeyedLocked(ev *event.Event) error { return foldKeyed(&e.keyed, ev) }
+
+// foldKeyed folds a stamped event into state, for a live session's ring and for
+// the state saved with a session that is not live (rows K8e and K8f).
+func foldKeyed(state *wire.State, ev *event.Event) error {
+	state.Note(ev.Seq)
+	if !wire.Keyed(ev.Type) {
+		return nil
+	}
+	raw, err := json.Marshal(ev)
+	if err == nil {
+		_, err = state.Apply(ev.Seq, raw)
+	}
+	if err != nil {
+		return fmt.Errorf("keyed state not updated by a %s event: %w", ev.Type, err)
+	}
+	return nil
 }
 
 // enforceHistoryBudgetLocked evicts until the session is back under
@@ -1364,9 +1396,10 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 	}
 	defer unlockHistory()
 	var priorHist []event.Event
+	priorState := &wire.State{}
 	priorSeq := priorLastSeq
 	if m.store != nil {
-		priorHist = m.store.LoadHistory(sess.ID())
+		priorHist, priorState = m.store.LoadHistoryState(sess.ID())
 		if n := len(priorHist); n > 0 {
 			priorSeq = max(priorSeq, priorHist[n-1].Seq)
 			// Copy so later ring mutations never alias the store's slice.
@@ -1376,7 +1409,8 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 			// /clear: the cleared conversation must not come back on a cold
 			// reload (D17).
 			priorHist = nil
-			if err := m.saveHistoryLocked(sess.ID(), nil, histGenSeq.Add(1)); err != nil {
+			priorState = &wire.State{}
+			if err := m.saveHistoryLocked(sess.ID(), nil, nil, histGenSeq.Add(1)); err != nil {
 				m.log.Warn("clear session history failed",
 					slog.String("session_id", sess.ID()),
 					slog.String("err", err.Error()),
@@ -1415,6 +1449,7 @@ func (m *Manager) create(ctx context.Context, providerID provider.ID, opts provi
 		cancel:  cancel,
 		history: priorHist,
 		seq:     priorSeq,
+		keyed:   *priorState,
 	}
 	// The ring is seeded from disk before any append, so the replay index has
 	// to be built from it. Without this a session/load right after a restart
@@ -1706,7 +1741,9 @@ func (m *Manager) pump(ctx context.Context, sess provider.Session) {
 					}
 				}
 				e.cutToolEventLocked(&ev)
-				e.appendHistoryLocked(&ev)
+				if err := e.appendHistoryLocked(&ev); err != nil {
+					m.log.Warn("keyed state not updated", slog.String("session_id", sess.ID()), slog.String("err", err.Error()))
+				}
 				e.lastEventAt = time.Now()
 				globalTrimmed = m.enforceGlobalBudgetLocked(sess.ID())
 				switch ev.Type {
@@ -2588,6 +2625,25 @@ func (m *Manager) History(id string) []event.Event {
 		return []event.Event{}
 	}
 	return m.store.LoadHistory(id)
+}
+
+// KeyedState returns a copy of a session's keyed state (0251 MADR AD10): the
+// live session's, or the saved one for a session that is not live. It is empty
+// for an unknown session. The state holds every keyed type's current snapshot
+// even after the ring evicted the events it came from (row K8).
+func (m *Manager) KeyedState(id string) *wire.State {
+	m.mu.RLock()
+	if e, ok := m.sessions[id]; ok && !e.dead {
+		st := e.keyed.Clone()
+		m.mu.RUnlock()
+		return st
+	}
+	m.mu.RUnlock()
+	if m.store == nil {
+		return &wire.State{}
+	}
+	_, st := m.store.LoadHistoryState(id)
+	return st
 }
 
 // HistoryPage returns a page of history events with Seq > sinceSeq (exclusive),
@@ -3870,6 +3926,7 @@ func (m *Manager) closeMatching(ctx context.Context, id string, expect provider.
 		return fmt.Errorf("%w: %q", ErrNotLive, id)
 	}
 	var histSnap []event.Event
+	var histState *wire.State
 	var histGen, lastSeq uint64
 	if ok {
 		// Snapshot history before dropping the entry so close can persist it
@@ -3877,6 +3934,9 @@ func (m *Manager) closeMatching(ctx context.Context, id string, expect provider.
 		if !purge && len(e.history) > 0 {
 			histSnap = make([]event.Event, len(e.history))
 			copy(histSnap, e.history)
+		}
+		if !purge {
+			histState = e.keyed.Clone()
 		}
 		histGen, lastSeq = e.histGen, e.seq
 		// Deleted here, under m.mu, before Close below. providerErr relies on
@@ -3931,7 +3991,7 @@ func (m *Manager) closeMatching(ctx context.Context, id string, expect provider.
 			// Durable transcript first, then meta — a restart must see history
 			// for listed non-live rows (Phase D).
 			if m.store != nil {
-				if werr := m.saveHistory(id, histSnap, histGen); werr != nil {
+				if werr := m.saveHistory(id, histSnap, histState, histGen); werr != nil {
 					m.log.Warn("persist session history failed",
 						slog.String("session_id", id),
 						slog.String("err", werr.Error()),
@@ -4242,18 +4302,19 @@ var histGenSeq atomic.Uint64
 // skips a purged session, so a late flush cannot recreate a deleted one, and
 // a snapshot no newer than the one last written, so a stale flush cannot
 // overwrite the close-time transcript.
-func (m *Manager) saveHistory(id string, snap []event.Event, gen uint64) error {
+func (m *Manager) saveHistory(id string, snap []event.Event, state *wire.State, gen uint64) error {
 	m.historyWriteMu.Lock()
 	defer m.historyWriteMu.Unlock()
-	return m.saveHistoryLocked(id, snap, gen)
+	return m.saveHistoryLocked(id, snap, state, gen)
 }
 
-// saveHistoryLocked is saveHistory for a caller holding historyWriteMu.
-func (m *Manager) saveHistoryLocked(id string, snap []event.Event, gen uint64) error {
+// saveHistoryLocked is saveHistory for a caller holding historyWriteMu. state
+// is the keyed state saved beside snap, nil for none (0251 MADR AD10).
+func (m *Manager) saveHistoryLocked(id string, snap []event.Event, state *wire.State, gen uint64) error {
 	if m.store == nil || m.isPurged(id) || gen <= m.savedHistGen[id] {
 		return nil
 	}
-	if err := m.store.SaveHistory(id, snap); err != nil {
+	if err := m.store.SaveHistory(id, snap, state); err != nil {
 		return err
 	}
 	if m.savedHistGen == nil {
@@ -4305,10 +4366,12 @@ func (m *Manager) FlushHistory() {
 		m.mu.RLock()
 		e, ok := m.sessions[id]
 		var snap []event.Event
+		var state *wire.State
 		var gen uint64
 		if ok && !e.dead {
 			snap = make([]event.Event, len(e.history))
 			copy(snap, e.history)
+			state = e.keyed.Clone()
 			gen = e.histGen
 		}
 		dead := ok && e.dead
@@ -4322,7 +4385,7 @@ func (m *Manager) FlushHistory() {
 		if !ok || dead {
 			continue
 		}
-		if err := m.saveHistory(id, snap, gen); err != nil {
+		if err := m.saveHistory(id, snap, state, gen); err != nil {
 			m.log.Warn("persist session history failed",
 				slog.String("session_id", id),
 				slog.String("err", err.Error()),

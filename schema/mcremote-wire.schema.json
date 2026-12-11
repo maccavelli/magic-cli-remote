@@ -6767,6 +6767,9 @@
       "x-mcr-delivery": "control",
       "x-mcr-key": "plan_id",
       "x-mcr-op": "replace",
+      "x-mcr-op-when": {
+        "plan_removed": "remove"
+      },
       "x-mcr-retention": "progress"
     },
     "variant.notice": {

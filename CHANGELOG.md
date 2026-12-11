@@ -67,6 +67,18 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - The wire schema's revision is now 2: the schema dropped `x-mcr-legacy`, closed the event union and `plan_kind`, and
   dropped `secret` from the `tunnel` frame. A phone and a daemon built before and after this change refuse each other
   with `version_mismatch`. See the same record (AD98, rows CX1, CX4 and CX5).
+- The daemon now saves each session's current plans, modes, commands, sub-agents, goal, usage and capabilities in
+  `history.json` (`state`), beside the transcript, with the wire schema's revision and hash (`schema_rev`,
+  `schema_sha256`). `/clear` empties that state with the transcript. A saved transcript written under another schema,
+  or before this change, is not read: on each session's first load the daemon renames its `history.json` to
+  `history.<rev>-<hash8>.json.bak` (`history.unstamped.json.bak` for a file with no stamp) in its session directory,
+  logs one warning naming both stamps, and the session starts with an empty transcript; its `seq` continues past the
+  last one sent. A name already taken is never overwritten: the file takes `history.<rev>-<hash8>.<n>.json.bak`, so a
+  rollback and upgrade cycle keeps every file it sets aside. If the rename fails, the file stays, nothing is saved over
+  it, and the next load tries again. The renamed files stay on disk for recovery by hand. The phone's cached transcripts carry the same
+  hash, and the app drops a cached entry with another hash and refills it from the daemon. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (AD10, AD118, rows K7a, SD1, SD2 and CL1).
 
 ### Removed
 

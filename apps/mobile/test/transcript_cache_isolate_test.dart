@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_cli_remote/data/chat/chat_models.dart';
 import 'package:magic_cli_remote/data/chat/transcript_cache.dart';
+import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
 
 /// MADR 0084 P2 step 2: `compute`'s result crosses an isolate boundary, and
 /// the plan requires that to be asserted rather than assumed — if
@@ -14,6 +15,7 @@ void main() {
 
   String payloadFor(String sessionId, int itemCount) => jsonEncode({
     'sessionId': sessionId,
+    kTranscriptCacheStampKey: wireSchemaSha256,
     'status': 'idle',
     'nextSeq': itemCount + 1,
     'items': [
@@ -44,6 +46,7 @@ void main() {
   test('a cached running status is downgraded to idle', () async {
     final raw = jsonEncode({
       'sessionId': 's2',
+      kTranscriptCacheStampKey: wireSchemaSha256,
       'status': 'running',
       'nextSeq': 2,
       'items': [

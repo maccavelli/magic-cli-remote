@@ -117,6 +117,18 @@ also serves as the parity oracle until a later record retires it. The generated 
 layer reads `wireBatchable`. `testdata/wire-ops.json` cites the reducer line behind each type's op; after editing
 the reducer, `python3 scripts/recite_wire_ops.py` moves the cites.
 
+Each session also holds a keyed state (`internal/wire/state.go`, 0251 P10): the current snapshot of every keyed
+event type, with its `seq` as the version, updated where the session manager stamps `seq` and never evicted with the
+history ring. A type is keyed when its `x-mcr-op` is `replace` or `set`, or an `upsert` with no key path; an
+`x-mcr-op-when` field (`identified_plan`'s `plan_removed`) changes the op while it is true. The state is saved in
+`history.json` beside the events, with the schema's revision and hash; a file with another stamp is set aside on load.
+The fold itself (which types are keyed, the key, the op and the merge of an upsert) is generated from the schema into
+`internal/wire/fold_gen.go` and the tail of `wire_gen.dart`, and `state.go` and `apps/mobile/lib/data/protocol/wire_state.dart`
+hold the slots around it. Each corpus case's `state.json` is the Go fold of its `events.jsonl`, and
+`testdata/wire-fold-vectors.json` holds the edge cases (the first upsert, empty values, removal, a key other than `plan_id`
+and an absent key, an upsert replacing a field whole); both languages must produce them byte for byte (`TestCorpusFold`,
+`TestFoldVectors`, `wire_corpus_test.dart`, `wire_fold_vectors_test.dart`). Nothing sends the state on the wire yet.
+
 The generated file also holds a type for every protocol payload and the `wirePayloadReaders` registry;
 no app reader uses them yet, and each moves with the feature that reads it. `testdata/wire-payloads/`
 holds one Go-written value of each of the 84 payload types (every field set, scrubbed), which the Dart

@@ -1608,7 +1608,9 @@ func (m *Manager) emitEventLocked(id string, e *entry, ev event.Event) bool {
 		m.mu.Unlock()
 		return false
 	}
-	e.appendHistoryLocked(&ev)
+	if err := e.appendHistoryLocked(&ev); err != nil {
+		m.log.Warn("keyed state not updated", slog.String("session_id", id), slog.String("err", err.Error()))
+	}
 	m.mu.Unlock()
 	// A daemon-origin event that landed in a session's ring must also be marked
 	// for durable persistence, exactly as [Manager.pump] does for provider
@@ -1649,13 +1651,16 @@ func (m *Manager) emitStoredEvent(id string, ev event.Event) bool {
 		)
 		return true
 	}
-	hist := m.store.LoadHistory(id)
+	hist, state := m.store.LoadHistoryState(id)
 	last := rec.LastSeq
 	if n := len(hist); n > 0 {
 		last = max(last, hist[n-1].Seq)
 	}
 	ev.Seq = last + 1
-	if err := m.saveHistoryLocked(id, append(hist, ev), histGenSeq.Add(1)); err != nil {
+	if err := foldKeyed(state, &ev); err != nil {
+		m.log.Warn("keyed state not updated", slog.String("session_id", id), slog.String("err", err.Error()))
+	}
+	if err := m.saveHistoryLocked(id, append(hist, ev), state, histGenSeq.Add(1)); err != nil {
 		m.log.Warn("persist session history failed",
 			slog.String("session_id", id),
 			slog.String("err", err.Error()),

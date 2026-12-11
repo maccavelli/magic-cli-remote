@@ -7,7 +7,7 @@ const (
 	// (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD98).
 	SchemaRev = 2
 	// SchemaSHA256 is the SHA-256 of the schema file with CRLF read as LF, in lower-case hex.
-	SchemaSHA256 = "4ddbbaf6ecdb808e513e323f6b465ad22c45799e1c22ff9f853e9104c3efd65d"
+	SchemaSHA256 = "fc32230a08b397d800d1a8c46d474e271fba0021a7c07151c124e26e7efa0c03"
 )
 
 // defCheckers maps each $defs entry to its checker

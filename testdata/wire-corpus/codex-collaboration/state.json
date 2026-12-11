@@ -1,0 +1,1 @@
+{"as_of_seq":1,"entries":[{"event":{"agent_session_id":"<agent-session>","collaboration_modes":[{"id":"plan","name":"Plan"},{"id":"default","name":"Default"}],"current_collaboration_mode_id":"default","session_id":"<session>","timestamp":"2026-01-01T00:00:00Z","type":"collaboration_mode"},"seq":1,"type":"collaboration_mode"}]}

@@ -1,0 +1,1 @@
+{"as_of_seq":3,"entries":[{"event":{"agent_session_id":"<agent-session>","plan_content":"# Plan\n\n- [ ] one\n","plan_id":"<plan_id-2>","plan_kind":"markdown","session_id":"<session>","timestamp":"2026-01-01T00:00:00Z","type":"identified_plan"},"key":"<plan_id-2>","seq":2,"type":"identified_plan"}]}

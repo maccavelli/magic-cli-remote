@@ -6,7 +6,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../protocol/models.dart';
+import '../protocol/wire_gen.dart' show wireSchemaSha256;
 import 'chat_models.dart';
+
+/// The payload key holding the schema stamp (SHA-256 of the wire schema) an
+/// entry was written under (0251 MADR AD118, row SD2).
+const kTranscriptCacheStampKey = 'schemaSha256';
 
 /// Runs off the UI isolate so a large cached transcript does not add JSON
 /// encoding work to an already busy frame.
@@ -27,6 +32,9 @@ SessionTranscript? decodeTranscriptCachePayload(
   try {
     final map = jsonDecode(raw);
     if (map is! Map) return null;
+    // An entry written under another schema, or with no stamp, is dropped: the
+    // transcript is refilled from session.history (0251 MADR AD118, row SD2).
+    if (map[kTranscriptCacheStampKey] != wireSchemaSha256) return null;
     final itemsRaw = map['items'];
     if (itemsRaw is! List) return null;
     final items = <ChatItem>[];
@@ -331,6 +339,7 @@ class TranscriptCache {
         : items;
     final payload = <String, dynamic>{
       'sessionId': sessionId,
+      kTranscriptCacheStampKey: wireSchemaSha256,
       'status': t.status,
       'nextSeq': t.nextSeq,
       'items': [for (final i in tail) i.toJson()],

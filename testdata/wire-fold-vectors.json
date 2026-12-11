@@ -1,0 +1,77 @@
+{
+  "note": "Shared vectors for the keyed-state fold (0251 rows K2 and S8). Each case folds its events, one per line, as seq 1, 2, ...; the state document is what both internal/wire (TestFoldVectors) and apps/mobile (wire_fold_vectors_test.dart) must produce, byte for byte. Rewrite the docs with: go test ./internal/wire/ -run TestFoldVectors -update-corpus",
+  "cases": [
+    {
+      "name": "first upsert leaves out null, empty list and empty object",
+      "events": [
+        "{\"type\":\"session_mode\",\"session_id\":\"s\",\"modes\":[],\"current_mode_id\":\"a\",\"meta\":{},\"x\":null}"
+      ],
+      "doc": "{\"as_of_seq\":1,\"entries\":[{\"event\":{\"current_mode_id\":\"a\",\"session_id\":\"s\",\"type\":\"session_mode\"},\"seq\":1,\"type\":\"session_mode\"}]}"
+    },
+    {
+      "name": "upsert keeps the held list and id an event leaves out",
+      "events": [
+        "{\"type\":\"session_mode\",\"session_id\":\"s\",\"modes\":[{\"id\":\"a\",\"name\":\"A\"}],\"current_mode_id\":\"a\"}",
+        "{\"type\":\"session_mode\",\"session_id\":\"s\",\"modes\":[],\"current_mode_id\":\"b\"}",
+        "{\"type\":\"session_mode\",\"session_id\":\"s\",\"modes\":null}"
+      ],
+      "doc": "{\"as_of_seq\":3,\"entries\":[{\"event\":{\"current_mode_id\":\"b\",\"modes\":[{\"id\":\"a\",\"name\":\"A\"}],\"session_id\":\"s\",\"type\":\"session_mode\"},\"seq\":3,\"type\":\"session_mode\"}]}"
+    },
+    {
+      "name": "replace and set keep the whole latest event, empty or not",
+      "events": [
+        "{\"type\":\"plan\",\"session_id\":\"s\",\"entries\":[{\"content\":\"c\",\"status\":\"pending\",\"priority\":\"low\"}]}",
+        "{\"type\":\"plan\",\"session_id\":\"s\",\"entries\":[]}",
+        "{\"type\":\"usage_update\",\"session_id\":\"s\",\"usage\":{\"used\":1,\"size\":2,\"cost_usd\":1.50}}",
+        "{\"type\":\"usage_update\",\"session_id\":\"s\",\"usage\":{\"used\":3,\"size\":2}}"
+      ],
+      "doc": "{\"as_of_seq\":4,\"entries\":[{\"event\":{\"entries\":[],\"session_id\":\"s\",\"type\":\"plan\"},\"seq\":2,\"type\":\"plan\"},{\"event\":{\"session_id\":\"s\",\"type\":\"usage_update\",\"usage\":{\"size\":2,\"used\":3}},\"seq\":4,\"type\":\"usage_update\"}]}"
+    },
+    {
+      "name": "a keyed type folds under its key and plan_removed removes",
+      "events": [
+        "{\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"a\",\"plan_kind\":\"markdown\",\"plan_content\":\"x\"}",
+        "{\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"b\",\"plan_kind\":\"markdown\",\"plan_content\":\"y\"}",
+        "{\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"a\",\"plan_removed\":true}",
+        "{\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"zz\",\"plan_removed\":true}",
+        "{\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"c\",\"plan_kind\":\"markdown\",\"plan_removed\":false}"
+      ],
+      "doc": "{\"as_of_seq\":5,\"entries\":[{\"event\":{\"plan_content\":\"y\",\"plan_id\":\"b\",\"plan_kind\":\"markdown\",\"session_id\":\"s\",\"type\":\"identified_plan\"},\"key\":\"b\",\"seq\":2,\"type\":\"identified_plan\"},{\"event\":{\"plan_id\":\"c\",\"plan_kind\":\"markdown\",\"plan_removed\":false,\"session_id\":\"s\",\"type\":\"identified_plan\"},\"key\":\"c\",\"seq\":5,\"type\":\"identified_plan\"}]}"
+    },
+    {
+      "name": "an event that is not keyed counts for its seq and no more",
+      "events": [
+        "{\"type\":\"notice\",\"session_id\":\"s\",\"text\":\"hi\"}",
+        "{\"type\":\"plan\",\"session_id\":\"s\",\"entries\":[]}",
+        "{\"type\":\"assistant_message_chunk\",\"session_id\":\"s\",\"text\":\"x\"}"
+      ],
+      "doc": "{\"as_of_seq\":3,\"entries\":[{\"event\":{\"entries\":[],\"session_id\":\"s\",\"type\":\"plan\"},\"seq\":2,\"type\":\"plan\"}]}"
+    },
+    {
+      "name": "canonical strings and numbers",
+      "events": [
+        "{\"z\":1,\"type\":\"identified_plan\",\"session_id\":\"s\",\"plan_id\":\"p<q>\",\"plan_kind\":\"markdown\",\"plan_content\":\"a<b>&c \\\"q\\\" \\\\ \\n\\t\\r\\b\\f end\",\"a\":2.50}"
+      ],
+      "doc": "{\"as_of_seq\":1,\"entries\":[{\"event\":{\"a\":2.50,\"plan_content\":\"a<b>&c \\\"q\\\" \\\\ \\n\\t\\r\\b\\f end\",\"plan_id\":\"p<q>\",\"plan_kind\":\"markdown\",\"session_id\":\"s\",\"type\":\"identified_plan\",\"z\":1},\"key\":\"p<q>\",\"seq\":1,\"type\":\"identified_plan\"}]}"
+    },
+    {
+      "name": "a replace keyed by approval_group_id holds one slot per group, and an absent key is a slot of its own",
+      "events": [
+        "{\"type\":\"approval_summary\",\"session_id\":\"s\",\"approval_group_id\":\"g1\",\"text\":\"one\"}",
+        "{\"type\":\"approval_summary\",\"session_id\":\"s\",\"approval_group_id\":\"g2\",\"text\":\"two\"}",
+        "{\"type\":\"approval_summary\",\"session_id\":\"s\",\"approval_group_id\":\"g1\",\"text\":\"three\"}",
+        "{\"type\":\"approval_summary\",\"session_id\":\"s\",\"text\":\"four\"}",
+        "{\"type\":\"approval_summary\",\"session_id\":\"s\",\"text\":\"five\"}"
+      ],
+      "doc": "{\"as_of_seq\":5,\"entries\":[{\"event\":{\"approval_group_id\":\"g1\",\"session_id\":\"s\",\"text\":\"three\",\"type\":\"approval_summary\"},\"key\":\"g1\",\"seq\":3,\"type\":\"approval_summary\"},{\"event\":{\"approval_group_id\":\"g2\",\"session_id\":\"s\",\"text\":\"two\",\"type\":\"approval_summary\"},\"key\":\"g2\",\"seq\":2,\"type\":\"approval_summary\"},{\"event\":{\"session_id\":\"s\",\"text\":\"five\",\"type\":\"approval_summary\"},\"seq\":5,\"type\":\"approval_summary\"}]}"
+    },
+    {
+      "name": "an upsert replaces a field it carries whole and keeps the rest, for collaboration_mode too",
+      "events": [
+        "{\"type\":\"collaboration_mode\",\"session_id\":\"s\",\"collaboration_modes\":[{\"id\":\"a\",\"name\":\"A\"},{\"id\":\"b\",\"name\":\"B\"}],\"current_collaboration_mode_id\":\"a\"}",
+        "{\"type\":\"collaboration_mode\",\"session_id\":\"s\",\"collaboration_modes\":[{\"id\":\"c\",\"name\":\"C\"}]}"
+      ],
+      "doc": "{\"as_of_seq\":2,\"entries\":[{\"event\":{\"collaboration_modes\":[{\"id\":\"c\",\"name\":\"C\"}],\"current_collaboration_mode_id\":\"a\",\"session_id\":\"s\",\"type\":\"collaboration_mode\"},\"seq\":2,\"type\":\"collaboration_mode\"}]}"
+    }
+  ]
+}

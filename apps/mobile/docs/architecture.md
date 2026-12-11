@@ -66,7 +66,12 @@ is dropped before the reducer, counted by the schema check (a frame the exact-te
 and an open diagnostics sheet reloads its report when that rises. `test/wire_gen_parity_test.dart` and
 `test/wire_corpus_test.dart` check the two paths agree over the wire corpus. The payload types in it are not read
 by the app yet; `test/wire_payloads_test.dart` checks them against the Go-written fixtures and the hand-written
-classes. `test/transcript_cache_seq_test.dart` holds the cache's `nextSeq` repair
+classes. `test/transcript_cache_seq_test.dart` holds the cache's `nextSeq` repair. Each transcript-cache entry
+carries the wire schema's hash (`schemaSha256`); an entry with another hash, or none, is dropped on load and the
+transcript is refilled from `session.history` (`test/transcript_cache_stamp_test.dart`). `lib/data/protocol/wire_state.dart`
+holds the session's keyed state around the fold the generator emits into `wire_gen.dart` (`wireKeyed`, `wireFoldKey`,
+`wireFoldOp`, `wireFoldMerge`); `test/wire_corpus_test.dart` and `test/wire_fold_vectors_test.dart` check it against the
+Go fold's `state.json` files and `testdata/wire-fold-vectors.json`; the app does not use it yet
 ([0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](../../../docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)).
 
 CI builds the Android APK with JDK 25 (`actions/setup-java`, Temurin). `scripts/build-apk.sh`

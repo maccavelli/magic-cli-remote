@@ -610,6 +610,10 @@ The rest change as follows.
 * Exit, added to Amendment B's P9 exit: `go test -count=1 -run 'TestNilConfigOptionsChangeNothing|TestWireSchemaMatchesGoTypes|TestNoWireOfferIsByteIdentical' ./internal/...`,
   exit 0; E-py (`wiregen_test.py`'s go-only case).
 
+### P12, carry-forward note *(2026-12-09, MADR Amendment AL)*
+
+* CL1's phone half, `WireState.clear` (`apps/mobile/lib/data/protocol/wire_state.dart`), has no production caller yet: nothing in the app folds a `WireState` until this phase. P12 builds the phone's `session.state` read and calls `clear` where the phone sees `/clear`, and re-runs `clear_keyframe_test.dart` and CL1's Dart plant against that call site.
+
 ### P14. Plan deltas: the daemon's encoding
 
 * The per-connection choice of full frame or delta for `plan` and `identified_plan`, keyed by `seq`; register
@@ -624,6 +628,10 @@ The rest change as follows.
   exit 0; from `apps/mobile`, `run-heavy -- flutter test test/delta_heal_test.dart test/epoch_drops_held_seq_test.dart test/rollback_keyframe_test.dart`,
   exit 0; E-pre; E-vet; E-test; E-race; E-dart; E-rec; E-plant for each row.
 * Docs: `docs/guides/protocol-v2.md` (delta line, heal, fallbacks, epochs); `CHANGELOG.md`.
+
+### P15, carry-forward note *(2026-12-09, MADR Amendment AL)*
+
+* P15's apply and heal path folds the phone's `WireState` and resets it on an epoch change and on `/clear`. P15's exit includes a test that drives the production call site (not `WireState.clear` alone) and the CL1 Dart plant against it.
 
 ### P19 to P23. The producer moves
 
@@ -3873,3 +3881,335 @@ then commit (Recommended)"** (the commit waits for the three gates; nothing is s
   windows`. Pass 3 changed one test in `internal/relayhost` only; its package tests, lint and the `-race -count=50`
   runs on both hosts above cover it. The build ran on a mainstream model at medium effort, the reviews on the review
   agent, the gates on a lightweight model; the coordinator read each gate's exit status and tail before committing.
+
+#### P10 execution, 2026-12-08: built; the full gates wait
+
+Built from `19b91e6f` (P9r) by a mainstream-class build at medium effort. Nothing is staged, committed or pushed. The
+owner's "proceed" (2026-12-08) runs 0251's phases in order after P9r.
+
+* **Re-ground.** Every cited line holds as a fact; four citations moved, none changes a decision: `manager.go` `e.seq++`
+  is `:354`; `priorLastSeq = rec.LastSeq` `:1334`, `priorSeq := priorLastSeq` `:1367` and the `/clear` branch
+  (`resetHistory`) `:1375-1379` (the MADR cites `:1352-1360`); `store.go:69` holds `LastSeq`; the cache's `_save`
+  payload is `transcript_cache.dart:320-345` (no config options, so SC11 stands). `schema_rev` and `state` were not in
+  `history.json` before this phase.
+* **Rows built.** W4, W12, A1a, K2, K7a (amended: `events`, `state`, `schema_rev`, `schema_sha256`), K8, X17m, S8
+  (amended: `identified_plan`'s `plan_removed` only; `session_config` has no conditional op), SD1, SD2 and CL1.
+  * Go: `internal/wire/state.go` (the keyed state `State`, `Apply`, `Doc`, `StateFromDoc`, `FoldLines`, `CanonicalLine`,
+    `Canonical`); `internal/session` (`entry.keyed` folded in `appendHistoryLocked` under the lock that stamps `seq`;
+    `Store.SaveHistory` takes the state, `LoadHistoryState`, the stamp and the rename aside; `Manager.KeyedState`;
+    `/clear` and the non-live event path); `scripts/wiregen.py` (`x-mcr-op-when` checked, `event.OpWhenOf`, Dart
+    `wireOpWhen`); the schema (`identified_plan` gains `x-mcr-op-when: {plan_removed: remove}`); 27 corpus
+    `state.json` files.
+  * Dart: `lib/data/protocol/wire_state.dart` (the same fold over `wireOps`, `wireKeys`, `wireOpWhen`, and the canonical
+    encoder); `transcript_cache.dart` (the `schemaSha256` stamp, written and checked).
+  * Readings taken where the record is silent (the owner may overrule): (1) a type is keyed when its `x-mcr-op` is
+    `replace` or `set`, or `upsert` with no key path (the nine P5 types minus `session_config`, plus goal, usage,
+    capabilities and title; D10's list); `session_config` is `upsert` by option id until P11 makes it `replace`, and
+    then joins the state with no code change. (2) The fold is hand-written code over generated tables (`semantics_gen.go`,
+    `wire_gen.dart`), not emitted code. (3) `state.json` and `history.json`'s `state` are one canonical document:
+    `{"as_of_seq":N,"entries":[{"event":<whole event>,"key":<only when the type has a key path>,"seq":N,"type":T}]}`,
+    entries in first-appearance order; a corpus line carries no `seq`, so line `i` is seq `i+1`. (4) The state keeps the
+    previous snapshot per key in memory only (the delta base, AD12); it is not saved. (5) `wire_state.dart` has no
+    production caller until P12.
+* **Red lines.** `scripts/wiregen_test.py`'s `OpWhen` class, run against `HEAD`'s `wiregen.py` and schema on a scratch
+  copy, fails 7 tests and errors 1 (`test_an_empty_map_is_refused`, `test_an_unknown_op_is_refused`,
+  `test_the_types_own_op_is_refused`, `test_a_property_that_is_not_boolean_is_refused`,
+  `test_a_missing_property_is_refused`, `test_go_table_holds_the_conditional_op`, `test_the_real_schema_marks_identified_plan`;
+  error `test_dart_table_holds_the_conditional_op`, no `wireOpWhen`). `TestCorpusFold` failed on its own assertion, 27
+  times, with the new code in and no `state.json` ("[K2] acpagent-agent-notice has no state.json ..."), before
+  `-update-corpus` wrote them. The other new Go tests and the new Dart tests are not red at the base on an assertion:
+  they fail there by compile error (`wire.State`, `Manager.KeyedState`, `wire_state.dart` do not exist), so they rely on
+  the plants. Existing tests that read unstamped data went red when the stamp check landed and their fixtures were
+  stamped (SD1, SD2 make an unstamped file or entry a miss): Go `TestLoadHistoryRunsNoSchemaCheck` and
+  `TestAGoodHistoryLoadsQuietly`; Dart `transcript_cache_isolate_test.dart` (2), `transcript_cache_seq_test.dart` (3) and
+  `transcript_cache_test.dart` "legacy prefs entries migrate to files exactly once" (the migration moves a blob
+  verbatim, so the fixture carries today's stamp; an unstamped migrated entry is now a cache miss, which
+  `transcript_cache_stamp_test.dart` asserts).
+* **Plants** (go-shared `plant.py` at `e4deec5`, through `run-heavy`; 14 run, 14 caught on the second run; the first
+  stopped at its setup check because the Dart plants' `want` text `[K2]` is also in a passing test's name, so the four
+  Dart `want`s became text only a failure prints):
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| A1a | `CanonicalLine` adds a `ver` | `state_test.go:45` `[A1a] canonical line` |
+| K2 | the Go fold treats `upsert` as `replace` | `state_test.go:135` `[K2] merged session_mode` |
+| K2 | the Go canonical string escapes `<` | `state_test.go:176` `[K2,S8]` state.json differs |
+| S8 | the Go fold ignores `x-mcr-op-when` | `state_test.go:110` `[S8] a removed plan is still in the state` |
+| S8 | the generator ignores `x-mcr-op-when` | `wiregen_test.py` `test_go_table_holds_the_conditional_op` |
+| X17m | previous versions are never dropped | `state_test.go:211` `[X17m] the state holds 2048980 bytes` |
+| K7a | `SaveHistory` omits `state` | `keyed_state_test.go:106` `[K7a] history.json has no "state"` |
+| K8 | the state is rebuilt from the ring | `keyed_state_test.go:80` `[K8] the keyed state lost the evicted plan` |
+| SD1 | load the file anyway | `keyed_state_test.go:152` `[SD1] a file of another schema was read` |
+| CL1 | keep the state across `/clear` | `keyed_state_test.go:231` `[CL1] the keyed state kept the plan across /clear` |
+| K2 | the Dart fold treats `upsert` as `replace` | `wire_state_test.dart` `Expected:` the merged `session_mode` |
+| S8 | the Dart fold ignores `x-mcr-op-when` | `wire_state_test.dart` `[S8] a removal of an unknown plan changes nothing` |
+| SD2 | the cache keeps an entry of another stamp | `transcript_cache_stamp_test.dart` `[SD2] another schema stamp is a miss` |
+| CL1 | the Dart `clear()` does nothing | `clear_keyframe_test.dart` `[CL1] the keyed state must not survive /clear` |
+
+  W4 and W12 are the owner's rulings, tested through K8, K7a and A1a. SD1's second clause (seq continues past
+  `last_seq`) is `TestSetAsideSessionContinuesPastLastSeq`, run in the same package as the plant above.
+
+* **Branch audit.** Reachable and tested: an older or equal `seq` (`TestVersionNeverGoesDown`, `wire_state_test.dart`),
+  a removal of an unknown key (`TestOpWhenFolds`), an empty list, an empty object and a null in an upsert
+  (`TestUpsertTreatsEmptyAsAbsent`), a document refusal of each kind (`TestFoldRefusals`), a state that does not parse in
+  a stamped file (`TestUnreadableStateKeepsTheEvents`), a rename that fails (`TestSetAsideFailureStartsEmpty`), a keyed
+  event for a session that is not live (`TestStoredEventFoldsIntoSavedState`), a manager with no store
+  (`TestKeyedStateWithoutAStoreIsEmpty`), `previous` dropped oldest first and a current never (`TestKeyedStateMemoryBound`).
+  **Not reachable, with the evidence and the probe:** `Apply`'s `a %s event folds as %q` refusal
+  (`state.go:149`) needs a keyed type whose op, or whose `x-mcr-op-when` op, is `append`, `point` or `status`; the only
+  `x-mcr-op-when` in the schema is `schema/mcremote-wire.schema.json:6770` (`remove`), and
+  `TestKeyedFoldHandlesEveryOp` checks every keyed type and every conditional op against the four ops `Apply` folds, so
+  a schema that breaks this fails that test before the branch runs. `Apply`'s `a held snapshot is a JSON object`
+  (`state.go:134`) needs a held snapshot that is not an object: `put` stores `Canonical` of an object and
+  `StateFromDoc` refuses any other `event`; `TestSnapsAreObjects` decodes every snapshot the whole corpus folds to and
+  finds objects only. The session's `keyed state not updated` log (`manager.go`, `foldKeyedLocked`) needs `json.Marshal`
+  of a keyed event to fail; the one payload with a failing `MarshalJSON` is `CodexPayload` (`event/codex.go:32`), carried
+  only by `codex_*` types, which are `upsert` with a key path and so not keyed; `TestKeyedFoldHandlesEveryOp` asserts no
+  keyed type starts with `codex_`. Dart: `WireState.apply`'s final `return false` (an op the state does not hold) is
+  unreachable on the same ground (`wireOps` and `wireOpWhen` are generated from the schema the Go probe reads); the
+  non-object and no-type paths are tested.
+* **Repeated race runs** (the tests that wait on a goroutine or an event: `TestHistoryFileCarriesKeyedState`,
+  `TestHistoryOfAnotherSchemaSetAside`, `TestSetAsideSessionContinuesPastLastSeq`, `TestClearEmptiesKeyedState`,
+  `TestStoredEventFoldsIntoSavedState`, `TestStateSurvivesEviction`, `TestUnreadableStateKeepsTheEvents`,
+  `TestSetAsideFailureStartsEmpty`, `TestKeyedStateWithoutAStoreIsEmpty`, `TestEmptyStateIsNotSaved`; no wall-clock
+  deadline decides one: each blocks on the daemon's delivery of the event): `env GOMAXPROCS=2 go test -race -count=50
+  -run '<those>' ./internal/session/` exit 0 on the Linux machine (`run-on-host --need linux --race`, 32 s) and exit 0 on
+  the Mac (`run-heavy`, 31 s).
+* **Docs.** `docs/guides/protocol-v1.md:39` fixed (it still said an event that fails its check is kept and warned, which
+  P9r's CX2 removed); the durable-transcript bullets gain the keyed state, the stamp and the rename aside;
+  `docs/architecture.md` (a keyed-state paragraph after the op tables); `apps/mobile/docs/architecture.md` (the cache
+  stamp, `wire_state.dart`); `CHANGELOG.md` `[Unreleased]` Changed; `AGENTS.md` (the `state.json` regeneration command).
+  Open: none.
+* **Rev decision.** The schema changes by one keyword on one variant. `python3 scripts/wiregen.py --check-rev` against
+  `HEAD`'s schema exits 0 at rev 2: a new `x-mcr-op-when` is not on the rule's list (no def, property, enum value,
+  mapping or type changed), and it changes what no peer reads (the daemon and the phone fold it only locally). `SchemaRev`
+  is not raised; `SchemaSHA256` changes, so the first daemon and phone built from this commit refuse a build of
+  another hash (`version_mismatch`) and set aside saved data as above. **0257 AR6:** P10 is schema-changing by hash
+  and not by rev. It is not 0251's last schema-changing phase (P11 changes `session_config`'s op; P24 adds `plan_path`
+  keys), so 0257's wire phases do not ride its release.
+* **Fast checks.** `go vet ./internal/... ./cmd/... ./scripts/...` 0; `gofmt -l` empty; `go test -count=1` of
+  `internal/wire/...`, `event`, `protocol`, `scripts/...` 0, and of `session`, `ws`, `relay`, `relayhost`, `cli` 0 (through
+  `run-heavy`); the plan's exit commands each 0 (`-run 'TestCanonicalLineShape|TestCorpusFold|TestHistoryFileCarriesKeyedState|TestStateSurvivesEviction|TestKeyedStateMemoryBound' ./internal/...`,
+  `-run 'TestOpWhenFolds|TestCanonicalLineShape' ./internal/wire/`,
+  `-run 'TestHistoryOfAnotherSchemaSetAside|TestHistoryFileCarriesKeyedState' ./internal/session/`,
+  `-run TestClearEmptiesKeyedState ./internal/session/`); `scripts/wiregen_test.py` 0 (176 tests); `wiregen.py --check` 0
+  (98 files); `--check-rev` 0; `flutter analyze` of the changed Dart files 0; `dart format --set-exit-if-changed` 0;
+  `flutter test` (under `timeout -k 30 1800`, `run-heavy`) of `wire_corpus`, `wire_state`, `clear_keyframe`,
+  `transcript_cache_stamp`, the four other transcript-cache files and `wire_tables` 178 passed, and of
+  `history_replay` and `transcripts_container` 23 passed; `make check-records` 0; `make markdownlint-docs` 0 and
+  `markdownlint-records` 0. The three full gates have not run.
+
+#### P10 build pass 2, 2026-12-09: deviation, code review: three owner rulings and the fixes (MADR Amendment AL)
+
+The coordinator's code review of pass 1 returned FIX REQUIRED. Three cases went to the owner. Rulings, quoted exactly,
+recorded in MADR Amendment AL (rows W42, REL1, SD3, SD4, FG1, FG2, K8e):
+
+* **I1, "Hold releases from P10 (Recommended)".** No daemon or phone release is cut from P10's commit until the release
+  that carries 0251's last schema-changing phase and 0257 P2 and P3. A hotfix before then ships from a branch off
+  `19b91e6f`. `0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md`'s "P1 ships with any daemon release" carries a
+  dated note saying P1 rides that release.
+* **I2, "Unique names; skip saves on failure (Recommended)".** `history.json` of another schema is set aside as
+  `history.<stamp>.json.bak`, or `history.<stamp>.<n>.json.bak` for the first free `n`; the name is claimed with `O_EXCL`
+  and an existing backup is never replaced. A failed rename leaves the file, `SaveHistory` returns an error and writes
+  nothing over it, and the next load tries again (`Store.stale`, the `rename` and stamp seams in `internal/session/store.go`).
+* **Fold, "Generate the fold".** `scripts/wiregen.py` emits the keyed-state fold: `internal/wire/fold_gen.go` and the
+  tail of `wire_gen.dart` (`Keyed`/`wireKeyed`, the key field, the effective op with `x-mcr-op-when`, the upsert merge);
+  `state.go` and `wire_state.dart` keep the slots, the budget, the canonical encoder and the state document. The
+  generator refuses a keyed type whose key path is not one field or whose conditional op the state does not hold, and
+  `--check` compares `fold_gen.go` (99 files). This supersedes pass 1's reading (2), "the fold is hand-written code over
+  generated tables".
+  * **The first-upsert rule, decided.** Pass 1's Go fold kept `null`, `[]` and `{}` on an upsert with nothing held and the
+    Dart fold dropped them. Both now drop them (an empty value is never a present field), by row S4b and AD2's "absent
+    keeps", 0252 §5.3, and the reducer's `ev.modes.isNotEmpty ? ev.modes : current.modes`
+    (`transcript_reducer.dart:140-143`); the corpus `state.json` files did not change. The shared vectors
+    `testdata/wire-fold-vectors.json` (6 cases, including this one) are folded by `TestFoldVectors` and
+    `wire_fold_vectors_test.dart`.
+
+**Fixes.**
+
+* **I3.** goconst (`state.go`): the op and envelope-member names are constants (`opRemove`, `opReplace`, `opSet`,
+  `opUpsert`, `keyField`, `seqField`, `sessionIDField`, `timestampField`, `typeField`). `make pre-add-check` over the 15
+  touched Go files exits 0 (gofmt, golangci-lint on linux, darwin, windows and every opt-in tag, govulncheck); it now
+  belongs to this phase's fast checks. `foldKeyedLocked` and `appendHistoryLocked` return the error and the two call sites
+  (`manager.go` pump, `commands.go` `emitEventLocked`) log it through `m.log`; no global `slog` remains.
+* **CHANGELOG.** "on first start the daemon renames each such `history.json`" now reads "on each session's first load",
+  and says a taken name is never overwritten and a failed rename leaves the file.
+* **CL1's phone half.** `WireState.clear` has no production caller yet. Carry-forward notes are in P12's and P15's
+  sections above ("P12, carry-forward note", "P15, carry-forward note"); P12 calls it where the phone sees `/clear`, and
+  P15's exit drives that call site.
+* **The NaN and infinity question.** Traced: `usage_update`'s `CostUSD` (`event.go:439`) is assigned nowhere outside tests
+  (`git grep CostUSD`; `provider.go:1383` is `AgentSessionUsage`'s). `SessionCost.Amount` (`event.go:453`) has two
+  producers: `acpagent/convert.go:30` returns nil for a negative, NaN or infinite amount, and
+  `grok/notifications.go:226` is an `int64` tick count divided by the constant `usdTicksPerUSD` (`grok/ops.go:248`).
+  No producer can send a value `json.Marshal` refuses, so the fold's marshal error is not reachable today. Decided per the
+  record: the error is still returned and logged, the event stays in the ring and the state as it was (row K8e,
+  `TestKeyedFoldErrorIsReturned`, with a NaN standing for it).
+
+**Red lines.** `FoldEmitter` cases in `scripts/wiregen_test.py` and `TestFoldVectors` have no base to fail on (`fold_rules`,
+`fold_gen.go` and the vectors are new): they fail there by compile error or missing function, and rely on the plants.
+`TestRollbackCycleKeepsBothBackups` and `TestSetAsideFailureLeavesTheFileAlone` use the store's new seams, so they fail
+at the base by compile error; the SD3 and SD4 plants are their red (the SD3 plant's failure line shows the first backup
+replaced by `a2`). The pass-1 `TestSetAsideFailureStartsEmpty` is replaced by the second.
+
+**Plants, pass 2** (`plant.py` at `e4deec5`, through `run-heavy`; 21 run, 20 caught on the first run and the 21st, FG2's Go
+plant, caught on its own after `TestUpsertTreatsEmptyAsAbsent` took the `[FG2,K2]` tag): the thirteen pass-1 plants that
+still apply, re-anchored (the Go `S8` plant is now in `fold_gen.go`, the Dart `S8` plant in `wire_gen.dart`), and:
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| SD3 | create the backup without `O_EXCL` (truncate) | `keyed_state_test.go:347` `[SD1,SD3] history.1-aaaaaaaa.json.bak does not hold a1's file` |
+| SD4 | `SaveHistory` ignores the stale mark | `keyed_state_test.go:279` `[SD1,SD4] SaveHistory wrote over a file of another schema` |
+| K8e | `foldKeyedLocked` drops the error | `keyed_state_test.go:367` `[K8e] error = <nil>` |
+| FG1 | the generator drops the conditional op from the Go rules | `wiregen_test.py` `[S8] the Go fold must carry x-mcr-op-when` |
+| FG1 | the generator allows a conditional op the state does not hold | `wiregen_test.py` `GenError not raised` |
+| FG2 | the Go merge keeps an empty value | `state_test.go` `TestFoldVectors` `[FG2,K2,S8]` and `TestUpsertTreatsEmptyAsAbsent` `[FG2,K2]` |
+| FG2 | the Dart merge keeps an empty value | `wire_fold_vectors_test.dart` `Expected:` the first-upsert document |
+
+**Branch audit (new branches).** `moveAside`: a free name, a taken name (`history.<stamp>.<n>`, `TestRollbackCycleKeepsBothBackups`
+reaches n = 1), a failed `OpenFile` that is not `ErrExist` (not reached: it needs a session directory that cannot be
+written, which `SaveHistory`'s `MkdirAll` and the earlier `ReadFile` have just done; evidence `store.go` `moveAside`, probe:
+none other than the injected `rename`, so the branch is a plain return of the OS error) and a failed rename (the
+seam, `TestSetAsideFailureLeavesTheFileAlone`, which also asserts no empty reservation is left). `stale`: set, cleared by a
+successful retry (same test), by a load of a file that is gone or of the right stamp (`LoadHistoryState`; the
+file-gone arm is not tested: the same one-line `delete`), and by `Delete`. `foldMerge`/`foldEmpty` and the Dart twins: held
+and not held, each empty kind, a present value (the vectors). The generator: a refused key path and a refused op (tests).
+`appendHistoryLocked`'s two log sites run only on a fold error, which no producer can cause (the NaN trace above); the
+returned error is tested at `entry` level.
+
+**Repeated race runs.** The twelve session tests that wait on a goroutine or an event, or that changed (`TestHistoryFileCarriesKeyedState`,
+`TestHistoryOfAnotherSchemaSetAside`, `TestSetAsideSessionContinuesPastLastSeq`, `TestClearEmptiesKeyedState`,
+`TestStoredEventFoldsIntoSavedState`, `TestStateSurvivesEviction`, `TestUnreadableStateKeepsTheEvents`,
+`TestSetAsideFailureLeavesTheFileAlone`, `TestRollbackCycleKeepsBothBackups`, `TestKeyedFoldErrorIsReturned`,
+`TestKeyedStateWithoutAStoreIsEmpty`, `TestEmptyStateIsNotSaved`): `env GOMAXPROCS=2 go test -race -count=50` exit 0 on the
+Linux machine (`run-on-host --need linux --race`) and exit 0 on the Mac (`run-heavy`). No wall-clock deadline decides any
+of them: the daemon's delivery is awaited on a channel, and the rename failure is injected, not timed.
+
+**Docs, pass 2.** `docs/guides/protocol-v1.md` (backup names, a failed rename), `docs/architecture.md` and
+`apps/mobile/docs/architecture.md` (the generated fold, the vectors), `CHANGELOG.md` (first load; names; a failed rename),
+`0257-PLAN` rollout note, this record's P12 and P15 notes. Open: none.
+
+**Fast checks, pass 2.** `make pre-add-check` (15 files) 0; `golangci-lint run` of `internal/wire`, `session`, `event`,
+`ws` 0; `go vet`, `gofmt -l` clean; `go test -count=1` of `internal/wire/...`, `event`, `protocol`, `scripts/...`,
+`session` 0; `scripts/wiregen_test.py` 0 (182 tests); `wiregen.py --check` 0 (99 files); `--check-rev` against `HEAD`'s
+schema 0 (rev 2: the schema did not change in pass 2); `flutter test` (`timeout -k 30 1800`, `run-heavy`) of the corpus,
+state, fold-vector, clear, cache and `history_replay`/`transcripts_container` files 208 passed; `flutter analyze` and
+`dart format` of the changed Dart files clean. The three full gates have not run.
+
+#### P10 build pass 3, 2026-12-10: deviation, delta-review minors (MADR Amendment AM)
+
+A third build pass on one phase is a deviation. The owner approved it, 2026-12-09, on the pass-2 delta review's Minor
+items, quoted: **"Pass 3 now, then commit"** (option text: "A fresh builder fixes all five items, adds plants, then a
+delta review, then all three full gates again (Mac preflight, Linux race, Windows)"). Rows K8f, SD5, SD6, FG3 and FG4
+and AD144 to AD146 are in MADR Amendment AM. The pass-2 delta review's report is not on disk; the items below are from
+the coordinator's ledger, each located in the code first.
+
+1. **A stored event's fold error is dropped.** `internal/session/commands.go`, `emitStoredEvent`: `_, _ = state.Apply`
+   and the marshal error discarded. Fix: one `foldKeyed` function (`manager.go`) used by `foldKeyedLocked` and this path;
+   the error is logged. Row K8f.
+2. **An empty backup after a crash between the claim and the rename.** `internal/session/store.go`, `moveAside`. No row
+   decides it, so nothing is built: it is a question to the owner (Amendment AM, "Open").
+3. **Two more fold vectors.** FG3 and FG4, in `testdata/wire-fold-vectors.json`, folded by `TestFoldVectors` and
+   `wire_fold_vectors_test.dart`.
+4. **`moveAside`'s failed `OpenFile` that is not `ErrExist`** (`store.go`), through a `claim` seam. Row SD5.
+5. **`stale`'s file-gone arm** (`store.go`, `LoadHistoryState`). Row SD6.
+
+Also: the 12 P10 lines of `CHANGELOG.md` that the `v0.28.0` release commented out ("Do not worry about the changelog.
+Just comment the lines for now.") are live again: the two comment lines removed, no other CHANGELOG change
+(`git diff` hunk `@@ -69,0 +70,12 @@`).
+
+**Fixes.**
+
+* **Item 1 (K8f).** `foldKeyed(state, ev)` (`manager.go`) is the one fold; `foldKeyedLocked` calls it and
+  `emitStoredEvent` (`commands.go`) now logs its error through `m.log` ("keyed state not updated", with the session id)
+  where it was `_, _ = state.Apply`. The `wire` import left `commands.go`.
+* **Item 2.** First reported as a question; the owner ruled it, 2026-12-10, quoted: **"Reuse an empty backup name
+  (Recommended)"** (see "Item 2, ruled" below; MADR AD147, row SD7).
+* **Item 3 (FG3, FG4).** Two vectors added to `testdata/wire-fold-vectors.json` (8 cases now; the thresholds in
+  `TestFoldVectors` and `wire_fold_vectors_test.dart` are 8). FG3, "a replace keyed by approval_group_id holds one slot
+  per group, and an absent key is a slot of its own": five `approval_summary` events, groups `g1`, `g2`, `g1` again and two
+  with none; the document holds `g1` at seq 3, `g2` at seq 2 and one keyless slot at seq 5 (the latest). FG4, "an upsert
+  replaces a field it carries whole and keeps the rest, for collaboration_mode too": a held two-item
+  `collaboration_modes` and `current_collaboration_mode_id`, then an event with a one-item list and no id; the document
+  holds the one-item list and the held id. The docs were written by `-update-corpus` and read by hand against these rules;
+  the Dart fold gives the same bytes.
+* **Items 4 and 5 (SD5, SD6).** `Store.claim` (`claimFile`, the `O_EXCL` create) is a seam beside `rename`, used by
+  `moveAside`. `TestBackupClaimFailureLeavesTheFileAlone` fails the claim: nothing is renamed, the file and its directory
+  are untouched, a save is refused, and the retry sets it aside. `TestStaleClearsWhenTheFileIsGone` marks a session stale,
+  removes the file, and loads and saves.
+* **Tags.** plant.py counts a failure tagged with another row against a plant, so assertions that rest on a sibling row
+  carry its tag: `[K7a,K8f]`, `[SD1,SD5]`, `[SD4,SD5]`, `[SD1,SD4,SD6]` (the new tests), `[FG3,K2,S8]` (`TestCorpusFold`:
+  the corpus has an `approval_summary` case) and `[FG2,FG4,K2]` (`TestUpsertTreatsEmptyAsAbsent` uses
+  `collaboration_mode`). `TestFoldVectors` is `[FG2,FG3,FG4,K2,S8]`. The "wrote over" check in the SD5 test is a `Fatal`,
+  so a plant that lets a save through gives one line, not the later ones.
+
+**Red lines.** The fixes were written before the tests (a breach of the order, recorded here), so the base is not run for
+K8f and SD5. K8f: the plant "drop the error again" is the red, `keyed_state_test.go:455` `[K8f] the fold error was not
+logged`. SD5: it fails at the base by compile error (no `claim`); its plant gives `:368` `[SD5] renamed ... history.json
+to ... history.unstamped.json.bak though the claim failed`. SD6: the branch already worked, so the test is green at the
+base; its plant is the red, `:421` `[SD6] the session is still stale after its file is gone`. The vectors were red with
+empty docs: `state_test.go:64` `[FG2,K2,S8] a replace keyed by approval_group_id holds one slot per group ...` with the
+fold's document under `got` and nothing under `want`, and the same for the collaboration_mode vector, before
+`-update-corpus`.
+
+**Plants, pass 3** (`plant.py` at `e4deec5`, through `run-heavy`; the P10 plants file is not on disk from pass 2, so it was
+rebuilt from this entry's tables in the session scratch directory and is not committed): 28 run = the 14 pass-1 plants,
+the 7 of pass 2 and 7 new, one per row below. Run 1 caught 23 (K7a, SD1, SD4, FG3 Go and FG4 Go failed another row's
+tag), run 2 caught 26, run 3 caught 27 and the 28th, SD4's, was caught on its own (`--only`) after the SD5 test's
+"wrote over" check became a `Fatal`: `keyed_state_test.go:279` `[SD1,SD4] SaveHistory wrote over a file of another schema
+that could not be set aside`. Final: 28 run, 28 caught.
+
+| Row | Plant | Caught by |
+| --- | --- | --- |
+| K8f | `emitStoredEvent` drops the fold error again | `keyed_state_test.go:455` `[K8f] the fold error was not logged` |
+| SD5 | ignore the claim's error | `keyed_state_test.go:368` `[SD5] renamed ... though the claim failed` |
+| SD6 | leave the stale mark when the file is gone | `keyed_state_test.go:421` `[SD6] the session is still stale after its file is gone` |
+| FG3 | the Go key table drops `approval_group_id` | `TestFoldVectors` `[FG2,FG3,FG4,K2,S8]` (and `TestCorpusFold` `[FG3,K2,S8]`) |
+| FG3 | the Dart key table drops `approval_group_id` | `wire_fold_vectors_test.dart` `Expected:` the first vector's document |
+| FG4 | the Go table folds `collaboration_mode` as a replace | `TestUpsertTreatsEmptyAsAbsent` `[FG2,FG4,K2]` and `TestFoldVectors` |
+| FG4 | the Dart table folds `collaboration_mode` as a replace | `wire_fold_vectors_test.dart` `Expected:` the second vector's document |
+
+**Branch audit, pass 3.** `moveAside`'s failed `OpenFile` that is not `ErrExist` (SD5) and `stale`'s file-gone arm (SD6)
+are tested, which closes pass 2's two "not reached" notes. `emitStoredEvent`'s log site runs only on a fold error, so
+K8f uses the same NaN as K8e. Nothing else is new.
+
+**Repeated race runs.** The pass-2 twelve session tests and the three new ones (`TestBackupClaimFailureLeavesTheFileAlone`,
+`TestStaleClearsWhenTheFileIsGone`, `TestStoredKeyedFoldErrorIsLogged`; none waits on a goroutine, timer or event, so they
+are in the run for completeness): `env GOMAXPROCS=2 go test -race -count=50` exit 0 on the Linux machine
+(`run-on-host --need linux --race`) and exit 0 on the Mac (`run-heavy`). No wall-clock deadline decides any of them.
+
+**Docs, pass 3.** `docs/guides/protocol-v1.md` (a backup name that cannot be created leaves the file; a stale session
+whose file is gone saves again), `docs/architecture.md` (the vectors' cases). `apps/mobile/docs/architecture.md` and
+`CHANGELOG.md` (beyond the two comment lines) needed no change. Open: the one question above.
+
+**Fast checks, pass 3.** `make pre-add-check` (the five Go files) 0 (run again after the last test edit, 0);
+`golangci-lint run` of `internal/session/...` and `internal/wire/...` 0; `go vet`, `gofmt -l` clean;
+`go test -count=1` of `internal/wire/...`, `event`, `protocol`, `scripts`, `session`, `ws` 0; `scripts/wiregen_test.py` 0
+(182 tests); `wiregen.py --check` 0 (99 files); `--check-rev` against `HEAD`'s schema 0 (the schema did not change);
+`flutter test` (`timeout -k 30 1800`, `run-heavy`) of the fold-vector, corpus, state, clear, cache-stamp and tables files
+152 passed; `flutter analyze` and `dart format` of `wire_fold_vectors_test.dart` clean; `make check-records` 0;
+`make markdownlint-docs` 0 and `markdownlint-records` 0. The three full gates have not run.
+
+**Item 2, ruled (2026-12-10).** The owner ruled, quoted: **"Reuse an empty backup name (Recommended)"** (option text:
+"moveAside treats an existing 0-byte backup as free and renames over it (an empty backup holds no data, and the store
+lock serialises it). Cost: a few lines, one row, a test and a plant in this pass; the first time a backup name is
+overwritten, only when empty"). MADR AD147, row SD7.
+
+* **Fix.** `moveAside` (`store.go`): on `ErrExist` it stats the name; a regular 0-byte file is renamed over and its name
+  used (a failed rename is returned, the stale path of SD4), anything else takes the next name as before.
+* **Test, red first.** `TestEmptyBackupNameIsReused` before the code: `keyed_state_test.go:415` `[SD7] the empty backup name
+  was not reused: err=<nil> ""`, `:418` `[SD7] the file skipped an empty backup name`, `:427` `[SD3,SD7] a backup with
+  content was replaced`, `:430` `[SD3,SD7] the second file did not take the next free name`. It does not wait on a
+  goroutine, timer or event, so no repeated race run was made for it. Tags `[SD1,SD3,SD7]` on the rollback test and
+  `[SD1,SD7]` on the SD7 test's load check.
+* **Plant.** SD7, "treat any existing backup as free" (`fi.Size() == 0` to `>= 0`): caught by `keyed_state_test.go:427`
+  `[SD3,SD7] a backup with content was replaced`.
+* **Plants, whole set, after the last test edit: 29 run, 29 caught, 0 not caught.** The Mac's `run-heavy` queue held
+  another repository's plant run for over 55 minutes, and the coordinator cancelled this run's queued ticket at the
+  owner's request. The set ran on the Linux machine instead (`run-heavy` there, a copy of this working tree with its 65
+  uncommitted paths in a scratch directory, plant.py at `e4deec5`), exit 0. The scratch copy was deleted.
+* **Fast checks, that machine, on the same copy.** `make pre-add-check` (five Go files) 0; `golangci-lint run` of
+  `internal/session/...` and `internal/wire/...` 0; `go vet` 0, `gofmt -l` clean; `go test -count=1` of `internal/wire/...`,
+  `session`, `ws`, `event`, `protocol` 0.
+* **Docs.** `docs/guides/protocol-v1.md` (a 0-byte backup is renamed over; one with content never). `CHANGELOG.md` is
+  unchanged by instruction ("A name already taken is never overwritten" now reads slightly stronger than a 0-byte name,
+  a follow-up for the release notes).

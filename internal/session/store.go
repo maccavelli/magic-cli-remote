@@ -2,7 +2,9 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"github.com/maccavelli/magic-cli-remote/internal/event"
 	"github.com/maccavelli/magic-cli-remote/internal/fsutil"
 	"github.com/maccavelli/magic-cli-remote/internal/provider"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // Record is durable session metadata on disk.
@@ -74,7 +77,26 @@ type Store struct {
 	root string
 	log  *slog.Logger
 	mu   sync.Mutex
+	// rev and sha are the schema stamp this store writes and reads (the
+	// daemon's own, wire.SchemaRev and wire.SchemaSHA256); a test sets another
+	// to stand for the other side of a rollback.
+	rev int
+	sha string
+	// rename moves a history.json aside; os.Rename, except in a test that makes
+	// it fail.
+	rename func(oldpath, newpath string) error
+	// claim creates the backup name exclusively; claimFile, except in a test
+	// that makes it fail (0251 AD145, row SD5).
+	claim func(path string) (*os.File, error)
+	// stale holds the sessions whose history.json is of another schema and could
+	// not be set aside. Nothing is saved over it until a load sets it aside
+	// (0251 AD118, row SD1).
+	stale map[string]bool
 }
+
+// errHistoryStale is SaveHistory's refusal to write over a history.json of
+// another schema that could not be set aside.
+var errHistoryStale = errors.New("history.json is of another schema and could not be set aside; not overwritten")
 
 // OpenStore creates the sessions root directory.
 func OpenStore(dataDir string) (*Store, error) {
@@ -82,7 +104,13 @@ func OpenStore(dataDir string) (*Store, error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
-	return &Store{root: root, log: slog.Default()}, nil
+	return &Store{root: root, log: slog.Default(), rev: wire.SchemaRev, sha: wire.SchemaSHA256,
+		rename: os.Rename, claim: claimFile, stale: map[string]bool{}}, nil
+}
+
+// claimFile creates path, failing with fs.ErrExist when it is taken.
+func claimFile(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 }
 
 // atomicWrite durably replaces path with b via unique same-directory staging.
@@ -222,6 +250,7 @@ func (s *Store) Delete(id string) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("delete session %s: %w", id, err)
 	}
+	delete(s.stale, id)
 	return nil
 }
 
@@ -231,6 +260,16 @@ func (s *Store) Delete(id string) error {
 type historyFile struct {
 	// Events is oldest-first, each stamped with Seq from the live pump.
 	Events []event.Event `json:"events"`
+	// State is the keyed state document (wire.State.Doc), beside the events
+	// and never evicted with them (0251 MADR AD10, rows K7a and K8). Omitted
+	// when the session holds no keyed state, which is also what /clear saves
+	// (row CL1).
+	State json.RawMessage `json:"state,omitempty"`
+	// SchemaRev and SchemaSHA256 stamp the file with the wire schema it was
+	// written under. A file with another stamp, or none, is set aside on load
+	// (0251 AD118, row SD1).
+	SchemaRev    int    `json:"schema_rev,omitempty"`
+	SchemaSHA256 string `json:"schema_sha256,omitempty"`
 }
 
 func (s *Store) historyPath(id string) string {
@@ -287,12 +326,20 @@ func (s *Store) SaveEpoch(epoch string, clean bool) error {
 // sessions lose every user_message (MADR 0138 F1).
 //
 // Files are 0600 under the session dir (same uid as the daemon; no off-host sync).
-func (s *Store) SaveHistory(id string, events []event.Event) error {
+//
+// state is the session's keyed state (nil or empty for none), saved beside the
+// events as `state` with the file's schema stamp (0251 MADR AD10, AD118; rows
+// K7a and SD1). The ring may have evicted the events a snapshot came from; the
+// state still holds it (row K8).
+func (s *Store) SaveHistory(id string, events []event.Event, state *wire.State) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	dir := s.safeDir(id)
 	if dir == s.root {
 		return fmt.Errorf("invalid session id")
+	}
+	if s.stale[id] {
+		return errHistoryStale
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -300,7 +347,11 @@ func (s *Store) SaveHistory(id string, events []event.Event) error {
 	// Bound the file so disk cannot grow without bound, by the same policy the
 	// live ring uses.
 	events = boundHistoryByClass(events, historyFileBudgetBytes)
-	b, err := json.Marshal(historyFile{Events: events})
+	hf := historyFile{Events: events, SchemaRev: s.rev, SchemaSHA256: s.sha}
+	if state.Len() > 0 {
+		hf.State = state.Doc()
+	}
+	b, err := json.Marshal(hf)
 	if err != nil {
 		return err
 	}
@@ -308,10 +359,94 @@ func (s *Store) SaveHistory(id string, events []event.Event) error {
 	return s.atomicWrite(s.historyPath(id), b)
 }
 
+// stampText names a schema stamp for a warning.
+func stampText(rev int, sha string) string {
+	if sha == "" {
+		return "none"
+	}
+	return fmt.Sprintf("rev %d, sha256 %s", rev, sha)
+}
+
+// setAsideHistory renames a history.json written under another schema to
+// history.<rev>-<hash8>.json.bak (history.unstamped.json.bak when it has no
+// stamp) in the session's directory, so it is never read again, and warns once
+// with both stamps. A name that is taken is never overwritten: the file takes
+// history.<stamp>.<n>.json.bak with the first free n, the name made exclusively,
+// so a rollback and upgrade cycle keeps every file it sets aside. When the
+// rename fails the file stays where it is, the session is marked stale so no save
+// writes over it, and the next load tries again (0251 AD118, row SD1). The
+// caller holds s.mu.
+func (s *Store) setAsideHistory(id string, hf historyFile) {
+	stamp := "unstamped"
+	if hf.SchemaSHA256 != "" {
+		stamp = fmt.Sprintf("%d-%s", hf.SchemaRev, hf.SchemaSHA256[:min(8, len(hf.SchemaSHA256))])
+	}
+	attrs := []any{
+		slog.String("session_id", id),
+		slog.String("file_stamp", stampText(hf.SchemaRev, hf.SchemaSHA256)),
+		slog.String("daemon_stamp", stampText(s.rev, s.sha)),
+	}
+	name, err := s.moveAside(id, stamp)
+	if err != nil {
+		s.stale[id] = true
+		s.log.Warn("session history written under another schema; the rename aside failed, the file stays "+
+			"and is not overwritten, and the next load tries again", append(attrs, slog.String("err", err.Error()))...)
+		return
+	}
+	delete(s.stale, id)
+	s.log.Warn("session history written under another schema; set aside, the transcript starts empty",
+		append(attrs, slog.String("set_aside_as", name))...)
+}
+
+// moveAside renames history.json to the first free history.<stamp>.json.bak or
+// history.<stamp>.<n>.json.bak. Each name is claimed by creating it with
+// O_EXCL, so an existing file with content is never replaced; the rename then
+// replaces only an empty file, the one this call made or one a crash left (row
+// SD7).
+func (s *Store) moveAside(id, stamp string) (string, error) {
+	dir := s.safeDir(id)
+	for n := 0; ; n++ {
+		name := "history." + stamp + ".json.bak"
+		if n > 0 {
+			name = fmt.Sprintf("history.%s.%d.json.bak", stamp, n)
+		}
+		to := filepath.Join(dir, name)
+		f, err := s.claim(to)
+		if errors.Is(err, fs.ErrExist) {
+			// A 0-byte backup holds no data: a crash between the claim and the
+			// rename left it. Its name is free; one with content never is (AD147).
+			if fi, serr := os.Stat(to); serr == nil && fi.Mode().IsRegular() && fi.Size() == 0 {
+				if err := s.rename(s.historyPath(id), to); err != nil {
+					return "", err
+				}
+				return name, nil
+			}
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_ = f.Close()
+		if err := s.rename(s.historyPath(id), to); err != nil {
+			_ = os.Remove(to)
+			return "", err
+		}
+		return name, nil
+	}
+}
+
 // LoadHistory returns the durable transcript for a session, or an empty
 // non-nil slice when missing/corrupt. Unknown ids are not an error (same
-// contract as live History).
+// contract as live History). A file written under another schema is set aside
+// and reads as empty (row SD1).
 func (s *Store) LoadHistory(id string) []event.Event {
+	events, _ := s.LoadHistoryState(id)
+	return events
+}
+
+// LoadHistoryState is LoadHistory with the keyed state saved beside the events;
+// the state is empty when the file holds none.
+func (s *Store) LoadHistoryState(id string) ([]event.Event, *wire.State) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, err := os.ReadFile(s.historyPath(id))
@@ -319,14 +454,16 @@ func (s *Store) LoadHistory(id string) []event.Event {
 		// A session with no transcript yet is the normal cold case; warning on
 		// it would train the reader to ignore this line. Anything else lost a
 		// transcript that exists (MADR 0141 F3).
-		if !os.IsNotExist(err) {
+		if os.IsNotExist(err) {
+			delete(s.stale, id)
+		} else {
 			s.log.Warn("session history unreadable; transcript dropped",
 				slog.String("session_id", id),
 				slog.String("path", s.historyPath(id)),
 				slog.String("err", err.Error()),
 			)
 		}
-		return []event.Event{}
+		return []event.Event{}, &wire.State{}
 	}
 	var hf historyFile
 	if err := json.Unmarshal(b, &hf); err != nil {
@@ -337,16 +474,35 @@ func (s *Store) LoadHistory(id string) []event.Event {
 			slog.String("hint", "the file must be {\"events\":[...]}; a bare JSON array "+
 				"decodes as no events"),
 		)
-		return []event.Event{}
+		return []event.Event{}, &wire.State{}
 	}
 	if hf.Events == nil {
 		s.log.Warn("session history has no events key; transcript dropped",
 			slog.String("session_id", id),
 			slog.Int("bytes", len(b)),
 		)
-		return []event.Event{}
+		return []event.Event{}, &wire.State{}
 	}
-	return boundHistoryByClass(hf.Events, historyFileBudgetBytes)
+	if hf.SchemaSHA256 != s.sha {
+		s.setAsideHistory(id, hf)
+		return []event.Event{}, &wire.State{}
+	}
+	delete(s.stale, id)
+	state := &wire.State{}
+	if len(hf.State) > 0 {
+		st, err := wire.StateFromDoc(hf.State)
+		if err != nil {
+			// The events are intact; the state is not rebuilt from them (0251
+			// AD109), so the session starts with none.
+			s.log.Warn("session history state did not parse; keyed state dropped",
+				slog.String("session_id", id),
+				slog.String("err", err.Error()),
+			)
+		} else {
+			state = st
+		}
+	}
+	return boundHistoryByClass(hf.Events, historyFileBudgetBytes), state
 }
 
 // historyFileBudgetBytes bounds one session's durable transcript. Equal to the

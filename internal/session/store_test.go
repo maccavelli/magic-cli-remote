@@ -48,7 +48,7 @@ func TestStoreSaveHistoryRoundTrip(t *testing.T) {
 		{Type: event.TypeUserMessage, SessionID: "h1", Seq: 1, Text: "hi"},
 		{Type: event.TypeNotice, SessionID: "h1", Seq: 2, Text: "note"},
 	}
-	if err := store.SaveHistory("h1", events); err != nil {
+	if err := store.SaveHistory("h1", events, nil); err != nil {
 		t.Fatalf("save history: %v", err)
 	}
 	got := store.LoadHistory("h1")
@@ -56,7 +56,7 @@ func TestStoreSaveHistoryRoundTrip(t *testing.T) {
 		t.Fatalf("history round-trip mismatch: %+v", got)
 	}
 	// Overwrite the existing history file.
-	if err := store.SaveHistory("h1", events[:1]); err != nil {
+	if err := store.SaveHistory("h1", events[:1], nil); err != nil {
 		t.Fatalf("resave history: %v", err)
 	}
 	if got := store.LoadHistory("h1"); len(got) != 1 {

@@ -76,7 +76,7 @@ func TestSeqBoundsFromDurableHistory(t *testing.T) {
 	for seq := uint64(100); seq <= 150; seq++ {
 		events = append(events, event.Event{Type: "noop", SessionID: "s1", Seq: seq})
 	}
-	if err := store.SaveHistory("s1", events); err != nil {
+	if err := store.SaveHistory("s1", events, nil); err != nil {
 		t.Fatal(err)
 	}
 

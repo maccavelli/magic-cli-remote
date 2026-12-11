@@ -2,6 +2,8 @@
 
 package event
 
+import "slices"
+
 // typeSemantics is one event type's delivery, retention class, merge op and
 // key, from its variant in the schema
 // (0251-MADR-an-optional-schema-standard-for-the-phone-wire.md, AD4).
@@ -10,6 +12,13 @@ type typeSemantics struct {
 	class   Class
 	op      string
 	key     string
+	opWhen  []OpWhen
+}
+
+// OpWhen is one conditional op (x-mcr-op-when): while the boolean field is true,
+// the event folds as Op instead of the type's own op (row S8).
+type OpWhen struct {
+	Field, Op string
 }
 
 // semantics holds every event type's semantics. A type it does not hold is
@@ -93,7 +102,7 @@ var semantics = map[Type]typeSemantics{
 	// D1, D2, Amendment 1). Delivery: An identified plan is the same kind of snapshot, one per plan ID,
 	// and a dropped removal would leave a withdrawn plan on screen (MADR 0192 D3). Retention: Progress:
 	// detail that made sense while the turn ran.
-	"identified_plan": {control: true, class: ClassProgress, op: "replace", key: "plan_id"},
+	"identified_plan": {control: true, class: ClassProgress, op: "replace", key: "plan_id", opWhen: []OpWhen{{"plan_removed", "remove"}}},
 	// TypeNotice is a daemon-originated informational line (e.g. the output of a built-in slash command
 	// like /model or /help). Rendered as a system message, distinct from TypeError so it is not styled as
 	// a failure. Retention: Telemetry: restated by the next report.
@@ -195,6 +204,12 @@ var semantics = map[Type]typeSemantics{
 func OpOf(t Type) (op, key string) {
 	s := semantics[t]
 	return s.op, s.key
+}
+
+// OpWhenOf returns an event type's conditional ops (x-mcr-op-when), sorted by field:
+// nil for a type with none.
+func OpWhenOf(t Type) []OpWhen {
+	return slices.Clone(semantics[t].opWhen)
 }
 
 // Bounds from x-mcr-bound, in bytes.

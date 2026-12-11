@@ -262,7 +262,7 @@ identifiers redacted. **Size.** S.
 
 ## Rollout and Rollback
 
-P1 ships with any daemon release: a gobble prompt then waits instead of being cancelled at 120 s, and a config with a
+P1 ships with any daemon release *(2026-12-09, 0251 Amendment AL, AD141, the owner's ruling "Hold releases from P10 (Recommended)": no daemon or phone release is cut from 0251's P10 commit until the release that carries 0251's last schema-changing phase and this plan's P2 and P3, so P1 rides that release; a hotfix before then ships from a branch off `19b91e6f`)*: a gobble prompt then waits instead of being cancelled at 120 s, and a config with a
 non-zero gobble timeout must drop the key *(2026-12-08, Amendment A: superseded by AR5: the value is read as 0, with one warning)*. P2 and P3 ship together: an older phone meets the new daemon's
 `version_mismatch` and is told which side to update (0251 AD125). *(2026-12-08, Amendment A: only because P2 raises `SchemaRev`, R10; with
 equal revisions AD125's message says "both", which this sentence did not allow for.)* Once 0251's P10 is built, the release carrying P2 changes the

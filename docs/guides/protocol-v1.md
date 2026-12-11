@@ -36,8 +36,10 @@ refused for its shape alone:
 - **Events the daemon sends** are checked only in a debug build (`make debug`),
   which logs a violation at error and still sends the event. A release build
   does not check them.
-- **`history.json`**: an event that fails its check is kept, and one warning
-  per file per daemon run names the first such `seq`.
+- **`history.json`**: its events are not checked against the schema when it
+  loads. The file carries the schema stamp it was written under, and a file
+  with another stamp, or none, is set aside instead of read (see Durable
+  transcript below).
 - **The phone**, in debug and profile builds, checks each event and each
   payload whose `type` the schema's `x-mcr-response` names. It counts
   violations per type and path and shows the total on the Recent errors
@@ -972,6 +974,27 @@ mid-conversation can rebuild the transcript.
   session closes or the daemon restarts, `session.history` still returns that
   disk slice for listed (non-deleted) sessions. `session.delete` purges the
   transcript with the session directory. Wire paging caps still apply.
+- **Keyed state and the schema stamp (0251 P10):** each session also holds a
+  *keyed state*, the current snapshot of every keyed event type (plans,
+  modes, commands, sub-agents, goal, usage, capabilities, and the like) with its
+  `seq` as the version, beside the ring and never evicted with it. It is saved
+  in `history.json` as `state`, next to `events`, `schema_rev` and
+  `schema_sha256` (the revision and the SHA-256 of the wire schema the daemon
+  was built from). `/clear` empties the state with the transcript, and `seq`
+  continues past the cleared events. On load, a file whose `schema_sha256`
+  differs from the daemon's, or is missing, is renamed in the session's
+  directory to `history.<rev>-<hash8>.json.bak` (`history.unstamped.json.bak`
+  with no stamp) and never read again; a name already taken by a backup with
+  content is never overwritten (the file takes
+  `history.<rev>-<hash8>.<n>.json.bak`), while a 0-byte backup, which a crash
+  mid-rename leaves, is renamed over and its name reused; and a
+  failed rename, or a backup name that cannot be created, leaves the file,
+  saves nothing over it and is tried again at the next load (if the file is
+  gone by then, saving works again). The daemon logs one warning naming both stamps, and the
+  session starts with an empty transcript and keyed state.
+  `seq` continues past the session record's `last_seq`. The first daemon built
+  with this change therefore sets aside every transcript saved before it. The
+  files stay on disk for recovery by hand. Nothing on the wire changes.
 - An **unknown or never-active** session returns
   `{ "session_id", "events": [] }` — an empty list, **not** an error.
 

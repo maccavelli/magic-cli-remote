@@ -657,7 +657,7 @@ func TestResumeSkipsAnOrphanTranscript(t *testing.T) {
 	h := newAudienceHarness(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := h.store.SaveHistory("orphan-1", []event.Event{{Type: event.TypeAssistantChunk, SessionID: "orphan-1", Seq: 5}}); err != nil {
+	if err := h.store.SaveHistory("orphan-1", []event.Event{{Type: event.TypeAssistantChunk, SessionID: "orphan-1", Seq: 5}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, latest := h.mgr.SeqBounds("orphan-1"); latest == 0 {

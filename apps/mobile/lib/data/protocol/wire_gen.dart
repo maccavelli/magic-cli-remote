@@ -473,7 +473,7 @@ const int wireSchemaRev = 2;
 
 /// SHA-256 of the schema file with CRLF read as LF, in lower-case hex (AD98, row NR1).
 const String wireSchemaSha256 =
-    '4ddbbaf6ecdb808e513e323f6b465ad22c45799e1c22ff9f853e9104c3efd65d';
+    'fc32230a08b397d800d1a8c46d474e271fba0021a7c07151c124e26e7efa0c03';
 
 /// Each event type's `x-mcr-op`: how a client folds it (AD73, row S4a).
 const wireOps = <String, String>{
@@ -533,6 +533,11 @@ const wireKeys = <String, String>{
   'tool_call_update': 'tool_id',
 };
 
+/// Each type's `x-mcr-op-when`: a boolean field that, while true, changes the fold's op (AD27, row S8).
+const wireOpWhen = <String, Map<String, String>>{
+  'identified_plan': {'plan_removed': 'remove'},
+};
+
 /// The types a client may batch into one commit: `x-mcr-batch` (AD74, row G5a).
 const wireBatchable = <String>{
   'assistant_message_chunk',
@@ -545,6 +550,64 @@ const wireBatchable = <String>{
   'tool_call_update',
   'usage_update',
 };
+
+/// How each keyed type folds: its `x-mcr-op`, `x-mcr-key` field and `x-mcr-op-when` entries (AD2, AD27).
+const _foldRules =
+    <String, ({String op, String key, Map<String, String> when})>{
+      'approval_summary': (op: 'replace', key: 'approval_group_id', when: {}),
+      'available_commands': (op: 'replace', key: '', when: {}),
+      'collaboration_mode': (op: 'upsert', key: '', when: {}),
+      'identified_plan': (
+        op: 'replace',
+        key: 'plan_id',
+        when: {'plan_removed': 'remove'},
+      ),
+      'plan': (op: 'replace', key: '', when: {}),
+      'remote_commands': (op: 'replace', key: '', when: {}),
+      'session_capabilities': (op: 'set', key: '', when: {}),
+      'session_goal': (op: 'set', key: '', when: {}),
+      'session_mode': (op: 'upsert', key: '', when: {}),
+      'session_title': (op: 'set', key: '', when: {}),
+      'subagents': (op: 'replace', key: '', when: {}),
+      'usage_update': (op: 'set', key: '', when: {}),
+    };
+
+/// Whether [type]'s events fold into the keyed state (AD10).
+bool wireKeyed(String type) => _foldRules.containsKey(type);
+
+/// The value of [type]'s key field in [event]: empty for a type with no key path, and for an absent field.
+String wireFoldKey(String type, Map<String, Object?> event) {
+  final key = _foldRules[type]?.key ?? '';
+  if (key.isEmpty) return '';
+  final v = event[key];
+  return v is String ? v : '';
+}
+
+/// The op [event] folds as: its type's own op, or the op of the first `x-mcr-op-when` field that is true.
+String? wireFoldOp(String type, Map<String, Object?> event) {
+  final rule = _foldRules[type];
+  if (rule == null) return null;
+  for (final MapEntry(:key, :value) in rule.when.entries) {
+    if (event[key] == true) return value;
+  }
+  return rule.op;
+}
+
+/// An upsert's snapshot: [held] with every field [event] carries that is not empty laid over it. Null, an
+/// empty list and an empty object mean absent and keep what is held (row S4b).
+Map<String, Object?> wireFoldMerge(
+  Map<String, Object?>? held,
+  Map<String, Object?> event,
+) {
+  final merged = <String, Object?>{...?held};
+  for (final MapEntry(:key, :value) in event.entries) {
+    if (!_wireFoldEmpty(value)) merged[key] = value;
+  }
+  return merged;
+}
+
+bool _wireFoldEmpty(Object? v) =>
+    v == null || (v is List && v.isEmpty) || (v is Map && v.isEmpty);
 
 /// A reader for each protocol payload root, by its schema def (AD77, rows D1 and D5).
 const wirePayloadReaders = <String, WireValue? Function(Object?)>{

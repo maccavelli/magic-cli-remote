@@ -888,7 +888,7 @@ class Check(unittest.TestCase):
         self.assertEqual(rc, 0)
         rc, out, err = self.tree.main("--check", "--go", run=go_version_run())
         self.assertEqual(rc, 0, err)
-        self.assertIn("wiregen: compared 2 file(s)", out)
+        self.assertIn("wiregen: compared 3 file(s)", out)  # semantics_gen.go, validate_gen.go and fold_gen.go
 
     def test_drift_fails_naming_the_file(self):
         self.tree.main("--go", run=go_version_run())
@@ -1205,7 +1205,7 @@ class ContractImport(unittest.TestCase):
         self.assertEqual(self.schema_path.read_bytes(), first, "two runs are identical")
         rc, out, err = self.go("--check", "--go")
         self.assertEqual(rc, 0, err)
-        self.assertIn("wiregen: compared 5 file(s)", out)  # the schema, two Go files, two vectors
+        self.assertIn("wiregen: compared 6 file(s)", out)  # the schema, three Go files, two vectors
 
     def test_a_hand_edit_to_an_imported_def_fails_the_check(self):
         self.go("--go")
@@ -1305,7 +1305,7 @@ class ContractImport(unittest.TestCase):
         try:
             rc, out, err = tree.main("--go", run=go_version_run())
             self.assertEqual(rc, 0, err)
-            self.assertIn("wiregen: wrote 2 file(s)", out)
+            self.assertIn("wiregen: wrote 3 file(s)", out)
         finally:
             tree.close()
 
@@ -1596,6 +1596,114 @@ class RevRule(unittest.TestCase):
             self.assertIn("--check-rev:", err)
         finally:
             tree.close()
+
+
+class FoldEmitter(unittest.TestCase):
+    """Rows K2 and S8 (0251 AD2, AD10, AD27): the keyed-state fold is emitted in Go and in Dart from the schema."""
+
+    def real(self):
+        return json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+
+    def test_keyed_types_are_replace_set_and_keyless_upsert(self):
+        rules = wiregen.fold_rules(self.real())
+        self.assertEqual(rules["identified_plan"], ("replace", "plan_id", [("plan_removed", "remove")]))
+        self.assertEqual(rules["session_mode"], ("upsert", "", []))
+        self.assertEqual(rules["usage_update"], ("set", "", []))
+        for typ in ("session_config", "tool_call", "codex_progress", "notice", "assistant_message_chunk"):
+            self.assertNotIn(typ, rules, f"[K2] {typ} is not keyed")
+
+    def test_go_fold_holds_the_rules_and_the_three_steps(self):
+        text = wiregen.go_fold(self.real())
+        self.assertIn('"identified_plan": {op: "replace", key: "plan_id", when: []foldWhen{{"plan_removed", "remove"}}},',
+                      text, "[S8] the Go fold must carry x-mcr-op-when")
+        for name in ("func Keyed(", "func foldKey(", "func foldOp(", "func foldMerge(", "func foldEmpty("):
+            self.assertIn(name, text, f"[K2] {name}")
+
+    def test_dart_fold_holds_the_rules_and_the_three_steps(self):
+        text = wiregen.dart_wire(self.real())
+        self.assertIn("'identified_plan': (op: 'replace', key: 'plan_id', when: {'plan_removed': 'remove'}),", text,
+                      "[S8] the Dart fold must carry x-mcr-op-when")
+        for name in ("bool wireKeyed(", "String wireFoldKey(", "String? wireFoldOp(", "wireFoldMerge("):
+            self.assertIn(name, text, f"[K2] {name}")
+
+    def test_both_folds_name_the_same_types(self):
+        s = self.real()
+        types = sorted(wiregen.fold_rules(s))
+        go = wiregen.go_fold(s)
+        dart = wiregen.dart_wire(s)
+        for typ in types:
+            self.assertIn(f'"{typ}": {{op: ', go)
+            self.assertIn(f"'{typ}': (op: ", dart)
+
+    def test_a_conditional_op_the_state_does_not_hold_is_refused(self):
+        s = self.real()
+        s["$defs"]["variant.identified_plan"]["x-mcr-op-when"] = {"plan_removed": "append"}
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.fold_rules(s)
+        self.assertIn("which the keyed state does not hold", str(cm.exception))
+
+    def test_a_key_path_that_is_not_one_field_is_refused(self):
+        s = self.real()
+        s["$defs"]["variant.identified_plan"]["x-mcr-key"] = "a.b"
+        with self.assertRaises(wiregen.GenError) as cm:
+            wiregen.fold_rules(s)
+        self.assertIn("must be one field name", str(cm.exception))
+
+
+class OpWhen(unittest.TestCase):
+    """Row S8 (0251 AD27): x-mcr-op-when maps a boolean property to the op that applies while it is true."""
+
+    def schema(self, when=None, prop=None):
+        s = base_schema()
+        event_def = s["$defs"]["event.Event"]
+        event_def["properties"]["plan_removed"] = {"type": "boolean", "x-mcr-omit": "empty"}
+        event_def["x-mcr-order"].append("plan_removed")
+        ident = s["$defs"]["variant.identified_plan"]
+        ident["properties"]["plan_removed"] = prop or {"$ref": "#/$defs/event.Event/properties/plan_removed"}
+        ident["x-mcr-op-when"] = {"plan_removed": "remove"} if when is None else when
+        return s
+
+    def refused(self, s, want):
+        errs = wiregen.validate(s)
+        self.assertTrue(any(want in e for e in errs), f"want {want!r} in {errs}")
+
+    def test_a_valid_map_is_accepted(self):
+        self.assertEqual(wiregen.validate(self.schema()), [])
+
+    def test_go_table_holds_the_conditional_op(self):
+        text = wiregen.go_semantics(self.schema())
+        self.assertIn('opWhen: []OpWhen{{"plan_removed", "remove"}}', text, "[S8] the generator ignored x-mcr-op-when")
+        self.assertIn("func OpWhenOf(t Type) []OpWhen", text)
+
+    def test_a_type_without_one_has_no_entry(self):
+        text = wiregen.go_semantics(base_schema())
+        self.assertNotIn("opWhen: []OpWhen", text)
+
+    def test_dart_table_holds_the_conditional_op(self):
+        text = wiregen.dart_wire(json.loads(REAL_SCHEMA.read_text(encoding="utf-8")))
+        table = text[text.index("const wireOpWhen"):]
+        table = table[:table.index("};\n")]
+        self.assertIn("'identified_plan': {'plan_removed': 'remove'},", table, "[S8] the Dart table")
+        self.assertNotIn("session_config", table, "[S8] session_config has no conditional op (AD107)")
+
+    def test_the_real_schema_marks_identified_plan(self):
+        s = json.loads(REAL_SCHEMA.read_text(encoding="utf-8"))
+        self.assertEqual(s["$defs"]["variant.identified_plan"].get("x-mcr-op-when"), {"plan_removed": "remove"})
+
+    def test_an_empty_map_is_refused(self):
+        self.refused(self.schema(when={}), "x-mcr-op-when must be a map from a boolean property to an op")
+
+    def test_an_unknown_op_is_refused(self):
+        self.refused(self.schema(when={"plan_removed": "merge"}), "x-mcr-op-when plan_removed must be one of")
+
+    def test_the_types_own_op_is_refused(self):
+        self.refused(self.schema(when={"plan_removed": "replace"}), "names the type's own op")
+
+    def test_a_property_that_is_not_boolean_is_refused(self):
+        self.refused(self.schema(prop={"type": "string"}), "must name a boolean property of the variant")
+
+    def test_a_missing_property_is_refused(self):
+        self.refused(self.schema(when={"nope": "remove"}), "x-mcr-op-when nope must name a boolean property")
 
 
 if __name__ == "__main__":

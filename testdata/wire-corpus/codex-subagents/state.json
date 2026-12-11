@@ -1,0 +1,1 @@
+{"as_of_seq":1,"entries":[{"event":{"agent_session_id":"<agent-session>","session_id":"<session>","subagents":[{"id":"t9","name":"explore","status":"running"}],"timestamp":"2026-01-01T00:00:00Z","type":"subagents"},"seq":1,"type":"subagents"}]}

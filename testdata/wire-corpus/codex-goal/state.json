@@ -1,0 +1,1 @@
+{"as_of_seq":1,"entries":[{"event":{"agent_session_id":"<agent-session>","goal":{"objective":"Ship the schema","status":"active","token_budget":100000,"token_usage":2500},"session_id":"<session>","timestamp":"2026-01-01T00:00:00Z","type":"session_goal"},"seq":1,"type":"session_goal"}]}

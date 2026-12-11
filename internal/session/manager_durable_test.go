@@ -331,7 +331,7 @@ func TestDurableHistoryRespectsCap(t *testing.T) {
 			Text:      text,
 		})
 	}
-	if err := store.SaveHistory("big", events); err != nil {
+	if err := store.SaveHistory("big", events, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := store.LoadHistory("big")

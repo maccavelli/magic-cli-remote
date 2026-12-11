@@ -2600,4 +2600,104 @@ P9r's build put three cases to the owner. Rulings, quoted exactly:
 
 No row is added or struck: CX5, GV3 and S7 are amended in place. 244 live rows.
 
+### Amendment AL, 2026-12-09: P10's code review ruled (holds, backup names, a generated fold)
+
+P10's review put three cases to the owner. Rulings, quoted exactly:
+
+* **AD141. Hold releases from P10 (I1).** The owner chose **"Hold releases from P10 (Recommended)"**. No daemon or phone
+  release is cut from P10's commit until the release that carries 0251's last schema-changing phase and
+  [0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md](0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md)'s P2
+  and P3. P10's commit changes the schema hash, so the first daemon built from it sets aside every saved transcript
+  (AD118) and the first phone drops every cached entry. A hotfix before then ships from a branch off `19b91e6f`, the
+  P9r commit. 0257's rollout sentence "P1 ships with any daemon release" carries a dated note saying so.
+* **AD142. Unique backup names; a failed rename saves nothing (I2; amends AD118).** The owner chose **"Unique names;
+  skip saves on failure (Recommended)"**.
+  * A history file written under another schema is renamed to `history.<rev>-<hash8>.json.bak`
+    (`history.unstamped.json.bak` with no stamp). When that name is taken, it takes `history.<stamp>.<n>.json.bak` for the
+    first free `n`. The name is claimed by creating it with `O_EXCL`, so an existing backup is never replaced. A rollback
+    and upgrade cycle (A, B, A, B) therefore keeps every file it sets aside.
+  * When the rename fails, `history.json` stays where it is, the warning says it stays and is not overwritten, and the
+    session is marked stale: `SaveHistory` returns an error and writes nothing over the file until a load sets it aside.
+    The next load tries the rename again. The session in memory carries on.
+* **AD143. The fold is generated (amends AD2's wording, as AD2 and PLAN's Amendment A record it).** The owner chose
+  **"Generate the fold"**. `scripts/wiregen.py` emits the keyed-state fold in Go (`internal/wire/fold_gen.go`) and in Dart
+  (the tail of `wire_gen.dart`): which types are keyed, the key field, the op an event folds as (with
+  `x-mcr-op-when`) and the merge of an upsert. The hand-written `state.go` and `wire_state.dart` keep only what the record
+  puts outside the fold: the slots, `seq` as the version, the previous snapshot and the budget, the canonical encoder and
+  the state document. The generator refuses a keyed type whose key path is not one field, or whose conditional op is one the
+  state does not hold. Shared vectors in `testdata/wire-fold-vectors.json` are folded by both languages to the same bytes.
+  * **The first upsert.** Null, an empty list and an empty object are absent in an upsert's merge even when nothing is
+    held, so the first `session_mode` with `modes: []` holds no `modes`. The Go fold used to keep them and the Dart fold
+    dropped them. The rule is row S4b's and AD2's (an upsert "creates the item by key, or updates its present fields;
+    absent keeps", `docs/reports/0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md` §5.3), and the
+    reducer's own (`transcript_reducer.dart:140-143`, `ev.modes.isNotEmpty ? ev.modes : current.modes`, which with nothing
+    held gives an empty list either way): an empty value is never a present field.
+
+Findings, not rulings:
+
+* **Cost cannot be NaN or infinite today.** `usage_update`'s `CostUSD` has no producer: `git grep CostUSD` finds no
+  assignment outside tests, and `provider.go:1383`'s `CostUSD` belongs to `AgentSessionUsage`, a different type.
+  `SessionCost.Amount` has two producers: `acpagent/convert.go:30` returns nil for a negative, NaN or infinite amount,
+  and `grok/notifications.go:226` divides an `int64` tick count by the constant `usdTicksPerUSD`
+  (`grok/ops.go:248`). So no producer can make the keyed state's marshal fail. The error is still returned, not hidden:
+  `appendHistoryLocked` returns it and the two callers (`manager.go` pump, `commands.go` `emitEventLocked`) log it through
+  the manager's logger, with the event kept in the ring and the state as it was (K8e).
+* **CL1's phone half has no production caller yet.** `WireState.clear` is exercised by `clear_keyframe_test.dart` only;
+  nothing in the app folds a `WireState` until P12 (`session.state`, in-band keyframes) and P15 (the phone's apply and
+  heal). P12 and P15 each carry a note to call `clear` where the phone sees `/clear`, and P15's exit re-runs CL1's Dart plant
+  against that call site.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| W42 | The three rulings above, quoted | AD141 to AD143 | REL1, SD3, SD4, FG1, FG2 | theirs |
+| REL1 | A release from P10's commit before the release that carries 0251's last schema-changing phase and 0257 P2 and P3 | None is cut; a hotfix ships from a branch off `19b91e6f` | none (release rule, in the PLAN and 0257's rollout) | none |
+| SD3 | A history file of another schema whose backup name is taken, over a rollback and upgrade cycle (A, B, A, B) | Each file is set aside under a new name, `history.<stamp>.<n>.json.bak`, made exclusively; all four are on disk, none replaced | `TestRollbackCycleKeepsBothBackups` (new, `internal/session`) | overwrite the existing backup |
+| SD4 | The rename aside fails | The file stays, the warning says so, `SaveHistory` writes nothing over it and returns an error, and the next load tries again and, once it succeeds, saving works | `TestSetAsideFailureLeavesTheFileAlone` (new; replaces `TestSetAsideFailureStartsEmpty`) | save over the file after a failed rename |
+| FG1 | The schema's keyed types, their keys, ops and `x-mcr-op-when` | The generator emits the fold in Go and Dart; a key path that is not one field, or a conditional op the state does not hold, is refused by type; `--check` covers `fold_gen.go` | `FoldEmitter` cases in `scripts/wiregen_test.py` (new) | the generator drops the conditional op |
+| FG2 | The shared vectors, including the first upsert with null, an empty list and an empty object | Both folds give each vector's state document byte for byte; the first upsert holds none of the empty fields | `TestFoldVectors` (new, `internal/wire`); `wire_fold_vectors_test.dart` (new) | the Go merge keeps an empty value; the Dart merge keeps an empty value |
+| K8e | An event the keyed state cannot encode | The event stays in the ring, the state is as it was, the error is returned to the caller and logged through the manager's logger | `TestKeyedFoldErrorIsReturned` (new, `internal/session`) | drop the returned error |
+
+Rows now: 251 live (244, plus W42, REL1, SD3, SD4, FG1, FG2 and K8e; SD1's wording is amended in place by SD3 and SD4),
+by `scripts/count_record_rows.py`. Open: none.
+
 Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md adds optional members to `permission_request`, `question_request`, `permission.respond` and the resolved events, builds after this record's PLAN is complete (its AR4, G5), raises `SchemaRev` in its P2 (R10, superseding its W7), and ships in the release of this record's last schema-changing phase (its AR6, G7).
+
+### Amendment AM, 2026-12-10: P10's delta review minors (a stored event's fold error, two branches, two vectors)
+
+P10's pass-2 delta review returned five Minor items; the owner ruled **"Pass 3 now, then commit"** (option text: "A fresh
+builder fixes all five items, adds plants, then a delta review, then all three full gates again"). No ruling changes
+here: the rows below pin behaviour AD142 and AD143 already describe.
+
+* **AD144. A stored event's fold error is logged (K8e, extended).** `emitStoredEvent` (`commands.go`) folded a daemon
+  event into the state saved for a session that is not live and dropped the error (`_, _ = state.Apply`). It now folds
+  through the function the live path uses and logs the error through the manager's logger, as `emitEventLocked` does. The
+  event is still saved and sent and the state is as it was.
+* **AD145. The two one-line branches are rows (SD4's branches).** A backup name that cannot be claimed for a reason other
+  than being taken (`moveAside`'s failed `OpenFile`) is a failed set-aside like a failed rename: the file stays, nothing is
+  saved over it, no empty file is left, the next load tries again. A stale session whose `history.json` is gone is no
+  longer stale: the next load clears the mark and saving works. `Store` gains a `claim` seam beside `rename`, so the first
+  is tested on every operating system without a read-only directory.
+* **AD146. Two more fold vectors (FG2).** `testdata/wire-fold-vectors.json` gains "a replace keyed by approval_group_id
+  holds one slot per group, and an absent key is a slot of its own" (a key field other than `plan_id`, and the empty key
+  of a keyed type that omits it) and "an upsert replaces a field it carries whole and keeps the rest, for
+  collaboration_mode too" (the second upsert type, and a non-empty list that replaces the held one).
+* **AD147. An empty backup name is reused (amends AD142).** A crash between `moveAside`'s `O_EXCL` claim and the rename
+  leaves an empty `history.<stamp>[.<n>].json.bak`. The owner ruled, 2026-12-10, **"Reuse an empty backup name
+  (Recommended)"** (option text: "moveAside treats an existing 0-byte backup as free and renames over it (an empty backup
+  holds no data, and the store lock serialises it). Cost: a few lines, one row, a test and a plant in this pass; the
+  first time a backup name is overwritten, only when empty"). A backup with any content is never replaced (SD3 stands).
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| K8f | A keyed event for a session that is not live whose keyed state cannot be encoded | The event is saved and sent, the state is as it was, and the error is logged through the manager's logger | `TestStoredKeyedFoldErrorIsLogged` (new, `internal/session`) | drop the error again |
+| SD5 | The backup name cannot be claimed for a reason other than being taken | As SD4: the file stays, the warning says so, `SaveHistory` writes nothing over it and no empty file is left; the next load tries again and, once it succeeds, saving works | `TestBackupClaimFailureLeavesTheFileAlone` (new, `internal/session`) | ignore the claim's error |
+| SD6 | A session marked stale whose `history.json` is then gone | The next load clears the mark and saving works | `TestStaleClearsWhenTheFileIsGone` (new, `internal/session`) | leave the mark when the file is gone |
+| FG3 | A keyed replace whose key is not `plan_id`, and one with no key field | One slot per `approval_group_id`; an event with none is the one slot of the empty key; both folds give the same bytes | the vector "a replace keyed by approval_group_id holds one slot per group, and an absent key is a slot of its own" (`TestFoldVectors`, `wire_fold_vectors_test.dart`) | the key table drops `approval_group_id` (Go and Dart) |
+| FG4 | A second upsert type; an upsert event carrying a non-empty list while a list is held | The list is replaced whole and what the event leaves out is kept; both folds give the same bytes | the vector "an upsert replaces a field it carries whole and keeps the rest, for collaboration_mode too" (same tests) | `collaboration_mode` folds as a replace (Go and Dart) |
+| SD7 | The backup name is taken by a 0-byte file (a crash between the claim and the rename), and, separately, by a file with content | The empty file is renamed over and its name used; a file with content is never replaced and the next free `<n>` is taken (SD3) | `TestEmptyBackupNameIsReused` (new, `internal/session`) | treat any existing backup as free |
+
+Rows now: 257 live (251, plus K8f, SD5, SD6, FG3, FG4 and SD7), by `scripts/count_record_rows.py`. Open: none.

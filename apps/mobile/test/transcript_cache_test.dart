@@ -6,6 +6,7 @@ import 'package:magic_cli_remote/data/chat/chat_models.dart';
 import 'package:magic_cli_remote/data/chat/transcript_cache.dart';
 import 'package:magic_cli_remote/data/chat/transcript_reducer.dart';
 import 'package:magic_cli_remote/data/protocol/models.dart';
+import 'package:magic_cli_remote/data/protocol/wire_gen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -543,6 +544,10 @@ void main() {
       'tx_cache_v1_index': ['s1'],
       'tx_cache_v1_s1': jsonEncode({
         'sessionId': 's1',
+        // Moved as it is: the migration does not read the stamp (row SD2 drops
+        // an entry with none on load, which transcript_cache_stamp_test.dart
+        // checks), so this one carries today's.
+        kTranscriptCacheStampKey: wireSchemaSha256,
         'status': 'idle',
         'nextSeq': 2,
         'items': [ChatItem.user('from prefs').copyWith(seq: 1).toJson()],

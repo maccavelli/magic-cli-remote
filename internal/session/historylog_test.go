@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/maccavelli/magic-cli-remote/internal/event"
+	"github.com/maccavelli/magic-cli-remote/internal/wire"
 )
 
 // storeWithLog returns a Store whose warnings land in buf.
@@ -136,7 +137,7 @@ func TestAGoodHistoryLoadsQuietly(t *testing.T) {
 	body, _ := json.Marshal(historyFile{Events: []event.Event{
 		{Type: event.TypeNotice, Seq: 1, Text: "one"},
 		{Type: event.TypeNotice, Seq: 2, Text: "two"},
-	}})
+	}, SchemaRev: wire.SchemaRev, SchemaSHA256: wire.SchemaSHA256})
 	store, buf := storeWithLog(t, "good-1", body)
 
 	got := store.LoadHistory("good-1")
