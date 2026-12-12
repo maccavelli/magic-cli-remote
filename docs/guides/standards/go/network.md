@@ -1,7 +1,7 @@
 ---
 title: "Go Networking Standards"
-version: "1.27.4-v3"
-last_updated: "2026-07-28"
+version: "1.27.5-v4"
+last_updated: "2026-12-11"
 component: "network"
 ---
 

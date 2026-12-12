@@ -102,7 +102,7 @@ def tearDownModule():
     _GOROOT.cleanup()
 
 
-def go_version_run(version="go1.27.4"):
+def go_version_run(version="go1.27.5"):
     def run(argv, input=None, capture_output=True, text=True, check=False, **kw):  # noqa: A002
         if argv[1:] == ["version"]:
             return subprocess.CompletedProcess(argv, 0, f"go version {version} darwin/arm64\n", "")
@@ -115,7 +115,7 @@ def go_version_run(version="go1.27.4"):
 class Tree:
     """A temporary repository root holding a schema and a go.mod."""
 
-    def __init__(self, schema=None, gomod="module x\n\ngo 1.27.4\n"):
+    def __init__(self, schema=None, gomod="module x\n\ngo 1.27.5\n"):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
         (self.root / "schema").mkdir()
@@ -922,7 +922,7 @@ class Check(unittest.TestCase):
         self.tree.main("--go", run=go_version_run())
         rc, _, err = self.tree.main("--check", "--go", run=go_version_run("go1.26.3"))
         self.assertEqual(rc, 1)
-        self.assertIn("go version go1.26.3 differs from go.mod's go 1.27.4", err)
+        self.assertIn("go version go1.26.3 differs from go.mod's go 1.27.5", err)
 
     def test_unreadable_schema_exits_one(self):
         (self.tree.root / "schema/mcremote-wire.schema.json").write_text("{not json")
@@ -942,8 +942,8 @@ class Check(unittest.TestCase):
         self.assertIn("go not found on PATH", err)
 
     def test_go_patch_difference_is_allowed(self):
-        self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.4"))
-        self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.4"))
+        self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.5"))
+        self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.5"))
 
 
 def envelope_schema():

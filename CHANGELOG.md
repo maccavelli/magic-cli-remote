@@ -140,6 +140,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   shows as a card marked "content unavailable". See
   [0254-MADR-restore-or-retire-the-artifact-event.md](docs/decisions/0254-MADR-restore-or-retire-the-artifact-event.md)
   (option A).
+- The binaries build with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (GO-2026-7051 was reachable from the daemon's HTTP server
+  and the ACME cache); `golang.org/x/crypto` moves to v0.60.0, which clears GO-2026-5932. The release build and
+  publish workflows move to go-selfupdate-lib v1.26.4. See
+  [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](docs/decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md).
 
 ## [v0.27.0] - 2026-11-30
 

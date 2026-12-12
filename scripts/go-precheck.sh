@@ -86,14 +86,14 @@ case $? in
   ;;
 esac
 
-# 3. govulncheck, over the module: scripts/vulncheck.sh fails on a called, imported or
+# 3. govulncheck, over the module: scripts/vulncheck.py fails on a called, imported or
 # required-module finding, apart from its allowlist (MADR 0174). It is a property of the
 # whole build rather than of the edited files. ~7s here.
 if [ "${GO_PRECHECK_SKIP_VULN:-0}" = "1" ]; then
   echo "govulncheck: skipped (GO_PRECHECK_SKIP_VULN=1)" >&2
 else
   # Its findings go to stderr; its "clear" line is left out of this summary.
-  "$REPO_ROOT/scripts/vulncheck.sh" >/dev/null
+  PYTHONDONTWRITEBYTECODE=1 python3 "$REPO_ROOT/scripts/vulncheck.py" >/dev/null
   case $? in
   0) ;;
   2) failed=2 ;;

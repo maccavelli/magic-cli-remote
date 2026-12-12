@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-11
 decision-makers: Project Owner
 consulted: "0169-MADR-standardize-toolchains-on-current-supported-advisory-free-releases.md (D1); 0217-MADR-update-every-pin-to-its-current-release.md (F1); 0174-MADR-keep-dependencies-free-of-known-advisories.md; the coordinator's measurements of 2026-12-11"
@@ -155,7 +155,7 @@ its cost.
 | R11 | `scripts/wiregen_test.py` (5 lines) | decided | The mock version strings become 1.27.5 together; the test's meaning (major.minor compared) does not change. Check: `make test-scripts` passes. |
 | R12 | `golang.org/x/net` | decided | v0.64.0 (GO-2026-7051, -7052). Check: `govulncheck -show verbose ./...` has no x/net finding. |
 | R13 | The other upgrades `go get` pulls with x/net (`x/crypto`, `x/sys`, `x/term`, `x/text`, indirect except `x/sys`) | decided | Accepted as the tidy result (the trial list above); no further `go get -u`. Check: the diff of `go.mod` names exactly those four lines, x/net and the go-selfupdate-lib line of R24; any other module is a deviation; `go mod tidy` then changes nothing. |
-| R14 | `scripts/vulncheck-allow.txt:6` (GO-2026-5932) | decided | Removed in the same change, once `govulncheck` no longer reports it (the file's own rule: "remove it once it is no longer reported"); it stays only if the finding is still reported after the bump (then the PLAN stops: a deviation). Check: `make vulncheck` exits 0 with the line gone; `scripts/vulncheck_test.sh` passes (it uses its own fixture allowlist, line 33). |
+| R14 | `scripts/vulncheck-allow.txt:6` (GO-2026-5932) | decided | Removed in the same change, once `govulncheck` no longer reports it (the file's own rule: "remove it once it is no longer reported"); it stays only if the finding is still reported after the bump (then the PLAN stops: a deviation). Check: `make vulncheck` exits 0 with the line gone; `scripts/vulncheck_test.sh` passes (it uses its own fixture allowlist, line 33). Amended 2026-12-11 (Amendment A, R28): the test is `scripts/vulncheck_test.py`, with its own fixture allowlists. |
 | R15 | Importer of `x/crypto/openpgp` | decided | None in this module's graph; no code change (observed above). Check: `go list -deps -test ./... \| grep -c openpgp` prints 0. |
 | R16 | Changelog | decided | One `### Fixed` entry under `[Unreleased]`: the binaries build with Go 1.27.5 and x/net v0.64.0, naming the advisories, linking this record, and noting the release workflows' move to go-selfupdate-lib v1.26.4 (R24). Moving it into a dated section is the owner's, at tagging. Check: the entry's link passes `make check-records`. |
 | R17 | Gate | decided | `make preflight` runs `go test -race ./...` (`Makefile:495`) with no `race` word in its command, so `run-on-host` would not detect it (`run-on-host:921-940`), and `--need linux` includes WSL (`pick-host:540-541`). It is dispatched `run-on-host --need linux --race -- make preflight` for the Linux machine and `run-heavy -- make preflight` on this macOS machine; `make ci-windows` on the Windows laptop via `run-on-host --need windows`; `-race` never on WSL; one heavy run per host at a time. These gates also serve as 0251 P10's gates (R27). Check: exit 0 on each, log paths in the PLAN's execution record; each dispatch line shows `--race` or `run-heavy`. |
@@ -165,12 +165,13 @@ its cost.
 | R21 | Rollback | decided | Revert the one commit; nothing is tagged or pushed by the build. |
 | R24 | The release build and publish workflow pins (`ci.yml:797`, `:818`) and the go-selfupdate-lib requirement | decided | Owner ruling 2026-12-11: "Sequence it (Recommended)": the owner tags go-selfupdate-lib `v1.26.4` first. Before this application's tag, the build moves both `uses:` pins to the `v1.26.4` commit (the comment becomes `# go-selfupdate-lib v1.26.4`), `go.mod:14` to `github.com/maccavelli/go-selfupdate-lib v1.26.4` with `go mod tidy`, and any current-state doc naming v1.26.3 (the grep found only `CHANGELOG.md:168`, history, which stays). Check: `git ls-remote --tags` of the library shows `v1.26.4` before Phase 1 step 3; `git grep -n 'v1\.26\.3'` outside `docs/decisions/`, `docs/reports/` and `CHANGELOG.md` is empty; both workflow lines carry one and the same commit; `go list -m github.com/maccavelli/go-selfupdate-lib` prints v1.26.4; `go mod tidy -diff` exits 0. |
 | R25 | The release build and publish jobs at the tag | decided | The build job takes go1.27.5 from R1 (observed above); the publish job's archive check runs on go-selfupdate-lib v1.26.4's own toolchain line (that library's record sets it). Check, on the owner's tag: the build job's "Set up Go" log shows go 1.27.5; `go version -m` of each downloaded release asset (`mcremote`, `mcrelay`, no execution) shows `go1.27.5` and `golang.org/x/net v0.64.0`, before the owner's update path replaces the installed binary; the publish job's archive-check "Set up Go" log shows go1.27.5 or newer. |
-| R26 | Release number | decided | Owner ruling 2026-12-11: "Number by content (Recommended)": `v0.29.0`, because it ships the 0251 P10 work. The owner tags; the `Fixed` entry (R16) moves under `## [0.29.0] - <date>`. Check: `CHANGELOG.md` after the owner's move has that heading; the tag the owner pushes is `v0.29.0`. |
+| R26 | Release number | decided | Owner ruling 2026-12-11: "Number by content (Recommended)": `v0.29.0`, because it ships the 0251 P10 work. The owner tags; the `Fixed` entry (R16) moves under `## [v0.29.0] - <date>` (the file's heading form, as `## [v0.27.0] - 2026-11-30`; corrected 2026-12-11, the first text wrote `[0.29.0]`). Check: `CHANGELOG.md` after the owner's move has that heading; the tag the owner pushes is `v0.29.0`. What else moves is in the PLAN's Phase 3 step 2: v0.28.0 was tagged (2026-12-08) without its own section, so `[Unreleased]` also holds its entries. |
 | R27 | Order of release steps | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 1: "magic releases only after the 0251 P10 delta review and this build's gates (O2 option 1)". The review has not run; the tag waits for it. Check: Phase 3 step 1 records the review's record or report by full filename before any tag. |
 | R22 | Dev hosts' go1.27.5 and `GOTOOLCHAIN` | out of scope | Already done by the owner; not a repository file. |
 | R23 | Flutter, Dart, Node, and the Android build | out of scope | Not affected by a Go release. |
 | O1 | What fixes GO-2026-5932 (`x/crypto`) | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 8: "magic-cli-remote takes `golang.org/x/crypto v0.60.0` as the `x/net` v0.64.0 bump resolves it (O1 option 1)". Check: `go list -m golang.org/x/crypto` prints v0.60.0; `govulncheck -show verbose ./...` has no GO-2026-5932. |
 | O2 | Release ordering against 0251 P10 | decided | Option 1, by R27. |
+| R28 | The vulncheck gate on a fully clean module (Amendment A) | decided | Owner ruling 2026-12-11: "Port the gate to Python". `scripts/vulncheck.sh` and `scripts/vulncheck_test.sh` are replaced by `scripts/vulncheck.py` and `scripts/vulncheck_test.py`, wired into `make vulncheck` and `scripts/go-precheck.sh`; the gate accepts govulncheck's clean verbose report and keeps every other behaviour of the shell gate. Rows G1 to G22 of Amendment A (G20 to G22 from the follow-up pass). Check: `make test-scripts` runs `scripts/vulncheck_test.py` and passes; `make vulncheck` exits 0 on this tree. |
 
 ### O1. How `x/crypto` leaves GO-2026-5932 (answered: option 1)
 
@@ -198,6 +199,70 @@ The build's three full gates (R17) run on a tree that contains P10, so they also
    and P10 still needs its own review later. The fix ships as soon as its gates pass.
 3. **Release from master HEAD now, without waiting for P10's review.** Cost: ships code whose review has not run; a
    defect in P10 reaches the installed `mcremote` in a security release.
+
+### Amendment A (2026-12-11): the vulncheck gate refused a clean module; ported to Python
+
+**What was found.** With Phase 1 steps 1 to 6 applied, `govulncheck -show verbose ./...` exits 0 and ends with
+"No vulnerabilities found." after its list of scanned modules, with no `=== Symbol Results ===`, `=== Package Results
+===` or `=== Module Results ===` heading: govulncheck v1.9.0 prints those sections only when it has a finding to put in
+one. `make vulncheck` then exited 2: `scripts/vulncheck.sh:51-56` refuses any output that lacks one of the three
+headings ("refusing to pass blind"), and `scripts/vulncheck_test.sh:65-71` pins a bare "No vulnerabilities found." as
+that refusal. Until this change a required-module finding (GO-2026-5932, allowlisted) was always reported, so the
+module was never clean and the gate never met the clean report. R14 and R18 cannot be met with the shell gate as it was.
+
+**Who calls the gate** (HEAD `c2f0e7a5`): `make vulncheck` (`Makefile:725-726`, `./scripts/vulncheck.sh`), which CI's
+`go` job runs in its "Vulnerability check (govulncheck, every level)" step (`.github/workflows/ci.yml:126-137`), and
+`scripts/go-precheck.sh:89-102` (`make pre-add-check`, the staging rule), which maps exit 2 to its own exit 2. `make
+preflight` (`Makefile:468-517`) does not call it. `scripts/vulncheck_test.sh` is run by no make target and no CI step.
+`make test-scripts` (`Makefile:705-706`, run by `make preflight` and by CI's `go` job) discovers every
+`scripts/*_test.py`; the repository's convention for script tests is a `unittest` file beside the script, standard
+library only, no network (`AGENTS.md`, "Tests of the Python scripts").
+
+**Decision.** Owner ruling, 2026-12-11: **"Port the gate to Python"**. `scripts/vulncheck.sh` and
+`scripts/vulncheck_test.sh` are deleted; `scripts/vulncheck.py` and `scripts/vulncheck_test.py` replace them (standard
+library only; `subprocess` with an argument list, never `shell=True`; no `eval` or `exec`). `make vulncheck` and
+`scripts/go-precheck.sh` call `python3 scripts/vulncheck.py`; CI's step is unchanged (it runs `make vulncheck`), so
+`.github` keeps only the two R24 lines (R5). The test is run by `make test-scripts`, with no registration, which puts
+the gate's test under `make preflight` and CI for the first time. The allowlist file and its semantics are unchanged:
+one entry per line, tab-separated, the ID in the first field, `#` comments and blank lines ignored, an ID accepted only
+at the required-module level; only its header comment's script name changes. The two environment variables keep their
+meaning: `GO_VULNCHECK_INPUT` (read saved output instead of running govulncheck; the exit status is then taken as 0) and
+`GO_VULNCHECK_ALLOW` (the allowlist path). Exit statuses keep their meaning: 0 clear, 1 a finding (or govulncheck failed),
+2 govulncheck missing or its output unrecognised.
+
+**The clean report** is recognised as: govulncheck exited 0; none of the three section headings; a line starting
+"Govulncheck scanned the following" (the verbose report's scan banner); and "No vulnerabilities found." as the last
+non-blank line. A bare "No vulnerabilities found." without the scan banner is not a `-show verbose` report and stays
+refused (G10), so the case `vulncheck_test.sh:65-71` pinned keeps its outcome for that input.
+
+**Python floor.** The ruling names Python 3.12 or later; `AGENTS.md` asks script code to stay within the syntax of the
+oldest `python3` a developer's macOS ships (3.9). The script and its test use only syntax and library calls valid on
+both, run under 3.12 or later on every gate host, and carry no version refusal (G19).
+
+| Row | Input or condition | Status | Outcome and pinning check (`scripts/vulncheck_test.py`) |
+| --- | --- | --- | --- |
+| G1 | The clean verbose report, govulncheck exit 0, empty allowlist | decided | Exit 0, "vulncheck: clear.". Test `test_g01_clean_report_passes`; and `make vulncheck` on this tree. |
+| G2 | The clean report with an allowlist entry | decided | Exit 0, and "\<ID\> is allowlisted but no longer reported" on stderr (the shell gate's warning, kept as a warning). Test `test_g02_clean_report_warns_stale_entry`. |
+| G3 | Three sections, an allowlisted ID at the required level | decided | Exit 0, "allowlisted required-module findings: \<ID\>". Test `test_g03_allowlisted_required_passes`. |
+| G4 | Three sections, no finding | decided | Exit 0, "vulncheck: clear."; a stale allowlist entry warns as G2. Test `test_g04_sections_without_findings_pass`. |
+| G5 | A required-level finding not on the allowlist | decided | Exit 1, "\<ID\> affects a required module and is not in \<allowlist\>", and the report's last 30 lines on stderr. Tests `test_g05_required_not_allowlisted_fails`, `test_g05b_another_required_id_fails`. |
+| G6 | An allowlisted ID at the imported or called level | decided | Exit 1, "\<ID\> is \<level\> by this module. It is allowlisted only as a required module …". Tests `test_g06_allowlisted_imported_fails`, `test_g06b_allowlisted_called_fails`. |
+| G7 | An ID not on the allowlist at the called or imported level | decided | Exit 1, "\<ID\> is called by this module.". Test `test_g07_called_not_allowlisted_fails`. |
+| G8 | The pre-change tree's real report (`c2f0e7a5`: GO-2026-7051 called; GO-2026-7052 and GO-2026-5932 required) with that tree's allowlist | decided | Exit 1 naming GO-2026-7051 (called) and GO-2026-7052 (required, not allowlisted); GO-2026-5932 accepted. Test `test_g08_pre_change_report_fails`; and the saved baseline log run through the gate. |
+| G9 | Output with one or two of the three headings | decided | Exit 2, "refusing to pass blind". Tests `test_g09_partial_sections_refused` (one heading kept) and `test_g09b_two_of_three_sections_refused` (each one dropped in turn; added in the follow-up pass, review minor M2). |
+| G10 | A bare "No vulnerabilities found." (no scan banner) | decided | Exit 2, "refusing to pass blind". Test `test_g10_bare_clean_line_refused`. |
+| G11 | Empty output | decided | Exit 2. Test `test_g11_empty_output_refused`. |
+| G12 | The clean report's shape with govulncheck exit 3 | decided | Exit 2: a "called vulnerabilities found" status with no section to name one contradicts itself. Test `test_g12_clean_shape_with_exit_3_refused`. |
+| G13 | govulncheck not on `PATH` | decided | Exit 2, with the install line (`go install golang.org/x/vuln/cmd/govulncheck@v1.9.0`). Test `test_g13_govulncheck_missing`. |
+| G14 | govulncheck exits other than 0 or 3 and its output names an unreachable database (`no such host`, `connection refused`, `timeout`, `dial tcp`, `proxy`, any case) | decided | Exit 0, "could not reach the vulnerability database; skipped." on stderr: the shell gate's offline rule, kept (`AGENTS.md`: "an unreachable vuln DB only warns"). Test `test_g14_unreachable_database_skips`. Narrowed by G20: the words must be on a database fetch error line. |
+| G15 | govulncheck exits other than 0 or 3 for any other reason | decided | Exit 1, "govulncheck exited \<n\>", and its last 30 lines. Test `test_g15_govulncheck_failure_fails`. |
+| G16 | How govulncheck is run | decided | `[<govulncheck path>, "-show", "verbose", "./..."]` with the repository root as working directory, stderr merged into the output, no shell. Test `test_g16_runs_govulncheck_verbose_at_root`. |
+| G17 | The allowlist file absent, or holding comments, blank lines, CRLF line ends and extra fields | decided | Absent is an empty list; only the first tab-separated field of a non-comment line is an ID. Tests `test_g17_allowlist_parsing`, `test_g17b_absent_allowlist_is_empty`. |
+| G18 | The script as `make vulncheck` runs it (a process, `GO_VULNCHECK_INPUT` and `GO_VULNCHECK_ALLOW` set) | decided | The same outcomes as the in-process cases. Tests `test_g18_script_process_clean`, `test_g18b_script_process_finding`. |
+| G19 | Python version | decided | Valid on 3.9 syntax (`AGENTS.md`), run on 3.12 or later on the gate hosts; no version refusal. Check: `make test-scripts` passes on this macOS machine and the Linux machine in `make preflight`. |
+| G20 | The unreachable-database skip (G14), made exact (follow-up pass, 2026-12-11) | decided | Owner ruling, 2026-12-11, on the two pre-existing false-negative paths the review found in the ported gate: "Fix both in 0258 now (Recommended)". The shell gate matched `proxy\|timeout\|…` against the whole output, so a real report (its advisory text says "ReverseProxy") or a module-fetch failure naming `proxy.golang.org … 404` exited 0 "skipped" (reproduced: `evaluate(PRE_CHANGE, rc=1)`). Now the skip needs a line of govulncheck's database fetch error, which `golang.org/x/vuln@v1.9.0` `internal/vulncheck/fetch.go:29` always writes as `fetching vulnerabilities: <cause>`, with a network word in that line; and any output holding a `Vulnerability #N:` line is never a skip. Everything else that exits other than 0 or 3 is G15. Test `test_g20_only_database_fetch_errors_skip` (four cases), and G14's test now feeds the real wording. |
+| G21 | Exit 3 with all three sections and no finding the parser recognises (follow-up pass, 2026-12-11) | decided | Same owner ruling as G20. The gate returned exit 0 "clear" for it. Now exit 2, "refusing to pass blind", as G12 does for the clean shape: govulncheck says called vulnerabilities exist and the output names no called or imported finding and no allowlisted required one, so output and exit disagree. Tests `test_g21_exit_3_without_recognised_finding_refused` (no finding line; an unparsed shape), `test_g21b_exit_3_with_called_finding_fails` (the normal case still exits 1). |
+| G22 | A relative `GO_VULNCHECK_INPUT` (follow-up pass, review minor M1) | decided | Resolved against the repository root, as `GO_VULNCHECK_ALLOW` is, not the caller's working directory. Test `test_g22_relative_input_resolves_against_repo_root`. |
 
 ## Consequences
 

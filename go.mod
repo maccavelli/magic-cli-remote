@@ -1,6 +1,6 @@
 module github.com/maccavelli/magic-cli-remote
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/caddyserver/certmagic v0.25.6
@@ -11,7 +11,7 @@ require (
 	github.com/maccavelli/acp-go-sdk2 v1.38.0
 	github.com/maccavelli/go-llmprovider-sdk v1.35.2
 	github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0
-	github.com/maccavelli/go-selfupdate-lib v1.26.3
+	github.com/maccavelli/go-selfupdate-lib v1.26.4
 	github.com/maccavelli/go-tui-lib/v2 v2.12.1
 	github.com/maccavelli/gobble-cli/acpext v0.6.0
 	github.com/mdp/qrterminal/v3 v3.2.1
@@ -22,7 +22,7 @@ require (
 	go.uber.org/zap v1.28.0
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/mod v0.42.0
-	golang.org/x/sys v0.49.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
@@ -63,9 +63,9 @@ require (
 	github.com/zeebo/blake3 v0.2.4 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap/exp v0.3.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
-	golang.org/x/term v0.47.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in-progress
 date: 2026-12-11
 associated-madr: "0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md"
 ---
@@ -9,8 +9,9 @@ associated-madr: "0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md"
 
 Associated MADR: [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md)
 
-The plan is not approved. It waits for the MADR to be `accepted` (no row is open; O1 and O2 were answered on
-2026-12-11) and for the owner's word (`proceed`, `execute the plan`, or `do phase N`).
+~~The plan is not approved. It waits for the MADR to be `accepted` (no row is open; O1 and O2 were answered on
+2026-12-11) and for the owner's word (`proceed`, `execute the plan`, or `do phase N`).~~ Approved by the owner on
+2026-12-11 ("Approve all, in waves (Recommended)"); the MADR is `accepted`.
 
 Predecessors, from outside this repository: the owner tags go-selfupdate-lib `v1.26.4` before Phase 1 step 3 (MADR row
 R24), and the 0251 P10 delta review runs before Phase 3's tag (row R27). Phases 0 to 2 may start once the library tag
@@ -78,6 +79,29 @@ Order, each step checked before the next:
 6. `CHANGELOG.md`: one `### Fixed` entry under `[Unreleased]` (R16); `CHANGELOG.md:168` and `:308` and `meta.json:10`
    untouched (R10, R24).
 7. `docs/README.md`: the index rows for this pair (already added by the records stage; only a status note if needed).
+7a. **Amendment A (2026-12-11), MADR row R28 and rows G1 to G19.** Owner ruling: "Port the gate to Python". In this
+    order, each checked before the next:
+    1. Write `scripts/vulncheck_test.py` (a `unittest` file, one test per row G1 to G18, named `test_gNN_…` as the MADR
+       lists them). Red first: in a scratch copy of `scripts/` whose `vulncheck.py` is a stub with the same names and
+       no behaviour (`main` returns 99, the helpers return empty values), `python3 -m unittest vulncheck_test` fails
+       every test; the count of failing tests equals the count of tests.
+    2. Write `scripts/vulncheck.py` (stdlib only; `subprocess.run` with an argument list; no `shell=True`, `eval` or
+       `exec`; 3.9-valid syntax, G19). `python3 -m unittest vulncheck_test` in `scripts/` passes.
+    3. Real reports: `GO_VULNCHECK_INPUT=<saved baseline log of c2f0e7a5> GO_VULNCHECK_ALLOW=<c2f0e7a5's
+       vulncheck-allow.txt> python3 scripts/vulncheck.py` exits 1 naming GO-2026-7051 and GO-2026-7052 (G8); the
+       same with the saved report of this tree and its allowlist exits 0 (G1).
+    4. `git rm` is not used (the owner's staging rule is by path): delete `scripts/vulncheck.sh` and
+       `scripts/vulncheck_test.sh` from the working tree, and stage the deletions by path in step 9.
+    5. `Makefile:725-726`: the `vulncheck` recipe becomes `@PYTHONDONTWRITEBYTECODE=1 python3 scripts/vulncheck.py`
+       (the form of the `wiregen` targets); its comment names the script.
+    6. `scripts/go-precheck.sh:89-102`: the comment and the call name `scripts/vulncheck.py`, run as
+       `python3 "$REPO_ROOT/scripts/vulncheck.py"`; the exit mapping (0, 2, other) is unchanged.
+    7. `scripts/vulncheck-allow.txt:1`: the header names `scripts/vulncheck.py`; nothing else in the file changes.
+    8. No edit to `.github/workflows/ci.yml` for the gate (its step runs `make vulncheck`); no registration for the
+       test (`make test-scripts` discovers `scripts/*_test.py`); `.gitignore` already ignores `__pycache__/`.
+    9. `git grep -n --untracked -e 'vulncheck\.sh$' -e 'vulncheck\.sh[^a-z]' -e 'vulncheck_test\.sh'` outside
+       `docs/decisions/`, `docs/reports/`, `apps/mobile/docs/` and `CHANGELOG.md` is empty (the `[^a-z]` keeps
+       `vulncheck.shutil` in the test out of the match).
 8. Gates (R17, R18), each with its exit code and log path in the execution record:
    * `run-heavy -- make preflight` on this macOS machine, and `run-on-host --need linux --race -- make preflight` on the
      Linux machine in a scratch checkout (it includes `go test -race ./...`; the dispatch line shows `--race`; never
@@ -95,7 +119,8 @@ Order, each step checked before the next:
    above and nothing else; `make check-records`, `make markdownlint-docs`, `make markdownlint-records` pass; the repository's
    pre-add check (`make pre-add-check`) passes for staged Go and script files.
 
-Exit criterion: no blocker, every decided row checked (R1 to R3, R5, R8 to R21, R24), the plants caught (see Verification).
+Exit criterion: no blocker, every decided row checked (R1 to R3, R5, R8 to R21, R24; and R28 with G1 to G19, Amendment
+A), the plants caught (see Verification).
 The agent stops; the owner commits.
 
 ### Phase 2. CI on the owner's push (the final check)
@@ -115,8 +140,14 @@ gates (O2 option 1)".
 
 1. Before any tag: record the 0251 P10 delta review (its record or report, by full filename) and the Phase 1 gate logs.
    Without both, stop; the owner is asked.
-2. The owner moves the `Fixed` entry under `## [0.29.0] - <date>` (R26) and tags `v0.29.0` from master HEAD. The tag
-   carries the P10 work and the go-selfupdate-lib v1.26.4 pins (R24).
+2. The owner moves the `Fixed` entry under `## [v0.29.0] - <date>` (R26; the file's heading form, `CHANGELOG.md:149`
+   `## [v0.27.0] - 2026-11-30`) and tags `v0.29.0` from master HEAD. The tag carries the P10 work and the
+   go-selfupdate-lib v1.26.4 pins (R24). **The owner names the choice here:** v0.28.0 was tagged on 2026-12-08 without
+   its own section (`git show v0.28.0:CHANGELOG.md` still has `## [Unreleased]` above `## [v0.27.0]`), so `[Unreleased]`
+   holds v0.28.0's entries and the P10 entries as well as this build's `Fixed` entry. Either (a) reconstruct a
+   `## [v0.28.0] - 2026-12-08` section from the tag (the entries that were already in `[Unreleased]` at the tag, i.e.
+   the file at `v0.28.0`), leaving the later entries under `## [v0.29.0]`; or (b) put all of it under `## [v0.29.0]`.
+   Option (a) keeps each release's notes true; (b) is one move but credits v0.29.0 with v0.28.0's changes.
 3. After the tag, before the owner's update path replaces the installed binary (R25): read the build job's and the
    publish job's "Set up Go" logs (go 1.27.5; the archive check's toolchain); download the release archives and run `go
    version -m` on each extracted `mcremote` and `mcrelay` (never executing them): `go1.27.5` and `golang.org/x/net
@@ -137,6 +168,11 @@ gates (O2 option 1)".
   4. leave one `1.27.4` in a guide's front matter in the scratch copy: the R9 grep fails;
   5. leave one workflow line on the v1.26.3 commit in the scratch copy: the R24 `git grep 'v1\.26\.3'` check or the
      both-lines-one-commit check fails.
+  6. (Amendment A) the stub gate of step 7a.1: every test of `scripts/vulncheck_test.py` fails;
+  7. (Amendment A) in a scratch copy, remove the clean-report branch from `vulncheck.py`: G1 and G2 fail, and the
+     scratch gate run on this tree's saved clean report exits 2;
+  8. (Amendment A) in a scratch copy, accept an allowlisted ID at the called and imported levels: G6 fails (both tests);
+  9. (Amendment A) in a scratch copy, drop the govulncheck exit-status check: G12 and G15 fail.
   Each failure is recorded in the execution record with its output.
 * Pre-existing failures, if any, are reported with evidence and not fixed here.
 
@@ -148,4 +184,129 @@ Nothing in this plan restarts or touches the live service.
 
 ## Execution record
 
-Not started.
+### Phase 0 and Phase 1, pass 1 (2026-12-11)
+
+HEAD `c2f0e7a5` (the owner's commit of this pair on top of `b1815e31`). Phase 0 steps 1, 2, 5, 6 and 7 were run;
+**steps 3 and 4 were not** in this pass (done in pass 2, below). go-selfupdate-lib `v1.26.4` peels to
+`70358cb2fdef26c66c2e7fb1d16d0829f44c409b`. Phase 1 steps 1 to 6 were applied as written: `go.mod` and the fixture
+`go.mod` on `go 1.27.5`; x/net v0.64.0, x/crypto v0.60.0, x/sys v0.50.0, x/term v0.48.0, x/text v0.44.0,
+go-selfupdate-lib v1.26.4; `go.sum`; both `ci.yml` pins (`:797`, `:818`) on the v1.26.4 commit; GO-2026-5932's line
+removed from `scripts/vulncheck-allow.txt`; `README.md:300`, the nine guides, `scripts/wiregen_test.py`, the
+`CHANGELOG.md` `### Fixed` entry. Baseline `govulncheck -show verbose ./...` before the bump: exit 3 (GO-2026-7051
+called; GO-2026-7052 and GO-2026-5932 required). After: exit 0, "No vulnerabilities found."
+
+Step 8 stopped: `make vulncheck` exited 2, "govulncheck output has no "=== Symbol Results ===" section; refusing to pass
+blind." See the deviation below.
+
+### Deviation, 2026-12-11: the vulncheck gate refused a clean module
+
+Found: govulncheck v1.9.0 prints no section headings when the module has no finding at any level; the shell gate
+(`scripts/vulncheck.sh:51-56`) required all three and its test pinned the bare clean line as a refusal
+(`scripts/vulncheck_test.sh:65-71`). R14 and R18 could not be met. Owner ruling, 2026-12-11: **"Port the gate to
+Python"**. Recorded as MADR Amendment A (row R28, rows G1 to G19) and step 7a above. Files added to Phase 1's scope:
+`scripts/vulncheck.py` and `scripts/vulncheck_test.py` (new), `scripts/vulncheck.sh` and `scripts/vulncheck_test.sh`
+(deleted), `Makefile` (the `vulncheck` recipe), `scripts/go-precheck.sh` (the call), `scripts/vulncheck-allow.txt`
+(header line). A premise corrected while re-grounding: `make preflight` does not call the gate (`Makefile:468-517`);
+it runs `make test-scripts`, which now runs the gate's test.
+
+### Phase 0 steps 3-4 and Phase 1, pass 2 (2026-12-11)
+
+* Phase 0 step 3: `go version` prints go1.27.5 on this macOS machine (`darwin/arm64`), the Linux machine
+  (`linux/amd64`) and the Windows laptop (`windows/amd64`), each with `GOTOOLCHAIN=go1.27.5`. The baseline govulncheck
+  report of pass 1 is the saved one.
+* Phase 0 step 4: `actions/setup-go` at `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e`, `src/installer.ts:645-666`
+  (`parseGoVersionFile`): the `^toolchain go(...)` match is returned first when `GOTOOLCHAIN` is not `local`, then
+  `^go (...)`. Unchanged.
+* Tree re-checked: `go list -m -f '{{.GoVersion}}'` 1.27.5; `go list -m` go-selfupdate-lib v1.26.4, x/crypto v0.60.0;
+  `go mod tidy -diff` exit 0; `go test ./internal/updateclient/` ok (R3); `go list -deps -test ./...` names no
+  `openpgp` package (count 0, R15).
+* Step 7a.1, red first: `scripts/vulncheck_test.py` against a stub `vulncheck.py` (same names, `main` returns 99) in
+  a scratch directory: `Ran 22 tests`, `FAILED (failures=26)` (22 tests, 26 with subtests), every test FAIL, no
+  ERROR.
+* Step 7a.2, green: `python3 -m unittest -v vulncheck_test` in `scripts/`: `Ran 22 tests`, `OK`, under Python 3.14,
+  3.12 and 3.9 (G19).
+* Step 7a.3, real reports: the saved baseline report of `c2f0e7a5` with that commit's allowlist: exit 1, "GO-2026-7051
+  is called by this module." and "GO-2026-7052 affects a required module and is not in …"; GO-2026-5932 accepted
+  (G8). The saved report of this tree with its allowlist: exit 0, "vulncheck: clear." (G1).
+* Steps 7a.4 to 7a.8 applied as written. Step 7a.9: the grep is empty (its pattern matches 10 lines of the MADR, the
+  positive control).
+* Step 8: `make vulncheck` exit 0, "vulncheck: clear."; `make test-scripts` `Ran 287 tests`, `OK`; `make
+  pre-add-check FILES=cmd/mcremote/main.go` exit 0, "go-precheck: 1 file(s) clean (gofmt, golangci-lint,
+  govulncheck)." (no Go file is staged; this run exercises the new call). Scratch builds of `mcremote` and `mcrelay`
+  (`go build -o <scratch>/…`): `go version -m` shows `go1.27.5` and `golang.org/x/net v0.64.0` (mcremote also x/crypto
+  v0.60.0); `govulncheck -mode=binary` of each exit 0, "No vulnerabilities found." (R1, R18). `git diff -U0 -- .github`
+  holds only the two R24 lines, both on `70358cb2…` (R5, R24). `git grep '^toolchain' -- go.mod` empty (R2; control
+  `^module` counts 1). `git grep '1\.27\.4' -- docs/guides` empty (R9). Outside the records `1.27.4` is only in
+  `CHANGELOG.md` (now line 313) and `meta.json:10` (R10). `git grep 'v1\.26\.3'` outside the records and
+  `CHANGELOG.md` empty (R24).
+* Step 9: `make check-records` exit 0; `make markdownlint-docs` exit 0 (64 files, 0 issues); `make
+  markdownlint-records` exit 0 (it lints only the 0251 records, `Makefile:317-320`; this pair is outside its list. A direct lint
+  of the pair finds only MD004 (the `*` list marker both files use throughout): 42 findings in the staged pair before
+  this pass, 51 after, the 9 new ones the bullets of this execution record; no other rule fires).
+
+**Plants** (on scratch copies; the tree was not dirtied):
+
+1. go1.27.4 build (`go 1.27.4` in the scratch `go.mod`, cached go1.27.4 toolchain): `govulncheck -mode=binary` exit 3,
+   GO-2026-7037, -7038, -7039, -7049, -7051, -7052. Caught.
+2. `go get golang.org/x/net@v0.62.0` (x/crypto went to v0.59.0 with it): `make vulncheck` "GO-2026-7051 is called by
+   this module.", "GO-2026-7052 affects a required module …", script exit 1. The same copy through
+   `scripts/go-precheck.sh cmd/mcremote/main.go`: exit 1. Caught.
+3. `toolchain go1.27.4` added: `git grep -n '^toolchain' -- go.mod` finds `go.mod:5`. Caught.
+4. `cli.md` `version: "1.27.4-v3"`: the R9 grep finds it. Caught.
+5. `ci.yml:818` on `1dffdc9d…` `# go-selfupdate-lib v1.26.3`: the R24 grep finds it, and the pins name two commits.
+   Caught.
+6. The stub gate (step 7a.1): 22 of 22 tests fail. Caught.
+7. Clean-report branch removed: `test_g01`, `test_g02`, `test_g16`, `test_g18` fail; the mutated gate on this tree's
+   saved clean report exits 2, "refusing to pass blind". Caught.
+8. Allowlisted ID accepted at called and imported: `test_g06`, `test_g06b` fail. Caught.
+9. govulncheck's exit status ignored: `test_g12`, `test_g14`, `test_g15` fail. Caught.
+
+Plants: 9 of 9 caught.
+
+**Gates** (R17), one heavy run per host:
+
+| Command | Host | Exit | Result |
+| --- | --- | --- | --- |
+| `run-heavy -- make preflight` | this macOS machine (work tree) | 0 | "preflight passed", 476 s after a 599 s queue wait; `test-scripts` `Ran 287 tests` OK; systemd units skipped (no `systemd-analyze`) |
+| `run-on-host --need linux --race -- make preflight` | the Linux machine (`run-on-host` scratch copy, removed after) | 0 | "preflight passed", 1,280 s; `go test -race ./...` and `test-scripts` (`Ran 287 tests`) passed |
+| `run-on-host --need windows -- make ci-windows` | the Windows laptop (scratch copy, removed after) | 0 | "ALL SELECTED CHECKS PASSED" (A2 to A6), 117 s |
+
+The Linux and Windows copies were taken before this execution record was written; they differ from the staged tree
+only in this file, and `make check-records` was re-run on the final text (exit 0).
+
+**Binary invocations** (R19): `./bin/mcremote version` and `./bin/mcrelay version` from `make preflight`, once in the
+work tree on this macOS machine and once in the scratch copy on the Linux machine; each printed
+`0.28.0.gc2f0e7a5-dirty (local) c2f0e7a5e397-dirty` and exited. `make ci-windows` ran no binary (its checklist B, which
+runs `version`, runs only with `-Smoke`). No other binary was run: the scratch builds were only read with `go version
+-m` and `govulncheck -mode=binary`. The installed binaries and the service unit were not touched.
+
+**Not done** (the owner's): the commit, the push, Phase 2 (CI on the push), the 0251 P10 delta review, the
+`v0.29.0` tag and Phase 3, any install.
+
+### Follow-up pass (2026-12-11): the code review's findings
+
+Code review of the staged build: READY, with two pre-existing false-negative paths in the ported gate and four minors.
+Owner ruling on the two, 2026-12-11: "Fix both in 0258 now (Recommended)". Recorded as MADR rows G20 and G21; M1 is
+G22; M2 extends G9's tests. This pass changed only `scripts/vulncheck.py`, `scripts/vulncheck_test.py` and these two
+records; it is script-only, so **no full gate rerun** (`make preflight` and `make ci-windows` of the pass above stand;
+the Go tree and the workflows are unchanged).
+
+* G20: the skip matches only a `fetching vulnerabilities: <cause>` line (govulncheck v1.9.0 `fetch.go:29`) with a
+  network word, and never output holding a `Vulnerability #N:` line. G21: exit 3 with no called or imported finding and no
+  allowlisted required one exits 2. M1: a relative `GO_VULNCHECK_INPUT` resolves against the repository root. M2:
+  `test_g09b_two_of_three_sections_refused` drops each heading in turn.
+* M3 (a graph-only change, recorded for completeness): `go.sum:161-170` also moves `golang.org/x/sync` from v0.24.0 to
+  v0.25.0, a result of `go mod tidy`; `go.mod` does not name it (its diff has no `x/sync` line), and
+  `go mod why -m golang.org/x/sync` reaches it only through certmagic, then `miekg/dns`'s test.
+* M4: R26 and Phase 3 step 2 now use the file's heading form `## [v0.29.0] - <date>`, and step 2 names the v0.28.0
+  `[Unreleased]` choice for the owner.
+* Red first: the new and changed tests against the pass-1 gate (`git show :scripts/vulncheck.py` in a scratch directory)
+  gave `Ran 27 tests`, `FAILED (failures=7)`: `test_g21_…` (both cases) `AssertionError: 0 != 2 : vulncheck: clear.`;
+  `test_g22_…` `AssertionError: 2 != 0 : vulncheck: cannot read rel-in.txt: [Errno 2] No such file or directory`;
+  `test_g20_…` (all four cases) `AssertionError: 0 != 1 : vulncheck: could not reach the vulnerability database; skipped.`
+  Green on the new gate: `Ran 27 tests`, `OK`, under Python 3.14 and 3.12 (3.9 is not installed on this machine).
+* Plants (the old behaviour restored in a scratch copy, the tests run): 5 of 5 caught. `len(present) >= 2` (the
+  `test_g09b` subtests fail); whole-output proxy regex (`test_g20`); a finding no longer blocking the skip (`test_g20`);
+  exit-3 check off (`test_g21`); relative input read from the cwd (`test_g22`).
+* Checks: `make vulncheck` exit 0, `make test-scripts`, `make check-records`, `make markdownlint-docs`,
+  `make markdownlint-records` (results in the hand-back; re-run after this entry).
