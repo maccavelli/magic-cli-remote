@@ -31,11 +31,22 @@ re-checked: `go version go1.27.5 darwin/arm64`). CI does not: it reads this repo
 
 * `go.mod:3` is `go 1.27.4`. There is no `toolchain` line (`grep '^toolchain' go.mod` finds none). There is no
   `go.work`. The only other `go.mod` is the test fixture `internal/updateclient/testdata/fixture/go.mod:3`, `go 1.27.4`.
-* CI chooses Go in four places, all `actions/setup-go` at `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` (v7.0.0) with
+* CI chooses Go in four places in this repository, all `actions/setup-go` at `b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` (v7.0.0) with
   `go-version-file: go.mod`: `.github/workflows/ci.yml:93` (job `go`, which also runs the docs lint), `:263` (the `Go (windows/amd64)` and
   `Go (darwin/arm64)` matrix legs, `runs-on` `windows-latest` and `macos-15`), `:379` (job `live-supervisors`) and
   `.github/workflows/docs.yml:59`. No job sets `GOTOOLCHAIN`, names a container image for Go, or has a floor job
   (`grep -i floor` over `.github/workflows/*.yml` finds nothing).
+* **The release build and publish jobs choose Go in a fifth and sixth place, inside go-selfupdate-lib's reusable
+  workflows.** `.github/workflows/ci.yml:797` (job `build`) and `:818` (job `publish`) call
+  `build-selfupdate-release.yml` and `publish-selfupdate-release.yml` at go-selfupdate-lib v1.26.3 (commit
+  `1dffdc9dee24a7534513dc51c9039408be37c09b`). Read at that commit in the library's checkout: the build workflow's
+  `setup-go` step has `go-version-file: src/${{ inputs.module-dir }}/go.mod` (`build-selfupdate-release.yml:104-108`),
+  the caller's `go.mod`, so the shipped `mcremote` and `mcrelay` take go1.27.5 from R1; the publish workflow's archive
+  check builds the library's own tool with `go-version-file: .core-lib-release-tools/go.mod`
+  (`publish-selfupdate-release.yml:306-326`), whose `go.mod` at v1.26.3 says `go 1.26.11` and `toolchain go1.27.4`, so
+  that CI-side step runs on go1.27.4 until the pin moves. This repository passes no `sign` input, so the library's signer
+  job does not run. The build job is the one place the fix reaches users. `go.mod:14` requires `go-selfupdate-lib
+  v1.26.3` (`go.sum:96-97`); `CHANGELOG.md:168` names it as history.
 * **What `go-version-file` reads, from the pinned action's own source** (`src/installer.ts`, `parseGoVersionFile`, at that
   commit): for a `go.mod`, when `GOTOOLCHAIN` is not `local` it matches `^toolchain go(1\.\d+...)` first and returns it;
   otherwise it matches `^go (\d+(\.\d+)*)`. `src/main.ts:181-190` then sets `GOTOOLCHAIN=local` for the job's steps.
@@ -46,7 +57,7 @@ re-checked: `go version go1.27.5 darwin/arm64`). CI does not: it reads this repo
   matter here: this repository is an application, with all packages under `internal/` and `cmd/`, and its own
   libraries are separate repositories. Recorded as a question closed by scope, not as a fact.
 
-**Mentions of 1.27.4 outside `docs/decisions/` and `docs/reports/`** (`git grep -n '1\.27\.4'`, 17 lines in 15 files):
+**Mentions of 1.27.4 outside `docs/decisions/` and `docs/reports/`** (`git grep -n '1\.27\.4'`, 21 lines in 15 files):
 
 | Where | Class |
 | --- | --- |
@@ -81,11 +92,18 @@ indirect`.
   finding left, so GO-2026-5932 is gone at crypto v0.60.0; `govulncheck -mode=binary` on a binary built from it: "No
   vulnerabilities found".
 
+**Which binaries the gates run.** `make preflight` ends its Go part with `./bin/mcremote version` and `./bin/mcrelay version`
+(`Makefile:505-506` at HEAD, after the release-build step), which run the binaries it has just built in the build tree.
+`mcremote`'s `main` runs `libservice.LoadHandOffEnvContext` and `cli.Execute` (`cmd/mcremote/main.go:21-37`); the
+`version` command prints and exits. Neither touches the installed binary or the live service (row R19).
+
 **Changelog and release.** `CHANGELOG.md` follows Keep a Changelog; `## [Unreleased]` (`CHANGELOG.md:10`) has `Added`,
 `Changed`, `Removed` and `Fixed` sections, and the 1.27.4 move was entered under `Fixed` (line 308) with a link to its
 record. Versions are the owner's `vX.Y.Z` tags; the latest is v0.28.0. HEAD is one commit past v0.28.0:
 `b1815e31 feat(wire): fold keyed state and stamp history with schema hash`, the owner's commit of 0251 PLAN Phase 10,
-whose delta review and three full gates had not run before it was committed.
+whose delta review and three full gates had not run before it was committed. The owner ruled the number
+(2026-12-11): "Number by content (Recommended)": this release is `v0.29.0`, because it ships the 0251 P10 work (a `feat`).
+The owner tags.
 
 **Gate.** `AGENTS.md` ("race" line 51) requires `make test` and `make race` / `go test -race ./...` before a commit; `make
 preflight` (`Makefile:468-521`) is CI's order gate-for-gate and includes `go test -race ./...`. `make vulncheck` runs
@@ -97,11 +115,13 @@ preflight` (`Makefile:468-521`) is CI's order gate-for-gate and includes `go tes
 * The CVE fixes are in go1.27.5 and in x/net v0.64.0; CI and the next release must build with them.
 * One source of truth for the toolchain: the `go` line of `go.mod`, which CI reads (observed above).
 * The owner's rulings: no backwards-compatibility engineering; tags and releases are the owner's; full semver pins.
-* `mcremote` is a live service: nothing here runs a built binary beside it.
+* `mcremote` is a live service: nothing here starts a built binary beside it.
+* The owner's rulings of 2026-12-11 (quoted in the rows that apply them): the release number, the sequencing of the
+  go-selfupdate-lib v1.26.4 pin, the P10 review before release, and x/crypto as x/net resolves it.
 
 ## Considered Options
 
-* **A. Pin go1.27.5 and take the `x/` modules the fix resolves, in one change** (chosen, subject to the open rows).
+* **A. Pin go1.27.5 and take the `x/` modules the fix resolves, in one change** (chosen).
 * **B. Pin go1.27.5 only.** Leaves GO-2026-7051 called from `daemon.Run`.
 * **C. Pin go1.27.5 and add a `toolchain go1.27.5` line.** A second source that wins over the `go` line in CI.
 * **D. Do nothing; rely on the hosts' `GOTOOLCHAIN` pin.** CI would still build with go1.27.4.
@@ -113,7 +133,7 @@ with the fixed standard library and with no called advisory, from one `go` line,
 fix also clears GO-2026-5932 with no further step. B leaves a reachable advisory; C adds a pin that outranks the one
 CI is documented to read; D leaves CI on a vulnerable standard library.
 
-The change is not accepted until the two `open` rows (O1, O2) are answered; every other row is `decided`.
+Every row is `decided` or `out of scope`; none is `open`. O1 and O2 were answered by the owner on 2026-12-11.
 
 ### State table
 
@@ -122,11 +142,11 @@ its cost.
 
 | Row | Input or condition | Status | Outcome and pinning check |
 | --- | --- | --- | --- |
-| R1 | `go.mod:3` | decided | `go 1.27.5`. Check: `go list -m -f '{{.GoVersion}}'` prints `1.27.5`; `go version -m` of a scratch-built `mcremote` and `mcrelay` shows `go1.27.5`. |
+| R1 | `go.mod:3` | decided | `go 1.27.5`. Check: `go list -m -f '{{.GoVersion}}'` prints `1.27.5`; `go version -m` of a scratch-built `mcremote` and `mcrelay` shows `go1.27.5`; `go version -m` of the release assets of the tagged release (R25) shows `go1.27.5`. |
 | R2 | `toolchain` line | decided | None added or kept. Check: `git grep -n '^toolchain' -- go.mod` is empty. CI's `go-version-file` then reads the `go` line (action source above). |
 | R3 | `internal/updateclient/testdata/fixture/go.mod:3` | decided | `go 1.27.5`, so the repository has one patch version. Check: `go test ./internal/updateclient/` passes. |
 | R4 | `go.work` | out of scope | None exists. |
-| R5 | CI Go selection (`ci.yml:93,263,379`, `docs.yml:59`) | decided | No workflow edit: all four read `go.mod`. Check: `git diff --stat -- .github` is empty after the build, and CI's "Set up Go" step on each job shows go 1.27.5. |
+| R5 | CI Go selection (`ci.yml:93,263,379`, `docs.yml:59`) | decided | No Go-selection edit: all four read `go.mod`. The only `.github` edit is the R24 pin move. Check: `git diff --stat -- .github` names `ci.yml` only and `git diff -U0 -- .github` holds only the two lines of R24; CI's "Set up Go" step on each job shows go 1.27.5. |
 | R6 | Floor job | out of scope | None exists. |
 | R7 | Windows (`windows-latest`), macOS (`macos-15`), Linux (`ubuntu-latest`) CI legs | decided | All three take go1.27.5 through R5; their own gates are the matrix legs and the docs/supervisors jobs. Check: CI on the owner's push. |
 | R8 | `README.md:300` | decided | "Go 1.27.5 (module pins `go 1.27.5`)". Check: `git grep -n '1\.27\.4' -- README.md` is empty. |
@@ -134,21 +154,25 @@ its cost.
 | R10 | `CHANGELOG.md:308`, `meta.json:10` | decided | History; unchanged. Check: the diff of both files is empty. |
 | R11 | `scripts/wiregen_test.py` (5 lines) | decided | The mock version strings become 1.27.5 together; the test's meaning (major.minor compared) does not change. Check: `make test-scripts` passes. |
 | R12 | `golang.org/x/net` | decided | v0.64.0 (GO-2026-7051, -7052). Check: `govulncheck -show verbose ./...` has no x/net finding. |
-| R13 | The other upgrades `go get` pulls with x/net (`x/crypto`, `x/sys`, `x/term`, `x/text`, indirect except `x/sys`) | decided | Accepted as the tidy result (the trial list above); no further `go get -u`. Check: the diff of `go.mod` names exactly those four lines plus x/net, and `go mod tidy` changes nothing. |
-| R14 | `scripts/vulncheck-allow.txt:6` (GO-2026-5932) | decided | Removed in the same change, once `govulncheck` no longer reports it (the file's own rule: "remove it once it is no longer reported"); it stays if O1 is answered with option B or C and the finding remains. Check: `make vulncheck` exits 0 with the line gone; `scripts/vulncheck_test.sh` passes (it uses its own fixture allowlist, line 33). |
+| R13 | The other upgrades `go get` pulls with x/net (`x/crypto`, `x/sys`, `x/term`, `x/text`, indirect except `x/sys`) | decided | Accepted as the tidy result (the trial list above); no further `go get -u`. Check: the diff of `go.mod` names exactly those four lines, x/net and the go-selfupdate-lib line of R24; any other module is a deviation; `go mod tidy` then changes nothing. |
+| R14 | `scripts/vulncheck-allow.txt:6` (GO-2026-5932) | decided | Removed in the same change, once `govulncheck` no longer reports it (the file's own rule: "remove it once it is no longer reported"); it stays only if the finding is still reported after the bump (then the PLAN stops: a deviation). Check: `make vulncheck` exits 0 with the line gone; `scripts/vulncheck_test.sh` passes (it uses its own fixture allowlist, line 33). |
 | R15 | Importer of `x/crypto/openpgp` | decided | None in this module's graph; no code change (observed above). Check: `go list -deps -test ./... \| grep -c openpgp` prints 0. |
-| R16 | Changelog | decided | One `### Fixed` entry under `[Unreleased]`: the binaries build with Go 1.27.5 and x/net v0.64.0, naming the advisories, linking this record. Moving it into a dated section is the owner's, at tagging. Check: the entry's link passes `make check-records`. |
-| R17 | Gate | decided | `make preflight` (includes `go test -race ./...`) on the macOS and Linux hosts picked by `pick-host`, `make ci-windows` on the Windows laptop; `-race` never on WSL; one heavy run per host at a time via `run-on-host` or `run-heavy`. Check: exit 0 on each, log paths in the PLAN's execution record. |
+| R16 | Changelog | decided | One `### Fixed` entry under `[Unreleased]`: the binaries build with Go 1.27.5 and x/net v0.64.0, naming the advisories, linking this record, and noting the release workflows' move to go-selfupdate-lib v1.26.4 (R24). Moving it into a dated section is the owner's, at tagging. Check: the entry's link passes `make check-records`. |
+| R17 | Gate | decided | `make preflight` runs `go test -race ./...` (`Makefile:495`) with no `race` word in its command, so `run-on-host` would not detect it (`run-on-host:921-940`), and `--need linux` includes WSL (`pick-host:540-541`). It is dispatched `run-on-host --need linux --race -- make preflight` for the Linux machine and `run-heavy -- make preflight` on this macOS machine; `make ci-windows` on the Windows laptop via `run-on-host --need windows`; `-race` never on WSL; one heavy run per host at a time. These gates also serve as 0251 P10's gates (R27). Check: exit 0 on each, log paths in the PLAN's execution record; each dispatch line shows `--race` or `run-heavy`. |
 | R18 | `make vulncheck` / `govulncheck ./...` | decided | Exit 0, "No vulnerabilities found", and none of GO-2026-7037, -7038, -7039, -7049, -7051, -7052, -5932 in `-mode=binary` output of scratch builds of both binaries. |
-| R19 | Live service | decided | No built binary is run. Builds go to a scratch directory, inspected with `go version -m` and `govulncheck -mode=binary` only. |
-| R20 | Working tree at the build | decided | The tree is clean at HEAD `b1815e31`; the build phase checks `git -c core.fsmonitor=false status --porcelain` first, stages by path, and stops if a path it did not change is modified. |
+| R19 | Live service | decided | `mcremote` runs as a live service on the Linux machine: no built binary is started, installed or run beside it. Scratch builds go to a scratch directory and are inspected with `go version -m` and `govulncheck -mode=binary` only. The one exception is the repository's own gate: `make preflight` runs `./bin/mcremote version` and `./bin/mcrelay version` from the build tree (observed above); they print and exit, and the gate is not edited or skipped. The Linux machine's run of `make preflight` happens in a scratch checkout, never in a tree whose `bin/` the service uses. Check: the PLAN's execution record lists every binary invocation, and each is one of those two `version` calls; the installed binary path and the service unit are not touched. |
+| R20 | Working tree at the build | decided | The tree holds only the staged pair and `docs/README.md` at HEAD `b1815e31` (the owner's 0251 P10 work is committed there); the build phase checks `git -c core.fsmonitor=false status --porcelain` first, stages by path, and stops if a path it did not change is modified. |
 | R21 | Rollback | decided | Revert the one commit; nothing is tagged or pushed by the build. |
+| R24 | The release build and publish workflow pins (`ci.yml:797`, `:818`) and the go-selfupdate-lib requirement | decided | Owner ruling 2026-12-11: "Sequence it (Recommended)": the owner tags go-selfupdate-lib `v1.26.4` first. Before this application's tag, the build moves both `uses:` pins to the `v1.26.4` commit (the comment becomes `# go-selfupdate-lib v1.26.4`), `go.mod:14` to `github.com/maccavelli/go-selfupdate-lib v1.26.4` with `go mod tidy`, and any current-state doc naming v1.26.3 (the grep found only `CHANGELOG.md:168`, history, which stays). Check: `git ls-remote --tags` of the library shows `v1.26.4` before Phase 1 step 3; `git grep -n 'v1\.26\.3'` outside `docs/decisions/`, `docs/reports/` and `CHANGELOG.md` is empty; both workflow lines carry one and the same commit; `go list -m github.com/maccavelli/go-selfupdate-lib` prints v1.26.4; `go mod tidy -diff` exits 0. |
+| R25 | The release build and publish jobs at the tag | decided | The build job takes go1.27.5 from R1 (observed above); the publish job's archive check runs on go-selfupdate-lib v1.26.4's own toolchain line (that library's record sets it). Check, on the owner's tag: the build job's "Set up Go" log shows go 1.27.5; `go version -m` of each downloaded release asset (`mcremote`, `mcrelay`, no execution) shows `go1.27.5` and `golang.org/x/net v0.64.0`, before the owner's update path replaces the installed binary; the publish job's archive-check "Set up Go" log shows go1.27.5 or newer. |
+| R26 | Release number | decided | Owner ruling 2026-12-11: "Number by content (Recommended)": `v0.29.0`, because it ships the 0251 P10 work. The owner tags; the `Fixed` entry (R16) moves under `## [0.29.0] - <date>`. Check: `CHANGELOG.md` after the owner's move has that heading; the tag the owner pushes is `v0.29.0`. |
+| R27 | Order of release steps | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 1: "magic releases only after the 0251 P10 delta review and this build's gates (O2 option 1)". The review has not run; the tag waits for it. Check: Phase 3 step 1 records the review's record or report by full filename before any tag. |
 | R22 | Dev hosts' go1.27.5 and `GOTOOLCHAIN` | out of scope | Already done by the owner; not a repository file. |
 | R23 | Flutter, Dart, Node, and the Android build | out of scope | Not affected by a Go release. |
-| O1 | What fixes GO-2026-5932 (`x/crypto`) | **open** | Options below. |
-| O2 | Release ordering against 0251 P10 | **open** | Options below. |
+| O1 | What fixes GO-2026-5932 (`x/crypto`) | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 8: "magic-cli-remote takes `golang.org/x/crypto v0.60.0` as the `x/net` v0.64.0 bump resolves it (O1 option 1)". Check: `go list -m golang.org/x/crypto` prints v0.60.0; `govulncheck -show verbose ./...` has no GO-2026-5932. |
+| O2 | Release ordering against 0251 P10 | decided | Option 1, by R27. |
 
-### O1. How `x/crypto` leaves GO-2026-5932
+### O1. How `x/crypto` leaves GO-2026-5932 (answered: option 1)
 
 The finding is at module level only: no package of `openpgp` is built (R15). Three ways to clear it:
 
@@ -160,7 +184,7 @@ The finding is at module level only: no package of `openpgp` is built (R15). Thr
    pin against the full-semver ruling, lower than what x/net v0.64.0 requires, so `go mod tidy` would raise it to v0.60.0
    regardless; it buys nothing here.
 
-### O2. Does the patch release wait for 0251 P10?
+### O2. Does the release wait for 0251 P10? (answered: option 1)
 
 HEAD is v0.28.0 plus the one P10 commit `b1815e31`. Whatever the release is, its binaries carry the pin change; the
 question is whether they also carry P10, whose delta review and three full gates had not run when it was committed.
@@ -182,12 +206,14 @@ The build's three full gates (R17) run on a tree that contains P10, so they also
 * Good, because the allowlist entry that has stood since 2026-09-29 is retired.
 * Bad, because four indirect modules move with x/net (R13), and the trial was on `go build`, not the full gate; the build
   phase runs the gate.
-* Neutral, because the application ships binaries: the change needs a patch release the owner tags; this record
-  does not tag.
+* Neutral, because the application ships binaries: the change needs a release, numbered `v0.29.0` by content (R26), that
+  the owner tags after the go-selfupdate-lib v1.26.4 tag and the P10 review; this record does not tag.
+* Bad, because the release waits on two owner steps (the library tag and the P10 review).
 
 ## Confirmation
 
-The PLAN's phases check each row. CI on the owner's push is the final check. If CI picks a different Go, the PLAN says
+The PLAN's phases check each row. CI on the owner's push is the final check; the tag's build and publish jobs are the
+last (R25). If CI picks a different Go, the PLAN says
 what to read and do.
 
 ## Pros and Cons of the Options
@@ -211,6 +237,7 @@ what to read and do.
 
 ## More Information
 
+* The missing-case review of 2026-12-11 (blockers B1 to B3) is applied as R17, R24 to R27 and the line count.
 * Evidence (this record's author, 2026-12-11): `go mod why -m`, `go mod graph`, `go list -deps`, `govulncheck` in source
   and binary mode at HEAD and on the scratch trial, the `setup-go` source quoted above.
 * Earlier pin records: [0169-MADR-standardize-toolchains-on-current-supported-advisory-free-releases.md](0169-MADR-standardize-toolchains-on-current-supported-advisory-free-releases.md),
