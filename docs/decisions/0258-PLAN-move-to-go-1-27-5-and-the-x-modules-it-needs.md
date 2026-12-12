@@ -319,3 +319,57 @@ jobs; every Go job's setup step printed "Successfully set up Go version 1.27.5" 
 every level)" step, now `scripts/vulncheck.py`, printed `vulncheck: clear.`. Phase 2 is met. Phase 3 (the owner's:
 the 0251 P10 delta review, the CHANGELOG choice for v0.28.0, the `v0.29.0` tag and the install) remains, so this PLAN
 stays `in-progress`.
+
+### Phase 3 step 2, the CHANGELOG split (2026-12-12)
+
+The owner ruled on 2026-12-12: "Rebuild v0.28.0 section (Recommended)", option (a). `CHANGELOG.md` now reads
+`## [Unreleased]` (empty), `## [v0.29.0] - 2026-12-12`, `## [v0.28.0] - 2026-12-08`, then `## [v0.27.0]` and the older
+sections, with the compare links for `v0.29.0` and `v0.28.0` added at the bottom.
+
+* `## [v0.28.0] - 2026-12-08` holds the 21 entries that `git show v0.28.0:CHANGELOG.md` has under `## [Unreleased]`,
+  unchanged and in the same subsections (Added 2, Changed 10, Removed 1, Fixed 8).
+* `## [v0.29.0] - 2026-12-12` holds the 2 entries added after the tag: the `### Changed` state and schema-stamp entry
+  (the 12 P10 lines, live since `b1815e31`; the tag's file has none of them and no `<!--` marker, so the release's
+  comment-out was never committed) and the Go 1.27.5 `### Fixed` entry (`e5bbbae`).
+* The date `2026-12-12` is a placeholder for the tag day; the owner changes it when tagging.
+* Proof: `/private/tmp/claude-503/s/397804254749/scratchpad/prove.py`, output in
+  `/private/tmp/claude-503/s/397804254749/scratchpad/proof-output.txt`: `RESULT: ALL PASS` (exit 0): each of the 21
+  tag entries appears once in the new file, the v0.28.0 section equals the tag's `[Unreleased]` text, and everything
+  from `## [v0.27.0]` down is identical to the tag apart from the link block. A planted edit to one entry in a scratch
+  clone made it exit 1 with three FAIL lines
+  (`/private/tmp/claude-503/s/397804254749/scratchpad/plant-output.txt`).
+* Tagging `v0.29.0` is still the owner's step; nothing is committed, tagged or pushed.
+
+**Annotated 2026-12-12 (the entry above stands as written; see the deviation below).** The owner held every release.
+The `## [v0.28.0] - 2026-12-08` reconstruction stands. The two entries placed under `## [v0.29.0] - 2026-12-12` (P10's
+state and schema-stamp entry, and the Go 1.27.5 `### Fixed` entry) went back under `## [Unreleased]`; the `## [v0.29.0]`
+heading and its compare link are removed, and `[Unreleased]` compares from `v0.28.0`. The proof is
+`/private/tmp/claude-503/s/397804254749/scratchpad/prove2.py`, output in
+`/private/tmp/claude-503/s/397804254749/scratchpad/proof2-output.txt`: `RESULT: ALL PASS` (exit 0): the v0.28.0 section
+equals the tag's `[Unreleased]` text, the two entries appear once each, under `[Unreleased]`, and everything from
+`## [v0.27.0]` down is identical to the tag apart from the link block. A planted copy with the `## [v0.29.0]` heading
+restored exited 1 with three FAIL lines (`plant2-output.txt` beside it).
+
+### Deviation, 2026-12-12: Phase 3 is blocked by the owner's release hold
+
+**Evidence.** The 0251 P10 delta review (`docs/reports/0251-REPORT-p10-delta-review.md`: APPROVE, 0 Blocker, 0
+Important, 3 Minor, `b1815e31` at HEAD `e28b3283`) found that Phase 3's `v0.29.0` tag from master HEAD breaks 0251's
+AD141 and row REL1 (0251-MADR `:2607-2612`, `:2655`). R26 had numbered `v0.29.0` "because it ships the 0251 P10 work".
+This is not a failure of a step; it is a conflict between two records.
+
+**Ruling.** The owner, 2026-12-12, choosing among a v0.28.1 hotfix off v0.28.0, superseding AD141 and tagging
+v0.29.0, and holding everything: "Hold everything". Recorded as the MADR's R29 (Amendment B).
+
+**Consequence for this PLAN.**
+
+* Phase 3 is blocked until the release that 0251's AD141 and row REL1 allow: the one carrying 0251's last
+  schema-changing phase and 0257's P2 and P3. Its step 1 (the P10 delta review is recorded) is met. Its step 2 (the
+  tag) is not taken now and its number is set when that release is cut; the CHANGELOG choice (a) is already applied,
+  with the held entries under `## [Unreleased]`. Steps 3 and 4 (the archive checks and the installed binary's scan) run
+  at that release.
+* The installed binaries stay at v0.28.0, built with go1.27.4. The owner accepts the exposure to GO-2026-7037, -7038,
+  -7039, -7049, -7051 and -7052 for that period.
+* Phases 0 to 2 are unaffected: the pins landed and CI passed on go 1.27.5.
+* This PLAN stays `in-progress`, waiting on that release.
+* The review's three minors (M1 to M3) are follow-ups of 0251 P10, recorded in the report, not work for this PLAN.
+* Nothing is committed, tagged or pushed by this entry.

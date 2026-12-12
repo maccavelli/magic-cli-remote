@@ -165,13 +165,14 @@ its cost.
 | R21 | Rollback | decided | Revert the one commit; nothing is tagged or pushed by the build. |
 | R24 | The release build and publish workflow pins (`ci.yml:797`, `:818`) and the go-selfupdate-lib requirement | decided | Owner ruling 2026-12-11: "Sequence it (Recommended)": the owner tags go-selfupdate-lib `v1.26.4` first. Before this application's tag, the build moves both `uses:` pins to the `v1.26.4` commit (the comment becomes `# go-selfupdate-lib v1.26.4`), `go.mod:14` to `github.com/maccavelli/go-selfupdate-lib v1.26.4` with `go mod tidy`, and any current-state doc naming v1.26.3 (the grep found only `CHANGELOG.md:168`, history, which stays). Check: `git ls-remote --tags` of the library shows `v1.26.4` before Phase 1 step 3; `git grep -n 'v1\.26\.3'` outside `docs/decisions/`, `docs/reports/` and `CHANGELOG.md` is empty; both workflow lines carry one and the same commit; `go list -m github.com/maccavelli/go-selfupdate-lib` prints v1.26.4; `go mod tidy -diff` exits 0. |
 | R25 | The release build and publish jobs at the tag | decided | The build job takes go1.27.5 from R1 (observed above); the publish job's archive check runs on go-selfupdate-lib v1.26.4's own toolchain line (that library's record sets it). Check, on the owner's tag: the build job's "Set up Go" log shows go 1.27.5; `go version -m` of each downloaded release asset (`mcremote`, `mcrelay`, no execution) shows `go1.27.5` and `golang.org/x/net v0.64.0`, before the owner's update path replaces the installed binary; the publish job's archive-check "Set up Go" log shows go1.27.5 or newer. |
-| R26 | Release number | decided | Owner ruling 2026-12-11: "Number by content (Recommended)": `v0.29.0`, because it ships the 0251 P10 work. The owner tags; the `Fixed` entry (R16) moves under `## [v0.29.0] - <date>` (the file's heading form, as `## [v0.27.0] - 2026-11-30`; corrected 2026-12-11, the first text wrote `[0.29.0]`). Check: `CHANGELOG.md` after the owner's move has that heading; the tag the owner pushes is `v0.29.0`. What else moves is in the PLAN's Phase 3 step 2: v0.28.0 was tagged (2026-12-08) without its own section, so `[Unreleased]` also holds its entries. |
+| R26 | Release number | decided | Owner ruling 2026-12-11: "Number by content (Recommended)": `v0.29.0`, because it ships the 0251 P10 work. The owner tags; the `Fixed` entry (R16) moves under `## [v0.29.0] - <date>` (the file's heading form, as `## [v0.27.0] - 2026-11-30`; corrected 2026-12-11, the first text wrote `[0.29.0]`). Check: `CHANGELOG.md` after the owner's move has that heading; the tag the owner pushes is `v0.29.0`. What else moves is in the PLAN's Phase 3 step 2: v0.28.0 was tagged (2026-12-08) without its own section, so `[Unreleased]` also holds its entries. *Annotated 2026-12-12 (Amendment B, R29): the release is held under 0251's AD141, and its number is set when that release is cut; `v0.29.0` is no longer promised. The text above stands as the 2026-12-11 ruling.* |
 | R27 | Order of release steps | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 1: "magic releases only after the 0251 P10 delta review and this build's gates (O2 option 1)". The review has not run; the tag waits for it. Check: Phase 3 step 1 records the review's record or report by full filename before any tag. |
 | R22 | Dev hosts' go1.27.5 and `GOTOOLCHAIN` | out of scope | Already done by the owner; not a repository file. |
 | R23 | Flutter, Dart, Node, and the Android build | out of scope | Not affected by a Go release. |
 | O1 | What fixes GO-2026-5932 (`x/crypto`) | decided | Owner ruling 2026-12-11: "Accept all eight (Recommended)", item 8: "magic-cli-remote takes `golang.org/x/crypto v0.60.0` as the `x/net` v0.64.0 bump resolves it (O1 option 1)". Check: `go list -m golang.org/x/crypto` prints v0.60.0; `govulncheck -show verbose ./...` has no GO-2026-5932. |
 | O2 | Release ordering against 0251 P10 | decided | Option 1, by R27. |
 | R28 | The vulncheck gate on a fully clean module (Amendment A) | decided | Owner ruling 2026-12-11: "Port the gate to Python". `scripts/vulncheck.sh` and `scripts/vulncheck_test.sh` are replaced by `scripts/vulncheck.py` and `scripts/vulncheck_test.py`, wired into `make vulncheck` and `scripts/go-precheck.sh`; the gate accepts govulncheck's clean verbose report and keeps every other behaviour of the shell gate. Rows G1 to G22 of Amendment A (G20 to G22 from the follow-up pass). Check: `make test-scripts` runs `scripts/vulncheck_test.py` and passes; `make vulncheck` exits 0 on this tree. |
+| R29 | Release hold (Amendment B) | decided | Owner ruling 2026-12-12, among three options (a v0.28.1 hotfix off v0.28.0; superseding AD141 and tagging v0.29.0; holding everything): "Hold everything". No release is cut until the release that [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](0251-MADR-an-optional-schema-standard-for-the-phone-wire.md) AD141 and row REL1 allow: the one carrying 0251's last schema-changing phase and 0257 P2 and P3. The installed binaries stay at v0.28.0, built with go1.27.4, until then; the owner accepts the exposure to GO-2026-7037, -7038, -7039, -7049, -7051 and -7052 for that period. This pins down R26 and R27 (annotated) and the PLAN's Phase 3 (blocked). Check: no `v0.29.0` heading or link in `CHANGELOG.md`, and the two post-tag entries sit under `## [Unreleased]`; no tag is pushed before that release. |
 
 ### O1. How `x/crypto` leaves GO-2026-5932 (answered: option 1)
 
@@ -264,6 +265,27 @@ both, run under 3.12 or later on every gate host, and carry no version refusal (
 | G21 | Exit 3 with all three sections and no finding the parser recognises (follow-up pass, 2026-12-11) | decided | Same owner ruling as G20. The gate returned exit 0 "clear" for it. Now exit 2, "refusing to pass blind", as G12 does for the clean shape: govulncheck says called vulnerabilities exist and the output names no called or imported finding and no allowlisted required one, so output and exit disagree. Tests `test_g21_exit_3_without_recognised_finding_refused` (no finding line; an unparsed shape), `test_g21b_exit_3_with_called_finding_fails` (the normal case still exits 1). |
 | G22 | A relative `GO_VULNCHECK_INPUT` (follow-up pass, review minor M1) | decided | Resolved against the repository root, as `GO_VULNCHECK_ALLOW` is, not the caller's working directory. Test `test_g22_relative_input_resolves_against_repo_root`. |
 
+### Amendment B (2026-12-12): the owner holds every release
+
+**What was found.** The 0251 P10 delta review (`docs/reports/0251-REPORT-p10-delta-review.md`, verdict APPROVE, 0
+Blocker, 0 Important, 3 Minor, reviewing `b1815e31` at HEAD `e28b3283`) noticed that tagging `v0.29.0` from master
+would break 0251's AD141 (0251-MADR `:2607-2612`, row REL1 at `:2655`): no release is cut from P10's commit until the
+release that carries 0251's last schema-changing phase and 0257 P2 and P3. R26 had numbered `v0.29.0` "because it ships
+the 0251 P10 work".
+
+**The ruling.** The owner chose among a v0.28.1 hotfix off v0.28.0, superseding AD141 and tagging v0.29.0, and holding
+everything: "Hold everything" (R29).
+
+**What changes.**
+
+* R26 is annotated, not rewritten: the release is held under 0251's AD141, and its number is set when that release is
+  cut.
+* Phase 3 of the PLAN now waits on 0251's AD141: the release that carries 0251's last schema-changing phase and 0257 P2
+  and P3. Its steps 1 to 4 are unchanged in substance and run at that release, under whatever number it takes.
+* R27 stands for its content (the release waits for the P10 delta review and this build's gates); the review is
+  recorded, so that condition is met, and AD141 is now the gate.
+* The CVE exposure of R29 is the owner's, accepted for the period.
+
 ## Consequences
 
 * Good, because CI, the hosts and the release build with one fixed standard library, and the called advisory
@@ -272,7 +294,8 @@ both, run under 3.12 or later on every gate host, and carry no version refusal (
 * Bad, because four indirect modules move with x/net (R13), and the trial was on `go build`, not the full gate; the build
   phase runs the gate.
 * Neutral, because the application ships binaries: the change needs a release, numbered `v0.29.0` by content (R26), that
-  the owner tags after the go-selfupdate-lib v1.26.4 tag and the P10 review; this record does not tag.
+  the owner tags after the go-selfupdate-lib v1.26.4 tag and the P10 review; this record does not tag. (Held under
+  0251's AD141, Amendment B: the number is set when that release is cut.)
 * Bad, because the release waits on two owner steps (the library tag and the P10 review).
 
 ## Confirmation

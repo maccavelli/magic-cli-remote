@@ -9,6 +9,31 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Changed
+
+- The daemon now saves each session's current plans, modes, commands, sub-agents, goal, usage and capabilities in
+  `history.json` (`state`), beside the transcript, with the wire schema's revision and hash (`schema_rev`,
+  `schema_sha256`). `/clear` empties that state with the transcript. A saved transcript written under another schema,
+  or before this change, is not read: on each session's first load the daemon renames its `history.json` to
+  `history.<rev>-<hash8>.json.bak` (`history.unstamped.json.bak` for a file with no stamp) in its session directory,
+  logs one warning naming both stamps, and the session starts with an empty transcript; its `seq` continues past the
+  last one sent. A name already taken is never overwritten: the file takes `history.<rev>-<hash8>.<n>.json.bak`, so a
+  rollback and upgrade cycle keeps every file it sets aside. If the rename fails, the file stays, nothing is saved over
+  it, and the next load tries again. The renamed files stay on disk for recovery by hand. The phone's cached transcripts carry the same
+  hash, and the app drops a cached entry with another hash and refills it from the daemon. See
+  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+  (AD10, AD118, rows K7a, SD1, SD2 and CL1).
+
+### Fixed
+
+- The binaries build with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (GO-2026-7051 was reachable from the daemon's HTTP server
+  and the ACME cache); `golang.org/x/crypto` moves to v0.60.0, which clears GO-2026-5932. The release build and
+  publish workflows move to go-selfupdate-lib v1.26.4. See
+  [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](docs/decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md).
+
+## [v0.28.0] - 2026-12-08
+
 ### Added
 
 - The daemon checks each request it receives against the wire schema. A request that does not match is still handled
@@ -67,18 +92,6 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - The wire schema's revision is now 2: the schema dropped `x-mcr-legacy`, closed the event union and `plan_kind`, and
   dropped `secret` from the `tunnel` frame. A phone and a daemon built before and after this change refuse each other
   with `version_mismatch`. See the same record (AD98, rows CX1, CX4 and CX5).
-- The daemon now saves each session's current plans, modes, commands, sub-agents, goal, usage and capabilities in
-  `history.json` (`state`), beside the transcript, with the wire schema's revision and hash (`schema_rev`,
-  `schema_sha256`). `/clear` empties that state with the transcript. A saved transcript written under another schema,
-  or before this change, is not read: on each session's first load the daemon renames its `history.json` to
-  `history.<rev>-<hash8>.json.bak` (`history.unstamped.json.bak` for a file with no stamp) in its session directory,
-  logs one warning naming both stamps, and the session starts with an empty transcript; its `seq` continues past the
-  last one sent. A name already taken is never overwritten: the file takes `history.<rev>-<hash8>.<n>.json.bak`, so a
-  rollback and upgrade cycle keeps every file it sets aside. If the rename fails, the file stays, nothing is saved over
-  it, and the next load tries again. The renamed files stay on disk for recovery by hand. The phone's cached transcripts carry the same
-  hash, and the app drops a cached entry with another hash and refills it from the daemon. See
-  [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
-  (AD10, AD118, rows K7a, SD1, SD2 and CL1).
 
 ### Removed
 
@@ -140,11 +153,6 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   shows as a card marked "content unavailable". See
   [0254-MADR-restore-or-retire-the-artifact-event.md](docs/decisions/0254-MADR-restore-or-retire-the-artifact-event.md)
   (option A).
-- The binaries build with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, GO-2026-7038,
-  GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (GO-2026-7051 was reachable from the daemon's HTTP server
-  and the ACME cache); `golang.org/x/crypto` moves to v0.60.0, which clears GO-2026-5932. The release build and
-  publish workflows move to go-selfupdate-lib v1.26.4. See
-  [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](docs/decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md).
 
 ## [v0.27.0] - 2026-11-30
 
@@ -330,6 +338,7 @@ This file starts at v0.26.0. For earlier releases, see this repository's
 [tags](https://github.com/maccavelli/magic-cli-remote/tags), and its records, indexed in
 [docs/README.md](docs/README.md).
 
-[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.28.0...HEAD
+[v0.28.0]: https://github.com/maccavelli/magic-cli-remote/compare/v0.27.0...v0.28.0
 [v0.27.0]: https://github.com/maccavelli/magic-cli-remote/compare/v0.26.0...v0.27.0
 [v0.26.0]: https://github.com/maccavelli/magic-cli-remote/releases/tag/v0.26.0
