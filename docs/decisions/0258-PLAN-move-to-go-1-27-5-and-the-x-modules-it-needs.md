@@ -310,3 +310,12 @@ the Go tree and the workflows are unchanged).
   exit-3 check off (`test_g21`); relative input read from the cwd (`test_g22`).
 * Checks: `make vulncheck` exit 0, `make test-scripts`, `make check-records`, `make markdownlint-docs`,
   `make markdownlint-records` (results in the hand-back; re-run after this entry).
+
+### Phase 2, CI on the owner's push (2026-12-12)
+
+The owner committed the build as `e5bbbae` and pushed it. CI run 48994713505 on `e5bbbae` ended `success`, 9 of 9
+jobs; every Go job's setup step printed "Successfully set up Go version 1.27.5" (`Go (test)`, `Go (darwin/arm64)`,
+`Go (windows/amd64)`, `Live supervisors (runit, s6)`), and the `Go (test)` job's "Vulnerability check (govulncheck,
+every level)" step, now `scripts/vulncheck.py`, printed `vulncheck: clear.`. Phase 2 is met. Phase 3 (the owner's:
+the 0251 P10 delta review, the CHANGELOG choice for v0.28.0, the `v0.29.0` tag and the install) remains, so this PLAN
+stays `in-progress`.
