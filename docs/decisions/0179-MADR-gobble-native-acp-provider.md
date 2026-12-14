@@ -12,7 +12,7 @@ informed: gobble-cli, acp-go-sdk2
 > **Title, 2026-11-11:** the versions in the title are those of the first acceptance and are not rewritten. The
 > repository pins `acpext v0.3.0` (`go.mod:15`) and names gobble `0.4.0` as `KnownGoodVersion`
 > (`internal/provider/gobble/gobble.go:18`); A9 (accepted 2026-11-11) moves the pin to `acpext v0.4.0`.
-
+>
 > **Amended in part 2026-12-08** by
 > [0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md](0246-MADR-take-provider-auth-types-from-the-sdk-auth-contract-in-one-cut-over.md),
 > applied by its P0. D3's `StartDeviceAuth` bullet ("runs `gobble auth login <id> --method device --json`") is
@@ -649,6 +649,7 @@ Unchanged from the second body.
   `internal/provider/auth_conformance_test.go` and `internal/provider/provider_test.go`.
 * **The phone.** gobble's turkey icon (Q4, as answered on 2026-11-07), `gobble.svg`, with `gobble` in the vendor icon
   manifest. No Dart branch on the provider id is added.
+  * **2026-12-13 owner correction (A12, row I7):** the release-tag and release-wait requirements below are historical and replaced for the phone icon. Pin only the SVG's SHA-256; the branch URL is transport. Gobble releases, versions, tags and unrelated commits do not govern icon updates. A12 was accepted the same day.
   * The icon and its generator live in gobble-cli, as `assets/gobble.svg` and `scripts/gen_icon.py` (gobble-cli
     `0044-MADR-publish-gobbles-icon-and-its-generator.md`). This repository holds no generator and draws no icon.
   * `tools/vendor-icons/sync.sh` gains a second pinned source beside `LOBE_ICONS_VERSION`: `GOBBLE_ICON_REF`, a gobble-cli
@@ -1625,7 +1626,7 @@ Each has a recommended answer, which the decisions above assume.
   * *until a tag carries the file: the monogram, then the icon (recommended; not chosen: hold registration for the
     tag, pin to a commit on `main`).*
 
-  *D11's phone bullet says how the file is fetched.*
+  *D11's phone bullet says how the file is fetched. The owner's 2026-12-13 ruling (A12, row I7) replaces only the earlier release-tag/import timing choice: the SVG digest alone pins the icon, with no release wait or release-version coupling. Artwork ownership and its generator remain in gobble-cli.*
 * *Q6: decide after the PLAN reads gobble's close, with `Spec.CloseTimeout` as the fix if a kill can lose an entry.*
   *Decided 2026-11-09 (A3): the read found a kill can lose entries; `Spec.CloseTimeout`, 6 s for gobble.*
 
@@ -1775,3 +1776,96 @@ files there are gobble-cli's own pair, written on the owner's word (Q4, 2026-11-
   D12 item 8, A9.3, the Consequences and "What gobble keeps" carry dated notes in place (P8 step 0).
 
 Pointer note, 2026-12-08 (no status change): 0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md is the first part of D15's native surface. Its rows R4 and N9 apply D13's acpext bump and recapture to the prompt-queue members, and extend D12 item 9's strict decode to `_meta.gobble.prompt`; R5 applies D14 gate 3.
+
+## Amendment A12 — accepted 2026-12-13: finish only the phone's Gobble icon
+
+**Status: accepted 2026-12-13.** The owner, that day: "ground the plan in facts, ensure it is accurate, detailed, and actionable. update the plan if it needs improvement. then approved to proceed."
+The grounding pass of the same day (see "Grounding at `333735e0`, 2026-12-13" below) added row I8, made the validation bullet exact, and added the CHANGELOG entry before acceptance.
+Implementation is limited to [0179-PLAN-gobble-phone-icon.md](0179-PLAN-gobble-phone-icon.md).
+This extracts the original PLAN's pending P5; it does not reopen provider integration or authorize its other phases.
+**Owner correction, 2026-12-13:** the icon is pinned only by its SHA-256, never by a Gobble release tag, version, or commit. This replaces A12's initial release-tag proposal and, for the icon alone, D11/Q4's older tag requirement.
+
+### Context and Problem Statement
+
+The owner reports that Gobble has worked as a provider for some time and requests only its phone icon.
+At `333735e0`, the remaining gap is the bundled asset and mapping:
+
+* `apps/mobile/lib/features/widgets/vendor_icon.dart:28-36` looks up a bundled SVG and applies the theme's `onSurface` tint; lines 38-74 implement the monogram fallback.
+* `apps/mobile/lib/features/widgets/vendor_icon_manifest.g.dart:6-115` has no `gobble` entry, and `tools/vendor-icons/ids.txt` omits it.
+* `apps/mobile/lib/features/settings/providers_screen.dart:127-130` already passes the provider id to `VendorIcon`; provider detail and auth surfaces use the same widget.
+* `apps/mobile/pubspec.yaml:73-75` already bundles the vendor-icons directory. No asset declaration or dependency change is needed.
+* `tools/vendor-icons/sync.sh:20-38` pins Lobe Icons at `1.94.0` and replaces the output directory; lines 66-86 generate its manifest. Manually copying an icon would lose it on the next sync.
+
+On 2026-12-13, `curl -fsSL` successfully read
+`https://raw.githubusercontent.com/maccavelli/gobble-cli/v0.13.0/assets/gobble.svg`.
+Its SHA-256 is `5c7e6c823f2d6ce65cb3d318d85c74378c40485b5fac6b7a6d81124103154685`.
+The local upstream tag resolves to commit `afec3e0be9ce337600f2ef50ed7caa9b3f1e9454`; its SVG is 2,462 bytes with that same digest.
+Gobble-cli's `0044-MADR-publish-gobbles-icon-and-its-generator.md` at that tag identifies these as the re-approved monochrome turkey bytes and licenses the asset under its repository's Apache-2.0 license.
+The tag includes both `LICENSE` and `NOTICE`. This is file evidence, not an external CLI behavior change; no paid or live provider probe is needed.
+
+The release-tag probe above is historical evidence of the bytes, not a source pin. On 2026-12-13, a further `curl -fsSL` probe of
+`https://raw.githubusercontent.com/maccavelli/gobble-cli/main/assets/gobble.svg` returned the same SHA-256.
+The branch URL is a download location, not the identity of the approved artwork; only the digest is that identity.
+
+### Considered Options
+
+* Import the existing turkey through `sync.sh`, pinning only its SHA-256 and using a branch URL for transport.
+* Pin the import to a Gobble release tag, as D11 and Q4 previously required; rejected by the owner on 2026-12-13.
+* Copy the SVG and hand-edit the generated manifest without changing the sync.
+* Retain the monogram or redesign the icon or phone UI.
+
+### Decision Outcome
+
+Chosen option: "Import the existing turkey through `sync.sh`, pinning only its SHA-256", because artwork identity must not depend on Gobble's executable version, release cadence, tags, or unrelated source changes.
+
+* Set `GOBBLE_ICON_SHA256=5c7e6c823f2d6ce65cb3d318d85c74378c40485b5fac6b7a6d81124103154685`. Fetch from `https://raw.githubusercontent.com/maccavelli/gobble-cli/main/assets/gobble.svg`. No `GOBBLE_ICON_REF`, release lookup, version check, or commit pin. Keep the Lobe pin unchanged.
+* Change the approved digest only after an intentional artwork change is reviewed. New Gobble releases or unrelated commits require no icon/config/provenance update when the SVG bytes are unchanged. Generated provenance contains the source URL and digest, not a Gobble version, tag, commit, or fetch timestamp.
+* Add `gobble` to `ids.txt`; explicitly source its mapping from Gobble, not from Lobe resolution. Generate `assets/vendor_icons/gobble.svg` and the corresponding manifest entry.
+* Download the SVG into scratch and validate its SHA-256 before replacing committed outputs. The digest is the only check the script makes: it fixes the exact bytes, so an HTML page, a truncated transfer or any edit fails it. The form was reviewed once, on 2026-12-13: 2,462 bytes, `viewBox="0 0 24 24"`, `fill="currentColor"`, one `<title>gobble</title>`, which suits `VendorIcon`'s `srcIn` tint. A failed download, HTML response, or changed bytes fails the sync and leaves previous outputs intact; never silently update the digest, select a release, or generate a Gobble monogram instead.
+* Retain the source URL, digest and Apache-2.0 attribution in generated provenance. Capture reviewed upstream `LICENSE`/`NOTICE` once as committed inputs beside the sync script (`tools/vendor-icons/gobble-LICENSE` and `gobble-NOTICE`); copy those inputs into the bundle under the same names on every sync. Do not re-fetch licensing on routine sync or tie it to a release. License changes need their own review, not an implicit icon update. Include an attribution note naming the original filenames and preserve existing Lobe licensing.
+* Keep `VendorIcon`, its callers, theme tint, sizes, and unknown-id fallback unchanged. No runtime download, new package, icon generator, provider branch, or `pubspec.yaml` edit.
+* Keep the existing 400 KB output-directory budget (272 KB at `333735e0`; the SVG, LICENSE, NOTICE and provenance add about 16 KB). Non-Gobble SVGs and mappings must be unchanged by regeneration.
+* `gobble` never resolves through Lobe Icons. If a Lobe package ever ships a `gobble` slug, the Gobble-sourced bytes still own `assets/vendor_icons/gobble.svg` and the mapping (row I8).
+* The icon is visible on the phone, so `CHANGELOG.md` gains one `[Unreleased]` entry linking this record. That is not a release: AD141's hold on v0.28.0 is unchanged.
+
+### State table
+
+The digest-only owner ruling is recorded in I7. I8 was added by the 2026-12-13 grounding pass. Every row below was accepted with A12 on 2026-12-13.
+
+| Row | State | Disposition | Outcome and verification |
+| --- | --- | --- | --- |
+| I1 | Gobble source matches the approved digest; first and repeated sync | decided | The approved bytes, provenance, committed license/notice inputs and `gobble` mapping are reproduced; offline sync fixture and repeat-run comparison. |
+| I2 | Missing source, download failure, HTML, or checksum mismatch | decided | Nonzero exit before output replacement; each planted failure leaves the fixture's previous outputs intact. |
+| I3 | `VendorIcon(id: 'gobble')`, light/dark themes, 24/28/32 dp | decided | Bundled turkey SVG, expected tint and requested dimensions, no monogram or asset-load exception; parameterized widget test. |
+| I4 | Unknown provider id | decided | Existing deterministic monogram behavior remains; existing widget tests. |
+| I5 | Existing non-Gobble icon or mapping | decided | Unchanged; full baseline comparison and existing OpenAI widget test. |
+| I6 | Gobble provider card supplied by daemon | decided | The card renders the Gobble SVG through the existing shared widget; provider-screen fixture test. |
+| I7 | Owner ruling: Gobble releases, tags, versions or unrelated commits change; SVG bytes do not | decided | No icon pin or generated output change, and no release/version/commit lookup. A release-independent sync fixture asserts the branch URL, digest-only identity and stable outputs; changed SVG bytes fail I2 until deliberately reviewed. |
+| I8 | The pinned Lobe package (now, or after a later Lobe bump) also ships a `gobble` slug | decided | The Gobble-sourced bytes own `gobble.svg` and the `gobble` mapping; Lobe's copy is never written there. Offline sync fixture whose Lobe archive carries a decoy `gobble.svg`. |
+| X1 | New session-list/composer icon placement, app launcher icon, artwork redesign | out of scope | This work populates existing vendor-icon surfaces only. |
+| X2 | Provider availability, auth, ACP, dependencies, wire schema, release/deployment, upstream changes | out of scope | Gobble integration already works; none is needed to bundle a picture. |
+| X3 | Runtime network, cancellation, concurrent sync, permission recovery, generic sync hardening | out of scope | Runtime loads bundled bytes; manual sync remains single-writer and failures are reported, not repaired here. |
+
+### Consequences
+
+* Good, because the existing provider and auth screens receive the turkey without product-code branches.
+* Good, because regeneration retains the icon instead of erasing a manual copy.
+* Good, because executable releases and unrelated source changes cannot cause icon-pin or provenance churn.
+* Bad, because manual sync needs network access to the branch URL; after an upstream artwork change, that URL may no longer serve the old approved bytes, and sync intentionally fails until the artwork change is reviewed. The already bundled phone icon is unaffected by a failed sync.
+* Neutral, because an updated phone build is required; no daemon update or migration is required.
+
+### Confirmation
+
+The icon-only PLAN maps tests to I1-I8, requires planted failures to be caught, and records an emulator visual check.
+No implementation or phone verification was performed while drafting A12.
+
+### Grounding at `333735e0`, 2026-12-13
+
+Read-only checks made before acceptance. Each is a fact, not a decision.
+
+* The cited lines hold. `vendor_icon.dart:28-36` is the asset lookup with the `srcIn` tint, and `:38-74` the monogram. The manifest has 108 entries and no `gobble`. Its header line reads "109 of 230", one above both the entries and the 229 distinct ids; that header is accurate again once `gobble` is added (corrected 2026-12-13 after P1 pass 1 counted the entries). `providers_screen.dart:129` passes `p.id`, and `pubspec.yaml` bundles `assets/vendor_icons/`. `sync.sh:20` pins Lobe `1.94.0`; its `rm -rf "$ASSETS"` runs only after the Lobe download succeeds, and lines 77-86 write the manifest.
+* These `VendorIcon` callers show the turkey with no code change: `providers_screen.dart:129`, `provider_detail_screen.dart:175`, `provider_auth_sheet.dart:165` and `device_flow_sheet.dart:281`.
+* A second `curl -fsSL` of the `main` branch URL returned the approved digest. gobble-cli's local checkout holds the same 2,462-byte file, an 11,357-byte Apache-2.0 `LICENSE` and a 1,329-byte `NOTICE`.
+* Lobe's bundle carries no license file. Its only notice is the manifest's "(MIT)" header line, which stays.
+* Nothing in the tree lists `assets/vendor_icons/` expecting SVGs only. `.gitattributes` keeps every text file LF on all platforms, so Windows checkouts keep the committed bytes.
+* Python script tests are `unittest`, standard library only, and written for macOS's oldest `python3` (3.9) (`AGENTS.md`, "Tests of the Python scripts"). No existing script test starts `bash`, so the new one is the first.

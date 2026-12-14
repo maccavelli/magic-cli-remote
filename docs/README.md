@@ -349,6 +349,7 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0178 | REPORT | Magic CLI Remote — Mobile UX/UI Assessment & Research | [0178-REPORT-mobile-ux-assessment.md](../apps/mobile/docs/reports/0178-REPORT-mobile-ux-assessment.md) |
 | 0179 | MADR | Register gobble as a native ACP provider: a thin Spec on gobble v0.2.0 and acpext v0.1.0, phone auth through gobble's own CLI, and a credential-aware handshake | [0179-MADR-gobble-native-acp-provider.md](decisions/0179-MADR-gobble-native-acp-provider.md) |
 | 0179 | PLAN | Implement registering gobble as a native ACP provider | [0179-PLAN-gobble-native-acp-provider.md](decisions/0179-PLAN-gobble-native-acp-provider.md) |
+| 0179 | PLAN | Implement only Gobble's phone icon | [0179-PLAN-gobble-phone-icon.md](decisions/0179-PLAN-gobble-phone-icon.md) |
 | 0179 | REPORT | gobble native ACP integration assessment | [0179-REPORT-gobble-native-acp-integration-assessment.md](../docs/reports/0179-REPORT-gobble-native-acp-integration-assessment.md) |
 | 0180 | MADR | Close 0175 leftovers and make docs gates fail the merge | [0180-MADR-check-records-is-a-preflight-and-ci-gate.md](decisions/0180-MADR-check-records-is-a-preflight-and-ci-gate.md) |
 | 0180 | PLAN | Implement closing 0175 leftovers and making docs gates fail the merge | [0180-PLAN-check-records-is-a-preflight-and-ci-gate.md](decisions/0180-PLAN-check-records-is-a-preflight-and-ci-gate.md) |
@@ -492,7 +493,7 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0250 | REPORT | A markdown plan's path, and an optional schema standard for the phone wire | [0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md](../docs/reports/0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md) |
 | 0251 | MADR | An optional schema standard for the phone wire | [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md) |
 | 0251 | PLAN | Implement an optional schema standard for the phone wire | [0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md](decisions/0251-PLAN-an-optional-schema-standard-for-the-phone-wire.md) |
-| 0251 | REPORT | 0251 P10 delta review: the pass-3 fixes at `b1815e31` (APPROVE), and the owner's release hold | [0251-REPORT-p10-delta-review.md](../docs/reports/0251-REPORT-p10-delta-review.md) |
+| 0251 | REPORT | 0251 P10 delta review: the pass-3 fixes at `b1815e31` | [0251-REPORT-p10-delta-review.md](../docs/reports/0251-REPORT-p10-delta-review.md) |
 | 0252 | REPORT | JSONL streams and a canonical event schema across the providers and the phone | [0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md](../docs/reports/0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md) |
 | 0253 | MADR | Remove the linux/arm64 and windows/arm64 build targets | [0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-MADR-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
 | 0253 | PLAN | Implement removing the linux/arm64 and windows/arm64 build targets | [0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md](decisions/0253-PLAN-remove-the-linux-arm64-and-windows-arm64-build-targets.md) |
@@ -504,7 +505,7 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0256 | PLAN | Implement sending a directed release only to its target | [0256-PLAN-send-a-directed-release-only-to-its-target.md](decisions/0256-PLAN-send-a-directed-release-only-to-its-target.md) |
 | 0257 | MADR | Prompt cards on the phone for gobble's live prompt queue, carried agent-neutrally | [0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-MADR-prompt-cards-for-gobbles-live-prompt-queue.md) |
 | 0257 | PLAN | Implement prompt cards on the phone for gobble's live prompt queue | [0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md) |
-| 0258 | MADR | Move this repository to Go 1.27.5 and the x modules it needs | [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
+| 0258 | MADR | MADR 0258: Move this repository to Go 1.27.5 and to the `golang.org/x` modules that release needs | [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
 | 0258 | PLAN | Implement moving this repository to Go 1.27.5 and the x modules it needs | [0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
 <!-- check_records.py ToC end -->
 

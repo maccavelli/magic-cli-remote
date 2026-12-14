@@ -23,6 +23,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   hash, and the app drops a cached entry with another hash and refills it from the daemon. See
   [0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](docs/decisions/0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
   (AD10, AD118, rows K7a, SD1, SD2 and CL1).
+- The phone now shows Gobble's turkey icon, tinted to the theme, on the Providers list, the provider detail screen and
+  the sign-in sheets, in place of the "GO" monogram. The icon is bundled with the app, so no daemon update is needed.
+  The icon sync pins the artwork by its SHA-256 alone, so a Gobble release does not change it. See
+  [0179-MADR-gobble-native-acp-provider.md](docs/decisions/0179-MADR-gobble-native-acp-provider.md) (Amendment A12,
+  rows I1 to I8).
 
 ### Fixed
 

@@ -432,6 +432,14 @@ After P4 the phone can choose gobble when `gobble` is on the service's PATH. Its
 
 ### P5 — the phone's icon (MADR D11, Q4)
 
+> **2026-12-13, extraction (A12 accepted and the PLAN approved the same day):** execute only this pending icon work through
+> [0179-PLAN-gobble-phone-icon.md](0179-PLAN-gobble-phone-icon.md), under the MADR's amendment A12.
+> The steps below remain as historical scope. The owner's 2026-12-13 ruling replaces their release-tag requirement with an SVG SHA-256-only pin; the standalone plan uses a branch URL for transport and re-grounds the current asset baseline, licensing, and tests.
+> Gobble releases, versions, tags and unrelated commits do not require icon updates. No release gate or `GOBBLE_ICON_REF` applies to the revised icon work.
+> This is not an execution or completion claim and does not reopen the provider-integration phases.
+>
+> **2026-12-13, closed:** P5 is complete by reference to [0179-PLAN-gobble-phone-icon.md](0179-PLAN-gobble-phone-icon.md), which records its passes, the three-host gates and the owner's visual acceptance. No other phase of this PLAN changes status.
+
 **Gate:** P4 committed, and a gobble-cli `v*` release whose tree holds `assets/gobble.svg` (gobble-cli
 `0044-PLAN-publish-gobbles-icon-and-its-generator.md`). Until then, P5 waits and P6 may run first.
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +61,44 @@ void main() {
     // only the readiness chip.
     expect(find.text('Ready'), findsOneWidget);
     expect(find.text('1 credential · together'), findsOneWidget);
+  });
+
+  testWidgets('the gobble card shows its bundled turkey, not a monogram', (
+    tester,
+  ) async {
+    await pump(tester, providers: [ProviderInfo(id: 'gobble', ready: true)]);
+
+    final card = find.byKey(const Key('provider-card-gobble'));
+    expect(card, findsOneWidget);
+    final icon = find.descendant(
+      of: card,
+      matching: find.byKey(const Key('vendor-icon-gobble')),
+    );
+    expect(icon, findsOneWidget);
+    expect(tester.widget(icon), isA<SvgPicture>());
+    final loader = tester.widget<SvgPicture>(icon).bytesLoader;
+    expect(loader, isA<SvgAssetLoader>());
+    expect(
+      (loader as SvgAssetLoader).assetName,
+      'assets/vendor_icons/gobble.svg',
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.byKey(const Key('vendor-icon-monogram-gobble')),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    // vector_graphics swallows load and decode errors, so takeException() above
+    // cannot fail on a missing or corrupt asset: check the asset itself.
+    await tester.runAsync(() async {
+      final data = await rootBundle.load('assets/vendor_icons/gobble.svg');
+      expect(data.lengthInBytes, 2462);
+      await const SvgAssetLoader(
+        'assets/vendor_icons/gobble.svg',
+      ).loadBytes(null);
+    });
   });
 
   testWidgets('configured plus missing catalog rows still reads configured', (

@@ -1,0 +1,39 @@
+gobble
+Copyright 2026 the gobble authors
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file in the same directory.
+
+This product is a specification-derived rewrite of Pi
+(https://github.com/earendil-works/pi), which is licensed under the
+MIT License:
+
+  Copyright (c) 2025 Mario Zechner
+
+Data files copied verbatim from that tree (for example theme JSON or
+prompt text) keep the upstream notice.
+
+This product uses github.com/maccavelli/go-selfupdate-lib, licensed under
+the Apache License, Version 2.0.
+
+This product uses github.com/maccavelli/go-llmprovider-sdk, licensed
+under the Apache License, Version 2.0.
+
+This product downloads model data from models.dev
+(https://github.com/anomalyco/models.dev) at run time and embeds none.
+Its test data holds a copy of models.dev's document, in
+llm/provider/testdata/models-dev-2026-10-14.json, which is licensed under
+the MIT License:
+
+  Copyright (c) 2025 models.dev
+
+The licence's full text is in llm/provider/testdata/LICENSE.models.dev.
+
+This product copies prompt text from opencode
+(https://github.com/anomalyco/opencode), in compaction/prompts.go, and
+its table of command arities, in tool/builtin/arity.go, which is
+licensed under the MIT License:
+
+  Copyright (c) 2025 opencode
+
+The licence's full text is in compaction/LICENSE.opencode.
