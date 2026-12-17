@@ -44,5 +44,5 @@ one.
 
 Everything else — what counts as mutating, the four-step approval order, the
 follow-up-vs-greenfield rule, the bootstrap exception, and the rule that
-`git push` needs an explicit ask in the same turn — is in `AGENTS.md`. Read it
+commits and pushes on a protected branch follow `sysadmin-git-branch-gates` — is in `AGENTS.md`. Read it
 there rather than trusting a summary here.

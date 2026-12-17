@@ -90,7 +90,12 @@ Same topic: amend that number. Greenfield: next unused `NNNN`, new pair, same sl
 
 Bootstrap exception: authoring `docs/decisions/NNNN-MADR-*`, `docs/decisions/NNNN-PLAN-*`, this section, and the per-agent process rules under `.claude/rules/`, `.codex/rules/`, `.grok/rules/`, `.kilo/agent/` and `.opencode/rules.md` does not require a *prior* pair. Putting source, tests, CI, or product config in that same commit is a violation.
 
-`git push` and tags still need an explicit ask in the same turn.
+Commits and pushes on a protected branch follow `sysadmin-git-branch-gates`:
+per-turn authorization, or a session grant from the owner's own message in this
+conversation, within its words. Each tag needs the owner's word in that turn.
+Each push that triggers a release or deployment needs the owner's word in that
+turn; no session grant covers either. A push to an unprotected branch still
+needs the owner's word in that turn.
 
 Record format, naming, numbering, and how to record a deviation: `madr-and-plan-writing`. Docs-tree layout: `documentation-writing`.
 
