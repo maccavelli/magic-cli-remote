@@ -507,6 +507,8 @@ Records share one repository-wide `NNNN` sequence and keep the kind infix (`MADR
 | 0257 | PLAN | Implement prompt cards on the phone for gobble's live prompt queue | [0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md](decisions/0257-PLAN-prompt-cards-for-gobbles-live-prompt-queue.md) |
 | 0258 | MADR | MADR 0258: Move this repository to Go 1.27.5 and to the `golang.org/x` modules that release needs | [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
 | 0258 | PLAN | Implement moving this repository to Go 1.27.5 and the x modules it needs | [0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md](decisions/0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md) |
+| 0259 | MADR | Keep wiregen.py --check from writing go.sum | [0259-MADR-wiregen-check-leaves-go-sum-alone.md](decisions/0259-MADR-wiregen-check-leaves-go-sum-alone.md) |
+| 0259 | PLAN | Implement: Keep wiregen.py --check from writing go.sum | [0259-PLAN-wiregen-check-leaves-go-sum-alone.md](decisions/0259-PLAN-wiregen-check-leaves-go-sum-alone.md) |
 <!-- check_records.py ToC end -->
 
 ## I want to…

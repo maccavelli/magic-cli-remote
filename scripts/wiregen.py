@@ -1282,16 +1282,34 @@ def apply_import(schema: dict, doc: dict, version: str, schema_version: int) -> 
     return out
 
 
-def module_download(root: Path, which, run) -> tuple:
+def module_download(root: Path, which, run, check: bool = False) -> tuple:
     """The pinned contract module's (version, directory), fetched into the module cache when it is not there:
     `go list -m -f {{.Dir}}` exits 0 with an empty Dir for a module that is required but not extracted, which is
     what CI's Go job holds before anything has downloaded it. The module path is the constant CONTRACT_MODULE, never
-    the schema's; its version is go.mod's."""
+    the schema's; its version is go.mod's.
+
+    check (`--check`, 0259-MADR W1 and W2) downloads with GOFLAGS=-mod=readonly and leaves go.sum as it was: a
+    download that changed it is put back and refused, because a comparison run writes nothing."""
     exe = which("go")
     if not exe:
         raise GenError("go not found on PATH")
+    kwargs = {}
+    go_sum = root / "go.sum"
+    before = go_sum.read_bytes() if check and go_sum.is_file() else None
+    if check:
+        flags = (os.environ.get("GOFLAGS", "") + " -mod=readonly").strip()
+        kwargs["env"] = {**os.environ, "GOFLAGS": flags}
     proc = run([exe, "mod", "download", "-json", CONTRACT_MODULE], capture_output=True, text=True, check=False,
-               cwd=str(root))
+               cwd=str(root), **kwargs)
+    if check:
+        after = go_sum.read_bytes() if go_sum.is_file() else None
+        if after != before:
+            if before is None:
+                go_sum.unlink()
+            else:
+                go_sum.write_bytes(before)
+            raise GenError(f"`go mod download -json {CONTRACT_MODULE}` changed go.sum in a check run; it was put back: "
+                           "run `go mod download` and commit go.sum")
     try:
         info = json.loads(proc.stdout or "")
     except ValueError:
@@ -1339,7 +1357,7 @@ def contract_vectors(moddir: Path) -> dict:
     return found
 
 
-def prepare_import(root: Path, schema: dict, which, run, committed: bool = False) -> tuple:
+def prepare_import(root: Path, schema: dict, which, run, committed: bool = False, check: bool = False) -> tuple:
     """The schema as the import leaves it, and the files the import writes: {path: (text, targets)}. A schema that
     declares no import is returned as it is, with no file. committed reads the committed copies and never the module
     (the Dart-only check)."""
@@ -1349,7 +1367,7 @@ def prepare_import(root: Path, schema: dict, which, run, committed: bool = False
     if committed:
         return committed_import(root, schema)
     module = CONTRACT_MODULE
-    version, moddir = module_download(root, which, run)
+    version, moddir = module_download(root, which, run, check)
     try:
         doc = json.loads((moddir / "authcontract.schema.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -2822,7 +2840,8 @@ def main(argv=None, *, root=None, which=shutil.which, run=subprocess.run, versio
             pin = flutter_pin_problem(root, which, run)
             if pin:
                 raise GenError(pin)
-        schema, extra = prepare_import(root, schema, which, run, committed=args.check and dart and not go)
+        schema, extra = prepare_import(root, schema, which, run, committed=args.check and dart and not go,
+                                      check=args.check)
         errs = validate(schema) if extra else []
         if errs:
             raise GenError("\n".join(errs))

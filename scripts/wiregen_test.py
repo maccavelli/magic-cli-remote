@@ -1310,6 +1310,64 @@ class ContractImport(unittest.TestCase):
             tree.close()
 
 
+class CheckLeavesGoSumAlone(unittest.TestCase):
+    """Rows W1 to W3 (0259-MADR): `--check` downloads with GOFLAGS=-mod=readonly and never changes go.sum."""
+
+    GO_SUM = b"example.com/m v1.0.0 h1:abc=\n"
+
+    def setUp(self):
+        self.tree = ContractTree()
+        self.go_sum = self.tree.root / "go.sum"
+        self.go_sum.write_bytes(self.GO_SUM)
+        self.assertEqual(self.tree.main("--go", run=self.tree.run())[0], 0)
+
+    def tearDown(self):
+        self.tree.close()
+
+    def download_run(self, writes_go_sum, envs):
+        """The contract run, recording the env of each download; with writes_go_sum a download appends to go.sum."""
+        base = self.tree.run()
+
+        def run(argv, input=None, **kw):  # noqa: A002
+            if argv[1:4] == ["mod", "download", "-json"]:
+                envs.append(kw.get("env"))
+                if writes_go_sum:
+                    with open(self.go_sum, "ab") as fh:
+                        fh.write(b"example.com/new v1.0.0 h1:def=\n")
+            return base(argv, input=input, **kw)
+        return run
+
+    def test_w1_a_check_with_a_complete_go_sum_downloads_read_only_and_changes_nothing(self):
+        envs = []
+        rc, out, err = self.tree.main("--check", "--go", run=self.download_run(False, envs))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.go_sum.read_bytes(), self.GO_SUM)
+        self.assertEqual(len(envs), 1)
+        self.assertIn("-mod=readonly", (envs[0] or {}).get("GOFLAGS", "").split())
+
+    def test_w2_a_check_whose_download_writes_go_sum_fails_and_restores_it(self):
+        envs = []
+        rc, out, err = self.tree.main("--check", "--go", run=self.download_run(True, envs))
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("go.sum", err)
+        self.assertEqual(self.go_sum.read_bytes(), self.GO_SUM, "the file is put back")
+
+    def test_w2_a_download_that_creates_go_sum_is_undone(self):
+        self.go_sum.unlink()
+        envs = []
+        rc, out, err = self.tree.main("--check", "--go", run=self.download_run(True, envs))
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("go.sum", err)
+        self.assertFalse(self.go_sum.exists(), "a file the check created is removed")
+
+    def test_w3_generate_mode_downloads_as_before(self):
+        envs = []
+        rc, out, err = self.tree.main("--go", run=self.download_run(True, envs))
+        self.assertEqual(rc, 0, err)
+        self.assertNotIn("-mod=readonly", ((envs[0] or {}).get("GOFLAGS") or "").split())
+        self.assertNotEqual(self.go_sum.read_bytes(), self.GO_SUM, "generate may extend go.sum")
+
+
 class ContractRefusals(unittest.TestCase):
     """Row S53: the contract's own schema is held to D9's list, each refusal by name."""
 
