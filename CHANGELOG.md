@@ -29,6 +29,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   The icon sync pins the artwork by its SHA-256 alone, so a Gobble release does not change it. See
   [0179-MADR-gobble-native-acp-provider.md](docs/decisions/0179-MADR-gobble-native-acp-provider.md) (Amendment A12,
   rows I1 to I8).
+- Built with go-llmprovider-sdk v1.36.0 and go-tui-lib v2.13.0. The parts of both libraries that `mcremote` and
+  `mcrelay` use are unchanged by these releases. See
+  [0217-PLAN-update-every-pin-to-its-current-release.md](docs/decisions/0217-PLAN-update-every-pin-to-its-current-release.md)
+  (P3l).
 
 ### Fixed
 

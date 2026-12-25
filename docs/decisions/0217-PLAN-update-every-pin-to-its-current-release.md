@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-24
+date: 2026-12-25
 associated-madr: "0217-MADR-update-every-pin-to-its-current-release.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -3168,6 +3168,61 @@ no other module moved; every gate of step 4 exits 0; no file under any `testdata
 workflow change.
 
 **Rollback.** Restore `go.mod` and `go.sum` from step 1's copy, or revert the phase's commit.
+
+#### P3l, executed (2026-12-25), pass 1
+
+Run on the owner's word ("Finish magic-cli-remote", then "Hold the tag until after the pin raises"). The tree was clean
+at `d2bca4ad`. Each gate wrote a log, and its exit status was taken before any filter. The gates ran on the tree with
+this phase's `go.mod`, `go.sum` and `CHANGELOG.md` changes in place. Step 5 is superseded by the owner's session grant
+for commits on master: the agent commits the phase; nothing is pushed or tagged.
+
+* **Step 1, P0.** `git ls-remote --tags --sort=-v:refname` gave `go-llmprovider-sdk` v1.36.0 peeled `7b1b3dc1…` and
+  `go-tui-lib` v2.13.0 peeled `78ab2201…` as each library's newest tag. `go.mod` and `go.sum` were copied aside.
+* **Step 2, the pins.** `go get` printed "upgraded github.com/maccavelli/go-llmprovider-sdk v1.35.2 => v1.36.0" and
+  "upgraded github.com/maccavelli/go-tui-lib/v2 v2.12.1 => v2.13.0"; `go mod tidy` exit 0. `go.mod` changed those two
+  lines; `go 1.27.5`, `authcontract v0.1.0` and `acp-go-sdk2 v1.38.0` stayed, and no `toolchain` line appeared. `go.sum`
+  changed the two modules' four lines and no other.
+* **Step 3, docs.** `CHANGELOG.md`'s `## [Unreleased]` `### Changed` gains the entry naming both versions and linking
+  this phase. `git grep -n -e 'v1\.35\.2' -e 'v2\.12\.1'` outside `docs/decisions/`, `docs/reports/`, `CHANGELOG.md` and
+  `go.sum` is empty (the control: the same pattern matches lines in eight files under `docs/decisions/`).
+* **What the linked code gets, re-read from the module cache.** A stdlib Python comparison of every library package
+  that `go list -deps ./...` reaches (GOOS linux, darwin and windows; with and without `-test`), file by file, v1.35.2
+  against v1.36.0 and v2.12.1 against v2.13.0:
+  * `go-llmprovider-sdk`, 21 packages. `llmprovider`, `llmprovider/catalog` and 17 more are identical. Changed:
+    `llmprovider/auth`'s `tokenstore_file.go` (the `FileTokenStore` move to `ownerperm`) and `internal/filelock`'s
+    `doc.go` (a comment); `internal/ownerperm` becomes the public `ownerperm`. In the SDK's non-test code only
+    `FileTokenStore` uses `ownerperm`, and no Magic `.go` file names `FileTokenStore` or `ownerperm`, so the changed
+    code is linked and never run. No package of the two holds a non-test `init`.
+  * `go-tui-lib/v2`, 7 packages. `safetext`, `msgcat` and two internal packages are identical. `termcap/report.go`,
+    `termsvc/notify.go` and `termsvc/termsvc.go` change doc comments only. `glyph/glyph.go`, reached through the
+    imported packages and not named in P3l's text, adds four fields (`Recommended`, `Footnote`, `Join`, `Space`) and
+    their values in both sets; no existing value changes.
+* **Step 4, gates:**
+
+  | Gate | Result |
+  | :--- | :--- |
+  | `go mod tidy -diff` | exit 0 |
+  | `GOOS=linux go build ./...` | exit 1 on this macOS machine: `runtime/cgo` fails to compile (`implicit declaration of function 'clearenv'`, `setresgid`, `setresuid`) with the host's C compiler, which cgo uses for a Linux target when cgo is on. That is the host's cross-compiler, not this change. `CGO_ENABLED=0 GOOS=linux go build ./...` exit 0; the Linux machine's preflight below builds natively |
+  | `GOOS=darwin go build ./...`, `GOOS=windows go build ./...` | exit 0, exit 0 |
+  | `make lint` | exit 0, "lint: clean on 4 pass(es)" (darwin, linux, windows, linux with every opt-in tag; "0 issues." each) |
+  | `make wiregen-check-go` | exit 0, "wiregen: compared 51 file(s)" |
+  | `make vulncheck` | exit 0, "vulncheck: clear." |
+  | `make check-libs GO_SHARED=<go-shared checkout>` | exit 2, "1 failing checks". Every `go-llmprovider-sdk` check is `ok` (get and tidy, version, modules, build, vet on three GOOS, test, api, govulncheck, advisories), as are `acp-go-sdk2` v1.39.1's. The one failure is `go-selfupdate-lib` at its new tag v1.27.0, outside P3l: `TestWorkflowPinsMatchGoMod` wants the two release-workflow comments to say v1.27.0 once `go.mod` requires it. Recorded as a follow-up below |
+  | `check_libs.py --repo . --lib github.com/maccavelli/go-llmprovider-sdk` (the gate's library) | exit 0, "0 failing checks; scratch removed" |
+  | `go-tui-lib/v2` by hand: `go vet ./internal/auth/... ./internal/cli/... ./internal` for darwin, linux (`CGO_ENABLED=0`) and windows | exit 0 each. Their tests ran in the three runs below |
+  | `run-heavy --timeout 5400 -- make preflight`, this macOS machine | exit 0, "preflight passed", 548 s; 55 `ok` package lines, `internal/provider/grok` `ok`; `flutter test` "+2254 ~3: All tests passed!"; no FAIL line |
+  | `run-on-host --host <Linux machine> --race --with-git -- make preflight` | exit 0, "preflight passed", 1,088 s; `go test -race`; `internal/provider/grok` `ok`; `flutter test` "+2257: All tests passed!"; no FAIL line, no `DATA RACE` |
+  | `run-on-host --host <Windows laptop> --with-git -- make ci-windows` | exit 0, "ci-windows-local: ALL SELECTED CHECKS PASSED"; A2, A3, A4, A5, A5b, A5c and A6 PASS; 54 `ok` lines, no FAIL line |
+  | `make check-records`, `make markdownlint-docs` | run by both preflights above; re-run after this entry, exit 0 |
+
+* **Acceptance.** `go list -m` prints go-llmprovider-sdk v1.36.0 and go-tui-lib/v2 v2.13.0; acp-go-sdk2 stays v1.38.0; no
+  other module moved; no file under any `testdata` changed; no live agent ran and no quota was spent (C9).
+* **Follow-ups (not done here).**
+  * `go-selfupdate-lib` v1.27.0 is tagged after the v1.26.4 pin (`make check-libs` above). Moving it is a pin raise with
+    its two release-workflow lines, for a later dated phase on the owner's ruling.
+  * The v0.28.1 hotfix carries the same two pins by the owner's ruling "Add the SDK/tui pins to v0.28.1"; that change belongs to
+    [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md),
+    not to this PLAN.
 
 ## Status note — 2026-11-08
 
