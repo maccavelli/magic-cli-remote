@@ -549,7 +549,10 @@ paths below are in the session's scratch directory, written `<scratch>`.
 * **Follow-ups.**
   * Master still has the bug R38 fixes: `scripts/wiregen.py:1487` names no encoding, so `make wiregen-check-go`
     fails on the Windows laptop. Master needs the same fix and test. It is not done here, because the branch is not
-    merged (R37).
+    merged (R37). *(2026-12-25: done on master. `run_formatter` now passes `encoding="utf-8"`, and master's
+    `scripts/wiregen_test.py` gains `cp1252_host_run` and the two tests; both fail without the encoding and pass with
+    it. `make test-scripts`, the two wiregen checks and the Windows laptop's `make ci-windows` (A5b and A5c PASS) exit
+    0.)*
   * The branch's `CHANGELOG.md` heading reads `## [v0.28.1] - 2026-12-25`, a placeholder for the tag date. It must
     match the real tag date before the tag (R32), and master's step 12 uses the same date.
   * The branch's `CHANGELOG.md` entry links
