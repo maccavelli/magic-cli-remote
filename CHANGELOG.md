@@ -33,6 +33,10 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
   `mcrelay` use are unchanged by these releases. See
   [0217-PLAN-update-every-pin-to-its-current-release.md](docs/decisions/0217-PLAN-update-every-pin-to-its-current-release.md)
   (P3l).
+- The release build and publish workflows move to go-selfupdate-lib v1.27.0, whose one change, an optional release
+  notes file, this repository does not use; the library code in `mcremote` and `mcrelay` is unchanged. See
+  [0217-PLAN-update-every-pin-to-its-current-release.md](docs/decisions/0217-PLAN-update-every-pin-to-its-current-release.md)
+  (P3m).
 
 ### Fixed
 

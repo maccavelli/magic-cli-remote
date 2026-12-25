@@ -93,8 +93,8 @@ github.com/maccavelli/go-llmprovider-sdk v1.36.0 h1:jQiEVXhMH+exDU4PgJv9MO7RP6SN
 github.com/maccavelli/go-llmprovider-sdk v1.36.0/go.mod h1:kA8iamoPEAxQbZOZjjcpb1KQgTZrUL1mKw04WgIz29w=
 github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0 h1:CTT0MX7awBzOMfuAo32vdF4Lj1m4rvyvW98A83ogABo=
 github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0/go.mod h1:xwd9YePix/SG+RErPL4hU85uI8R04uXt6duJ0ZbY5b0=
-github.com/maccavelli/go-selfupdate-lib v1.26.4 h1:KJilTRwHgPW1V/hiM8ndFA8105kw9IBLXAGPOc2ge2o=
-github.com/maccavelli/go-selfupdate-lib v1.26.4/go.mod h1:/gHuMnf15vgWJ/AXIWVGvkM6jkcXCArSsWn0vxusMpM=
+github.com/maccavelli/go-selfupdate-lib v1.27.0 h1:/SEtCJc4cwZJgWhvapZpXrvIHmAHV62Yo+KnUX4b5OU=
+github.com/maccavelli/go-selfupdate-lib v1.27.0/go.mod h1:/gHuMnf15vgWJ/AXIWVGvkM6jkcXCArSsWn0vxusMpM=
 github.com/maccavelli/go-tui-lib/v2 v2.13.0 h1:aUg6b32FFtQ27eE9zXYStHwXYFWZWWvnF+VTKLahr4s=
 github.com/maccavelli/go-tui-lib/v2 v2.13.0/go.mod h1:WfUFR/sa85W+ViYi7v3MSeqkeCa7Af0zxKP4maMETv4=
 github.com/maccavelli/gobble-cli/acpext v0.6.0 h1:u6ZkB1b02KE4fKMJ4W4ZivEZuWRL3USq8ivABP73vFg=

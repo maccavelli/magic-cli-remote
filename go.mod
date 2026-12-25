@@ -11,7 +11,7 @@ require (
 	github.com/maccavelli/acp-go-sdk2 v1.38.0
 	github.com/maccavelli/go-llmprovider-sdk v1.36.0
 	github.com/maccavelli/go-llmprovider-sdk/authcontract v0.1.0
-	github.com/maccavelli/go-selfupdate-lib v1.26.4
+	github.com/maccavelli/go-selfupdate-lib v1.27.0
 	github.com/maccavelli/go-tui-lib/v2 v2.13.0
 	github.com/maccavelli/gobble-cli/acpext v0.6.0
 	github.com/mdp/qrterminal/v3 v3.2.1

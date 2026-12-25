@@ -3290,6 +3290,39 @@ source, test or fixture change. The Linux and Windows runs happen once before th
 
 **Rollback.** Restore `go.mod`, `go.sum` and the two `ci.yml` lines from step 1's copy, or revert the phase's commit.
 
+#### P3m, executed (2026-12-25), pass 1
+
+The phase record was committed first (`173adb99`). The tree was clean at `5a94ad4d`. Each gate wrote a log, and its
+exit status was taken before any filter. The gates ran on the tree with this phase's four files changed.
+
+* **Step 1, P0.** `git ls-remote --tags --sort=-v:refname` gave `v1.27.0^{}` `3bc0f45a…` as the newest tag. `go.mod`
+  and `go.sum` were copied aside.
+* **Step 2, the pin.** `go get` printed "upgraded github.com/maccavelli/go-selfupdate-lib v1.26.4 => v1.27.0", and `go
+  mod tidy` exited 0. `go.mod` changed that one line; `go 1.27.5` stayed and no `toolchain` line appeared. `go.sum`
+  changed the module's two lines, and its `/go.mod` hash (`/gHuMnf1…`) is unchanged.
+* **Step 3, the workflow pins.** The scratch script found the old pin twice and wrote the new one twice ("ok: both pins
+  moved to v1.27.0"). `git diff -U0` shows only `ci.yml:797` and `:818`.
+* **Step 4, docs.** `CHANGELOG.md`'s `[Unreleased]` `### Changed` gains the entry, which links this phase. `git grep -n
+  'v1\.26\.4'` outside `docs/decisions/`, `docs/reports/`, `CHANGELOG.md` and `go.sum` is empty. The hotfix branch's
+  `CHANGELOG.md` still passes 0258's amended R32 check against this file: 0 failures.
+* **Step 5, gates:**
+
+  | Gate | Result |
+  | :--- | :--- |
+  | `go test -count=1 -run TestWorkflowPinsMatchGoMod -v ./internal/updateclient/` | exit 0, `--- PASS` |
+  | The plant: a scratch clone with this phase's files, the publish pin's comment left at v1.26.4 | `--- FAIL: TestWorkflowPinsMatchGoMod`: "publish-selfupdate-release.yml@3bc0f45a… is commented "# go-selfupdate-lib v1.26.4"; want "# go-selfupdate-lib v1.27.0"", exit 1: caught |
+  | `go mod tidy -diff` | exit 0 |
+  | `make lint` | exit 0, "lint: clean on 4 pass(es)" (darwin, linux, windows, and linux with every opt-in tag; "0 issues." each) |
+  | `make vulncheck` | exit 0, "vulncheck: clear." |
+  | `run-heavy --timeout 5400 -- make preflight`, this macOS machine | exit 0, "preflight passed", 503 s; 54 `ok` package lines, no FAIL; `flutter test` "+2254 ~3: All tests passed!" |
+  | `make check-records`, `make markdownlint-docs` | exit 0 |
+  | `make check-libs`, before the commit | exit 2, "1 failing checks": `go-selfupdate-lib` "pinned v1.26.4, checking v1.27.0", and `test` failed in `TestWorkflowPinsMatchGoMod` on both pins' v1.26.4 comments. `check_libs.py` clones the committed `HEAD` (`check_libs.py:333-347`), so the working tree's `ci.yml` is not what it tests. The gate is re-run on the commit, as P3i step 8 did |
+
+* **Deviation, recorded here.** Step 5 lists `make check-libs` before the commit, but that gate can only pass on the
+  committed change. It runs after step 6, and its result is recorded in a docs commit after this one. No file and no
+  check changes.
+* **Not done in P3m:** the Linux and Windows runs and the push's CI run, which happen once before the owner's push.
+
 ## Status note — 2026-11-08
 
 Status kept: `in-progress`. P3g, the last moving phase, landed as `18d3d443`. One step remains, as the acceptance
