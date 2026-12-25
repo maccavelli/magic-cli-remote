@@ -431,6 +431,50 @@ func TestEmptyBackupNameIsReused(t *testing.T) {
 	}
 }
 
+// TestEmptyBackupRenameFailureKeepsTheFile is rows SD4 and SD7 together (0251
+// AD147: "a failed rename is returned, the stale path of SD4"): when the rename
+// over a 0-byte backup fails, nothing is set aside, history.json keeps its
+// bytes, a save writes nothing over it, the empty backup stays empty, and once
+// the rename works the next load renames into that same name.
+func TestEmptyBackupRenameFailureKeepsTheFile(t *testing.T) {
+	old := []byte(`{"events":[{"type":"notice","seq":1,"text":"keep me"}]}`)
+	store, _ := storeWithLog(t, "sd7f", old)
+	dir := filepath.Dir(store.historyPath("sd7f"))
+	bak := filepath.Join(dir, "history.unstamped.json.bak")
+	if err := os.WriteFile(bak, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	failing := true
+	store.rename = func(from, to string) error {
+		if failing {
+			return errors.New("injected rename failure")
+		}
+		return os.Rename(from, to)
+	}
+	if got := store.LoadHistory("sd7f"); len(got) != 0 {
+		t.Fatalf("[SD1,SD4,SD7] a file of another schema was read: %+v", got)
+	}
+	if err := store.SaveHistory("sd7f", []event.Event{{Type: event.TypeNotice, Seq: 9, Text: "new"}}, nil); err == nil {
+		t.Error("[SD4,SD7] SaveHistory wrote over a file whose empty backup could not be renamed over")
+	}
+	if got, err := os.ReadFile(store.historyPath("sd7f")); err != nil || string(got) != string(old) {
+		t.Errorf("[SD4,SD7] history.json was written over or lost: err=%v %q", err, got)
+	}
+	if fi, err := os.Stat(bak); err != nil || fi.Size() != 0 {
+		t.Errorf("[SD4,SD7] the empty backup changed: err=%v", err)
+	}
+	failing = false
+	if got := store.LoadHistory("sd7f"); len(got) != 0 {
+		t.Fatalf("[SD7] retry read the file: %+v", got)
+	}
+	if data, err := os.ReadFile(bak); err != nil || string(data) != string(old) {
+		t.Errorf("[SD7] the retry did not rename into the same name: err=%v %q", err, data)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "history.unstamped.1.json.bak")); err == nil {
+		t.Error("[SD7] the retry made a .1 name")
+	}
+}
+
 // TestStaleClearsWhenTheFileIsGone is row SD6: a session marked stale because
 // its history.json could not be set aside is no longer stale once that file is
 // gone (moved or removed by hand), and saving works.
@@ -489,7 +533,40 @@ func TestStoredKeyedFoldErrorIsLogged(t *testing.T) {
 		t.Errorf("[K8f] the fold error was not logged:\n%s", out)
 	}
 	if sl, ok := stateHolds(mgr.KeyedState("stored2"), event.TypeUsage, ""); !ok || sl.Seq != 8 {
-		t.Errorf("[K7a,K8f] the state must still hold the good event at seq 8: found=%v seq=%d", ok, sl.Seq)
+		t.Errorf("[K7a,K8f] the failed save must write nothing over the earlier state, which holds the good event at seq 8: found=%v seq=%d", ok, sl.Seq)
+	}
+}
+
+// TestFoldKeyedErrorLeavesTheSlots is rows K8e and K8f at the one fold both paths
+// call (0251 AD144): a state holding a good usage_update, then an event the
+// state cannot encode (a NaN cost). foldKeyed returns the error and every slot
+// (type, key, seq, snapshot bytes) is as before.
+func TestFoldKeyedErrorLeavesTheSlots(t *testing.T) {
+	var state wire.State
+	good := event.Event{Type: event.TypeUsage, SessionID: "s", Seq: 3, Usage: &event.Usage{Input: 1}}
+	if err := foldKeyed(&state, &good); err != nil {
+		t.Fatalf("[K8e,K8f] the good event failed: %v", err)
+	}
+	before := state.Slots()
+	if len(before) != 1 {
+		t.Fatalf("[K8e,K8f] %d slots after the good event, want 1", len(before))
+	}
+	nan := math.NaN()
+	bad := event.Event{Type: event.TypeUsage, SessionID: "s", Seq: 4, Usage: &event.Usage{CostUSD: &nan}}
+	err := foldKeyed(&state, &bad)
+	if err == nil || !strings.Contains(err.Error(), "keyed state not updated") {
+		t.Fatalf("[K8e,K8f] error = %v", err)
+	}
+	after := state.Slots()
+	if len(after) != len(before) {
+		t.Fatalf("[K8e,K8f] %d slots after the error, want %d", len(after), len(before))
+	}
+	for i := range before {
+		b, a := before[i], after[i]
+		if a.Type != b.Type || a.Key != b.Key || a.Seq != b.Seq || !bytes.Equal(a.Snap, b.Snap) {
+			t.Errorf("[K8e,K8f] slot %d changed by a failed fold: %s/%s@%d %q, was %s/%s@%d %q",
+				i, a.Type, a.Key, a.Seq, a.Snap, b.Type, b.Key, b.Seq, b.Snap)
+		}
 	}
 }
 

@@ -4268,8 +4268,10 @@ before P11's build, so P11's base has none of P10's minors open.
    (`TestFoldKeyedErrorLeavesTheSlots`, `internal/session`), the one fold both paths call since AD144: a state holding
    the good `usage_update`, then the NaN event; `foldKeyed` returns the error and every slot (type, key, `seq`, snapshot
    bytes) is as before; tag `[K8e,K8f]`. (b) The `:491` assertion keeps its check and its message is corrected to what it
-   proves: the failed save wrote nothing over the earlier state. **Plant:** in `foldKeyed`, on a marshal error, apply a
-   stand-in snapshot (`{}`) before returning the error. Must be caught by `TestFoldKeyedErrorLeavesTheSlots`.
+   proves: the failed save wrote nothing over the earlier state. **Plant:** ~~in `foldKeyed`, on a marshal error, apply
+   a stand-in snapshot (`{}`) before returning the error~~ *(amended 2026-12-24, pass 2: see the deviation below)* in
+   `foldKeyed`'s error arm, apply a typed stand-in, `state.Apply(ev.Seq, []byte("{\"type\":\"usage_update\"}"))`,
+   before returning the error. Must be caught by `TestFoldKeyedErrorLeavesTheSlots`.
 4. **The CHANGELOG wording (the report's "Follow-ups").** `CHANGELOG.md:20`, under `## [Unreleased]`: "A name already
    taken is never overwritten" becomes "A backup with content is never overwritten; an empty one, left by a crash
    between claiming the name and the rename, is reused". No test (a text change).
@@ -4281,6 +4283,38 @@ before P11's build, so P11's base has none of P10's minors open.
 
 Exit: no blocker; M1 and M2 tested; both plants caught; the owner commits. Then this PLAN names the commit and P10's
 record is closed.
+
+**Deviation, 2026-12-24, P10f pass 2 (M2's plant).** Found in pass 1: step 3's plant, applying `{}` in `foldKeyed`'s
+error arm, is a no-op, because `State.Apply` (`internal/wire/state.go:67-80`) ignores an event with no `type`; no test
+could fail on it ("nothing failed"). The owner's ruling, quoted exactly: **"Use the typed stand-in (Recommended)"**.
+The plant now applies a typed event, `state.Apply(ev.Seq, []byte("{\"type\":\"usage_update\"}"))`, in the error arm.
+No file is added to the phase's scope; no MADR decision or row changes.
+
+#### P10f execution, 2026-12-24, pass 2 (built; the owner commits)
+
+* **Changes.** `internal/session/keyed_state_test.go` (M1's second case, tagged `[SD4,SD7]`; M2's
+  `TestFoldKeyedErrorLeavesTheSlots`, tagged `[K8e,K8f]`; the `:491` message corrected), `CHANGELOG.md` (the wording of
+  step 4, wrapped to the 200-column limit), and this PLAN. No production file changed.
+* **Plants** (go-shared `plant.py`, plants file in the session scratch area): `plants: 2 run, 2 caught, 0 not caught`,
+  exit 0. M1: `keyed_state_test.go:458: [SD4,SD7] SaveHistory wrote over a file whose empty backup could not be renamed
+  over`. M2 (typed): `keyed_state_test.go:567: [K8e,K8f] slot 0 changed by a failed fold: usage_update/@4 ..., was
+  usage_update/@3 ...`. Pass 1's `{}` plant: "nothing failed", the reason for the deviation.
+* **Gates.** `go test -count=1 ./internal/session/` exit 0; `gofmt -l internal/session` empty; `make pre-add-check
+  FILES="internal/session/keyed_state_test.go"` exit 0; `make check-records` exit 0; `make markdownlint-records` exit 0;
+  `make markdownlint-docs` exit 0 after the CHANGELOG line was wrapped (first run: MD013 at `CHANGELOG.md:20`, 201 of
+  200); `run-heavy -- make lint` exit 0 (4 passes, 0 issues; GOOS host, linux, windows and the tag pass);
+  `run-heavy -- make preflight` on the macOS machine exit 0, "preflight passed" (`go test -race ./...` and 2,254 Flutter
+  tests included). The Linux and Windows runs are the ones that wait for P11's gates, before the next push.
+* **Not done.** No commit, no staging (owner). No repeated race run (neither test waits on a goroutine, timer or event).
+* **Code review (2026-12-24): fix required, one Important, applied.** Step 4's CHANGELOG text, spliced in as written,
+  put the colon after "is reused", so the entry said an empty backup moves to an `.<n>` name. The code renames into the
+  same empty name (`store.go:418-422`) and both SD7 tests check that no `.1` name is made. `CHANGELOG.md:20-22` now
+  reads: a backup with content is never overwritten, the file takes the `.<n>` name; an empty one is reused. Two Minor
+  findings are follow-ups: the doc comment of `TestStoredKeyedFoldErrorIsLogged` (`keyed_state_test.go:503-506`) still
+  says the NaN event "is still saved", and `store.go:373` and the CHANGELOG cite list predate AD147/SD7.
+
+**P10 is closed in the record** once the owner commits P10f: its exit criteria (M1 and M2 tested, both plants caught,
+no blocker, gates green) are met; M3 was fixed in the close-out entry above.
 
 #### P11 re-ground and missing-case review, 2026-12-24 (records only; not built)
 
