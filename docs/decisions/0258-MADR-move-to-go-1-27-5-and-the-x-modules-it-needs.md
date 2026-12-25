@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-11
+date: 2026-12-24
 decision-makers: Project Owner
 consulted: "0169-MADR-standardize-toolchains-on-current-supported-advisory-free-releases.md (D1); 0217-MADR-update-every-pin-to-its-current-release.md (F1); 0174-MADR-keep-dependencies-free-of-known-advisories.md; the coordinator's measurements of 2026-12-11"
 informed: none
@@ -285,6 +285,71 @@ everything: "Hold everything" (R29).
 * R27 stands for its content (the release waits for the P10 delta review and this build's gates); the review is
   recorded, so that condition is met, and AD141 is now the gate.
 * The CVE exposure of R29 is the owner's, accepted for the period.
+
+### Amendment C (2026-12-24): a v0.28.1 hotfix off v0.28.0, the hold kept
+
+**Status.** This record went back to `proposed` on this date because row R31 was open. The owner ruled R31 the same day
+(row R31 below), so it is `accepted` again. Rows R1 to R29 stand, and Phases 0 to 2 are done.
+
+**The ruling.** The owner, 2026-12-24, choosing among keeping the hold and cutting a v0.28.1 hotfix, keeping the hold as
+it is, and amending 0251's REL1 to release after 0251's P24 and P25 without 0257's P2 and P3: **"Keep hold + v0.28.1
+hotfix (Recommended)"**. The option, as the coordinator's survey of 2026-12-24 put it: keep the hold and cut v0.28.1
+off `19b91e6f` "with only 0258's pins, as AD141 allows"; cost "a branch, one cherry-pick, three gates, owner's tag;
+closes six advisories".
+
+**What it reverses.** On 2026-12-12 the owner chose among "a v0.28.1 hotfix off v0.28.0; superseding AD141 and tagging
+v0.29.0; holding everything", and ruled **"Hold everything"** (R29, Amendment B), so the hotfix was declined. This
+amendment reverses that one part. The rest of R29 stands: no release is cut from master, and the release that carries
+0251's P10 work waits for the one
+[0251-MADR-an-optional-schema-standard-for-the-phone-wire.md](0251-MADR-an-optional-schema-standard-for-the-phone-wire.md)
+AD141 and row REL1 allow. AD141 itself provides the route: "A hotfix before then ships from a branch off `19b91e6f`, the
+P9r commit." `19b91e6f2a4759b730161ff76aced80eaad1959c` is the commit the annotated tag `v0.28.0` points to
+(`git rev-parse v0.28.0^{commit}`, 2026-12-24).
+
+**What was observed (2026-12-24, HEAD `ec5d6b6a`).**
+
+* The pin change is one commit, `e5bbbaee` "chore(deps): move to Go 1.27.5 and fix x/net advisories": 25 files, the
+  two records of this pair among them. Between `19b91e6f` and `e5bbbaee`'s parent, only `CHANGELOG.md` and
+  `scripts/wiregen_test.py` (P10's tests) differ among the 23 other paths (`git diff --stat`), so a cherry-pick onto
+  `19b91e6f` meets the two records (absent there) and, at most, `CHANGELOG.md`.
+* CI runs on a push to `master` and on a `v*` tag only (`.github/workflows/ci.yml:8-11` at `19b91e6f`), so a push of a
+  hotfix branch runs nothing. `workflow_dispatch` runs every job on any ref and a rehearsal build, and the publish job
+  skips a rehearsal (`ci.yml`, the build and publish jobs' comments and `if:` lines).
+* At `19b91e6f`, `CHANGELOG.md`'s `## [Unreleased]` holds v0.28.0's 21 entries; master rebuilt the
+  `## [v0.28.0] - 2026-12-08` section in `333735e0` (PLAN, "Phase 3 step 2").
+* **The pins alone fail the gate.** With the Go and x-module pins alone, the module is clean, and govulncheck v1.9.0's
+  clean report has no section headings, which the shell gate of `19b91e6f` (`scripts/vulncheck.sh`, unchanged up to
+  `e5bbbaee`'s parent) refuses with exit 2 ("refusing to pass blind"; Amendment A). CI's `go` job runs `make vulncheck`
+  (`ci.yml:131-137`), so a pins-only branch is red. This is row R31.
+
+#### Rows
+
+| Row | Input or condition | Status | Outcome and pinning check |
+| --- | --- | --- | --- |
+| R30 | The release hold and a hotfix (Amendment C) | decided | Owner ruling 2026-12-24, quoted above. R29 stands for master and for 0251's P10 work; `v0.28.1` is cut from branch `hotfix/v0.28.1` (created in the main tree with `git switch -c`, never a git worktree: 2026-12-24 correction, standing fleet rule) off `19b91e6f` and carries none of `b1815e31`. Check: `git merge-base --is-ancestor b1815e31 v0.28.1` exits 1; the tag's commit has `19b91e6f` as its parent. |
+| R31 | What rides with the pins on the hotfix branch | decided | Owner ruling 2026-12-24: **"All of e5bbbaee but its records (Recommended)"** (option 1 below). The branch carries every change of `e5bbbaee` except this pair's two records: the Go and x-module pins (R1, R3, R12, R13), go-selfupdate-lib v1.26.4 and its two workflow lines (R24), the Python vulncheck gate (R28), the allowlist line (R14), `README.md` and the nine guides (R8, R9) and `scripts/wiregen_test.py` (R11): 23 paths, about 900 lines, already gated and green in CI on master; it also ships go-selfupdate-lib v1.26.4's library code. Check: PLAN Phase 4 step 3's path-and-line comparison against `git show --stat e5bbbaee`, seen failing on a planted copy; `make vulncheck` on the branch exits 0. |
+| R32 | The changelog | decided | Branch: `## [Unreleased]` empty, `## [v0.28.1] - <tag date>` with master's Go 1.27.5 `### Fixed` entry (R16's text), then `## [v0.28.0] - 2026-12-08` exactly as master has it, then the older sections, with compare links for `v0.28.1` and `v0.28.0`. Master, after the tag: the same `### Fixed` entry moves from `## [Unreleased]` into `## [v0.28.1] - <tag date>` above `## [v0.28.0]`, with its compare link; P10's entry stays under `[Unreleased]`. Check: a stdlib Python comparison shows the `[v0.28.0]` section identical in both files and the `Fixed` entry once in each; a planted copy with the entry left under `[Unreleased]` fails it. |
+| R33 | CI before the tag | decided | A `workflow_dispatch` run of `ci.yml` on `hotfix/v0.28.1` (every job, rehearsal build, no publish). The owner tags only after every job of that run passes, `Go (darwin/arm64)` and the other macOS jobs included; a macOS job that did not run or did not pass blocks the tag. The tag's own CI run then builds and publishes. Check: the run id and each job's conclusion in the PLAN. |
+| R34 | The wire | decided | The hotfix changes no schema or generated wire code, so v0.28.1's daemon and a v0.28.0 phone share `SchemaSHA256` and match, and no saved transcript is set aside. Check: `git diff 19b91e6f hotfix/v0.28.1 -- schema/ internal/event/semantics_gen.go internal/wire/ apps/mobile/lib/` is empty. |
+| R35 | The six advisories | decided | Before: `govulncheck -mode=binary` of v0.28.0's release assets `mcremote` and `mcrelay` (downloaded, never run) reports GO-2026-7037, -7038, -7039, -7049, -7051 and -7052; `govulncheck -show verbose ./...` at `19b91e6f` reports GO-2026-7051 called and GO-2026-7052 and -5932 required. After: the branch's scratch builds and v0.28.1's release assets show `go1.27.5` and `golang.org/x/net v0.64.0` in `go version -m`, and `govulncheck -mode=binary` of each says "No vulnerabilities found"; `make vulncheck` on the branch says "vulncheck: clear.". |
+| R36 | The installed binaries and the live service | decided | R19 holds on the branch: no built binary is run beside the service; the gates' only binary calls are `make preflight`'s two `version` calls in a scratch checkout. After the owner's update to v0.28.1, `govulncheck -mode=binary` of the installed binary is clean (read-only). |
+| R37 | Merging back | decided | The branch is not merged into master, which has carried `e5bbbaee` since 2026-12-12; only R32's changelog move lands on master. The tag keeps the commit; the branch stays until the owner removes it. |
+
+**The owner's options for R31** (recommended first; the owner chose option 1 on 2026-12-24, options 2 and 3 are not taken):
+
+1. **The pin commit's whole change, without this pair's records.** Everything `e5bbbaee` changes except the two 0258
+   records: the Go and x-module pins (R1, R3, R12, R13), go-selfupdate-lib v1.26.4 and its two workflow lines (R24),
+   the Python vulncheck gate (R28, G1 to G22), the allowlist line (R14), `README.md` and the nine guides (R8, R9) and
+   `scripts/wiregen_test.py`'s mock versions (R11). Cost: about 900 changed lines rather than a few, most of them the
+   gate port and its test, already reviewed, gated on three hosts and green in CI on master (run 48994713505); the
+   hotfix also ships go-selfupdate-lib v1.26.4's library code, which master has carried since `e5bbbae`.
+2. **The pins and the gate only.** R1, R3, R12, R13 and R28 (with R14), without go-selfupdate-lib v1.26.4 or the docs.
+   Cost: the publish job's archive check stays on go-selfupdate-lib v1.26.3's go1.27.4 toolchain (R25 unmet for this
+   release, CI-side only); the branch's guides and `README.md:300` still say 1.27.4; the change set is one no host has
+   gated before.
+3. **The pins only, with the shell gate taught the clean report on the branch.** Cost: a new gate change that exists
+   only on the branch, with its own test and plant, unlike master's gate; the shell gate's two false-negative paths
+   (G20, G21) stay on the branch.
 
 ## Consequences
 

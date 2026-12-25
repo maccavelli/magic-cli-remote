@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-06
+date: 2026-12-24
 associated-madr: "0251-MADR-an-optional-schema-standard-for-the-phone-wire.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -4146,7 +4146,9 @@ Just comment the lines for now.") are live again: the two comment lines removed,
 K8f and SD5. K8f: the plant "drop the error again" is the red, `keyed_state_test.go:455` `[K8f] the fold error was not
 logged`. SD5: it fails at the base by compile error (no `claim`); its plant gives `:368` `[SD5] renamed ... history.json
 to ... history.unstamped.json.bak though the claim failed`. SD6: the branch already worked, so the test is green at the
-base; its plant is the red, `:421` `[SD6] the session is still stale after its file is gone`. The vectors were red with
+base; its plant is the red, `:421` `[SD6] the session is still stale after its file is gone`. *(2026-12-24, delta review
+M3: at `b1815e31` and at HEAD `ec5d6b6a` the K8f line is `:489` and the SD6 line `:455`; the item-2 test inserted
+above them moved both.)* The vectors were red with
 empty docs: `state_test.go:64` `[FG2,K2,S8] a replace keyed by approval_group_id holds one slot per group ...` with the
 fold's document under `got` and nothing under `want`, and the same for the collaboration_mode vector, before
 `-update-corpus`.
@@ -4160,9 +4162,9 @@ that could not be set aside`. Final: 28 run, 28 caught.
 
 | Row | Plant | Caught by |
 | --- | --- | --- |
-| K8f | `emitStoredEvent` drops the fold error again | `keyed_state_test.go:455` `[K8f] the fold error was not logged` |
+| K8f | `emitStoredEvent` drops the fold error again | `keyed_state_test.go` ~~`:455`~~ `:489` `[K8f] the fold error was not logged` *(line corrected 2026-12-24, delta review M3)* |
 | SD5 | ignore the claim's error | `keyed_state_test.go:368` `[SD5] renamed ... though the claim failed` |
-| SD6 | leave the stale mark when the file is gone | `keyed_state_test.go:421` `[SD6] the session is still stale after its file is gone` |
+| SD6 | leave the stale mark when the file is gone | `keyed_state_test.go` ~~`:421`~~ `:455` `[SD6] the session is still stale after its file is gone` *(line corrected 2026-12-24, delta review M3)* |
 | FG3 | the Go key table drops `approval_group_id` | `TestFoldVectors` `[FG2,FG3,FG4,K2,S8]` (and `TestCorpusFold` `[FG3,K2,S8]`) |
 | FG3 | the Dart key table drops `approval_group_id` | `wire_fold_vectors_test.dart` `Expected:` the first vector's document |
 | FG4 | the Go table folds `collaboration_mode` as a replace | `TestUpsertTreatsEmptyAsAbsent` `[FG2,FG4,K2]` and `TestFoldVectors` |
@@ -4213,3 +4215,137 @@ overwritten, only when empty"). MADR AD147, row SD7.
 * **Docs.** `docs/guides/protocol-v1.md` (a 0-byte backup is renamed over; one with content never). `CHANGELOG.md` is
   unchanged by instruction ("A name already taken is never overwritten" now reads slightly stronger than a 0-byte name,
   a follow-up for the release notes).
+
+#### P10 close-out, 2026-12-24 (record pass; nothing built)
+
+The owner's ruling of 2026-12-24, quoted exactly: **"Close P10, fix M1-M3, then P11 (Recommended)"**. This entry closes
+P10's record; P10f below carries the review's minors; P11's re-ground and missing-case review follow.
+
+* **Commit.** P10, passes 1 to 3 and item 2, is the owner's `b1815e31` "feat(wire): fold keyed state and stamp history
+  with schema hash" (2026-12-11), on top of P9r's `19b91e6f`. Nothing in `internal/session/` has changed since
+  (`git log b1815e31..ec5d6b6a -- internal/session/` is empty).
+* **Delta review.** [0251-REPORT-p10-delta-review.md](../reports/0251-REPORT-p10-delta-review.md): APPROVE, 0 Blocker,
+  0 Important, 3 Minor (M1 to M3), reviewing `b1815e31` at `e28b3283`. Every pass-3 item and item 2 is FIXED at the line
+  and test the report names.
+* **The three full gates.** Each pass above ends "The three full gates have not run". They ran on 2026-12-11 as
+  [0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md](0258-PLAN-move-to-go-1-27-5-and-the-x-modules-it-needs.md)
+  Phase 1's gates, on `c2f0e7a5` (which holds `b1815e31`) with that phase's changes; that PLAN's step 8 says "These runs
+  also serve as 0251 P10's gates", and its row R17 the same. Its "Gates (R17)" table, lines 270 to 272:
+  `run-heavy -- make preflight` on the macOS machine, exit 0, "preflight passed"; `run-on-host --need linux --race --
+  make preflight` on the Linux machine, exit 0, "preflight passed", `go test -race ./...` included; `run-on-host --need
+  windows -- make ci-windows` on the Windows laptop, exit 0, "ALL SELECTED CHECKS PASSED".
+* **CI.** Run 48994713505 on `e5bbbae` (which holds `b1815e31`): `success`, 9 of 9 jobs (0258-PLAN, "Phase 2"). Master's
+  latest run, 51653842150 on `ec5d6b6a`, is `success`.
+* **Release.** P10's commit ships in no release until AD141 and row REL1 allow it (MADR Amendment AL); the owner's
+  "Hold everything" of 2026-12-12 stands (0258-MADR R29). A v0.28.1 hotfix off `19b91e6f`, which AD141 allows, is
+  recorded in the 0258 pair (its Amendment C and Phase 4); it carries none of P10.
+* **Open after this entry:** M1 and M2 (P10f, below), and the CHANGELOG wording follow-up the report names. M3 is
+  fixed by this record pass: the pass-3 plants table and its red-lines paragraph above carry the corrected lines
+  (`:489` for K8f, `:455` for SD6), each annotated with this date.
+
+P10 is done in code and gated. Its record closes when P10f is committed.
+
+#### P10f, 2026-12-24: the delta review's minors (approved with the ruling above; one commit, before P11)
+
+A follow-up of P10, not a new phase: it adds no row and changes no production behaviour. It runs as its own commit
+before P11's build, so P11's base has none of P10's minors open.
+
+1. **Re-ground.** `internal/session/store.go:406-436` (`moveAside`; the 0-byte arm's failed rename at `:419-421`),
+   `internal/session/manager.go:379-392` (`foldKeyed`), `internal/session/commands.go:1633-1684` (`emitStoredEvent`; the
+   fold at `:1660`, the save at `:1663`), `internal/session/keyed_state_test.go:403-433` (`TestEmptyBackupNameIsReused`)
+   and `:463-493` (`TestStoredKeyedFoldErrorIsLogged`), at HEAD `ec5d6b6a`. A moved line is a dated note here.
+2. **M1, SD7's untested arm (`store.go:419-421`).** The 0-byte backup's rename fails. Outcome, already decided (AD147:
+   "a failed rename is returned, the stale path of SD4"): `LoadHistory` sets nothing aside, `history.json` keeps its
+   bytes, `SaveHistory` returns an error and writes nothing over it, the 0-byte backup is still there and still 0 bytes,
+   and once the `rename` seam is restored the next load renames into that same name (no `.1` name is made). Test: a
+   second case of `TestEmptyBackupNameIsReused` (or a sibling test beside it) using the `rename` seam, tagged
+   `[SD4,SD7]`. It tests existing behaviour, so it is green at the base and its plant is its red, as SD6's was.
+   **Plant:** in the 0-byte arm, return `name, nil` when the rename fails. Must be caught by the new case's
+   "wrote over" assertion and by no other test's tag.
+3. **M2, K8f's state check cannot fail for its reason (`keyed_state_test.go:491`).** The NaN that makes the fold fail
+   also makes `saveHistoryLocked`'s marshal fail (`commands.go:1663`), so `mgr.KeyedState("stored2")` rereads the good
+   event's save whatever the fold did to the in-memory state. Fix: (a) a direct test of `foldKeyed`
+   (`TestFoldKeyedErrorLeavesTheSlots`, `internal/session`), the one fold both paths call since AD144: a state holding
+   the good `usage_update`, then the NaN event; `foldKeyed` returns the error and every slot (type, key, `seq`, snapshot
+   bytes) is as before; tag `[K8e,K8f]`. (b) The `:491` assertion keeps its check and its message is corrected to what it
+   proves: the failed save wrote nothing over the earlier state. **Plant:** in `foldKeyed`, on a marshal error, apply a
+   stand-in snapshot (`{}`) before returning the error. Must be caught by `TestFoldKeyedErrorLeavesTheSlots`.
+4. **The CHANGELOG wording (the report's "Follow-ups").** `CHANGELOG.md:20`, under `## [Unreleased]`: "A name already
+   taken is never overwritten" becomes "A backup with content is never overwritten; an empty one, left by a crash
+   between claiming the name and the rename, is reused". No test (a text change).
+5. **Gates.** `make pre-add-check FILES="internal/session/keyed_state_test.go"` (and any other changed Go file), exit 0;
+   `go test -count=1 ./internal/session/`, exit 0; the two plants through go-shared's `plant.py` (on a scratch copy),
+   2 run, 2 caught; `make check-records`, `make markdownlint-docs` and `make markdownlint-records`, exit 0. Neither new
+   test waits on a goroutine, timer or event, so no repeated race run is due. The three full gates run with P11's
+   gates, before the next push.
+
+Exit: no blocker; M1 and M2 tested; both plants caught; the owner commits. Then this PLAN names the commit and P10's
+record is closed.
+
+#### P11 re-ground and missing-case review, 2026-12-24 (records only; not built)
+
+Re-grounded at HEAD `ec5d6b6a` against the rows P11 builds (W7, SC1 to SC6, SC11, SC12, SC5a, S9; MADR Amendments B,
+C and AD) and the re-plan above (P11's exit drops `TestSessionConfigMarkerIsAdditive`, `TestUnmarkedReadOfMarkedHistory`,
+`TestNoWireOfferIsByteIdentical`, `session_config_legacy_merge_test.dart`, `unknown_key_tolerance_test.dart` and
+`transcript_cache_fixture_test.dart`; `TestSessionConfigAlwaysFullWithMarker` becomes `TestSessionConfigAlwaysFull`).
+
+**Cited lines.**
+
+| Cited | Where it is at `ec5d6b6a` | Note |
+| --- | --- | --- |
+| `acpagent/session.go:2503`, `emitConfigOptions` (Amendment B's P9; MADR "Today only two producers") | `:2505` | moved 2 lines; body unchanged |
+| `session.go:2504`, `len(opts) == 0` (AD28) | `:2506` | moved |
+| `session.go:2541`, `len(out) == 0` (AD28; SC5's plant) | `:2543-2545` | moved |
+| `acpagent.go:1170`, `:1196`, nil callers (AD28) | `:1170`, `:1196` | hold |
+| `session.go:1191`, the `session/set_config_option` answer (AD28) | `:1191`; `recordConfigOptions` of the same list at `:1190` | holds; see SC5b below |
+| ACP `config_option_update` (SC3) | `session.go:2181`; `recordConfigOptions` at `:2178` | not cited by line before |
+| `fake.go:239-254`, `SetConfigOption` (SC2) | `:239-256`, the one-option emit at `:254` | holds |
+| Producers of `session_config` | `git grep TypeSessionConfig` outside tests: `session.go:2547` and `fake.go:254` only | holds |
+| `transcript_cache.dart:326-340`, no config options (SC11) | the file names no config option (0 matches) | SC11 stays out of scope |
+| `protocol-v1.md:2032-2033`, the merge sentence (SC12) | `:2157-2158` | moved 125 lines |
+| The phone's merge (SC6) | `transcript_reducer.dart:188-205`; an empty list keeps the current one at `:192` | P11 replaces it |
+| `variant.session_config` in the schema | `schema/mcremote-wire.schema.json:7146-7147`: `x-mcr-key: config_options[].id`, `x-mcr-op: upsert` | P11 changes both (reading R-a) |
+| The manager's `session_config` re-resolve (0208 D1) | `internal/session/manager.go:1619-1623` | not cited; reads the event after the merge |
+| P11's existing exit tests | `TestEventTypesAreDocumented` (`internal/protocol/doc_coverage_test.go:44`), `TestWireSchemaMatchesGoTypes` (`internal/wire/schema_test.go:463`), `TestCorpusFold` (`internal/wire/state_test.go:229`) | the other exit tests are new; `ConfigOptionsPartial` does not exist yet |
+
+**Readings, decided by rows already in the record** (each is a note for P11's build, not a new decision):
+
+* **R-a. `x-mcr-key` leaves `variant.session_config`.** AD107 makes the op `replace`, one list per session. A keyed type
+  whose key path is not one field is refused by the generator (AD143, FG1), and `config_options[].id` is not one field,
+  so the key goes with the op change; the generated `wireKeys` row goes with it. P10's reading (1), "then joins the
+  state with no code change", now reads "with that one schema edit".
+* **R-b. The merged list is what is stored.** SC1 has the bridge emit only the complete list, and the ring and
+  `history.json` hold what is emitted, so a history page and a replay replace correctly. SC2's test asserts the ring
+  entry and the saved `history.json` entry, not only the live frame.
+* **R-c. The order of a merged partial (SC2).** A held option is replaced where it stands; a new id is appended, as the
+  reducer does today (`transcript_reducer.dart:193-200`).
+* **R-d. `/clear`.** P11 makes `session_config` keyed, so CL1 now empties it. `/clear` relaunches the agent
+  (`commands.go:1566-1574`, `manager.go:1408-1418`) and an ACP agent's `session/new` answer sends a complete list again
+  (`acpagent.go:1196`); the fake sends none until `SetConfigOption`. No CL1 case changes.
+* **R-e. The rev decision.** The op change and the dropped `x-mcr-key` remove no def, property, enum value or type,
+  so `--check-rev` does not require a raise; whether they change what a member means is the reviewer's judgment under
+  the rev rule above, recorded in P11's entry. `ConfigOptionsPartial` is `x-mcr-go-only` (AD29) and never on the wire.
+
+**Missing case, open (MADR Amendment AN, row SC5b).** AD28 says a nil list "emits nothing and changes nothing", and SC5a
+pins the keyed state. The provider's own copy is not covered: `recordConfigOptions` (`session_meta.go:98-99`) assigns
+`s.configOptions = opts`, so a `session/set_config_option` answer without the list (`session.go:1190`) or a
+`config_option_update` without one (`:2178`) wipes it. The daemon's model, thinking and mode reads
+(`selectOption(s.configOptions, …)`, `session_meta.go:101-112`, `session.go:2177-2179`) then find no option while the
+keyed state and the phone keep the list. The owner's options are in the MADR's Amendment AN. P11 does not build until
+it is ruled.
+
+**SC5b ruled, 2026-12-24 (decided row).** The owner chose **"Nil leaves the provider copy (Recommended)"**. P11 adds one
+guard, one test and one plant:
+
+* **Guard.** `recordConfigOptions` (`internal/provider/acpagent/session_meta.go:98-99`) returns without assigning when the
+  list is nil, so `s.configOptions` keeps its value for both callers (`session.go:1190`, the `session/set_config_option`
+  answer, and `:2178`, the `config_option_update`). A non-nil empty list still replaces the copy. The set path still fails
+  as today when the answer carries no option.
+* **Test.** `TestNilConfigOptionsKeepProviderCopy` (new, `internal/provider/acpagent`): records a list, then a nil list
+  by each caller's path, asserts the copy and the `selectOption` model, thinking and mode reads are unchanged, and that a
+  non-nil empty list replaces it.
+* **Plant.** `recordConfigOptions` assigns the nil list again (the guard removed); the test above must fail. P11's exit
+  names both: no blocker, every decided row tested (SC5b included), plants caught.
+
+**Status.** P11 is not built. Its build brief follows the owner's word to build; SC5b is no longer open and the MADR is
+`accepted`.

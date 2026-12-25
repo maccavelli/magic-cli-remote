@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-11
+date: 2026-12-24
 associated-madr: "0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md"
 ---
 <!-- markdownlint-disable MD013 MD024 MD060 -->
@@ -26,7 +26,8 @@ list, ready for the `v0.29.0` release the owner tags (rows R24 to R27).
 ## Scope
 
 In: the MADR's decided rows R1 to R3, R5, R7 to R21, R24 to R27, O1 and O2. Out: R4, R6, R22, R23; any tag, push or release;
-running a built binary; any file not named in a phase.
+running a built binary; any file not named in a phase. *(2026-12-24, MADR Amendment C: Phase 4 adds rows R30 to R37 and
+the `v0.28.1` hotfix branch, its push and its tag, each on the owner's word; R31 is ruled, Phase 4 still waits for the owner's word to run.)*
 
 Constraints: one phase, one commit, the owner commits with `git commit --no-edit` and pushes; the agent stages by path.
 Heavy runs go one at a time per host through `~/.agents/skills/available-dev-hosts/scripts/run-on-host` (host from
@@ -154,6 +155,75 @@ gates (O2 option 1)".
    v0.64.0`; `govulncheck -mode=binary` of each is clean of the MADR's advisories. A failure is a deviation: the owner is
    told not to update the installed binary.
 4. After the owner's update, `govulncheck -mode=binary` on the installed binary is clean (read-only; the binary is not run).
+
+### Phase 4. The `v0.28.1` hotfix off `v0.28.0` (MADR Amendment C, rows R30 to R37; added 2026-12-24)
+
+**Not approved to run.** It waits for the owner's word to run it. R31 is ruled (2026-12-24, "All of e5bbbaee but its
+records (Recommended)"): the branch carries every change of `e5bbbaee` except this pair's two records, and the steps
+below are written for it. Phase 3 stays blocked by R29; this phase does not touch master's release. *(2026-12-24
+correction, standing fleet rule: git worktrees are not allowed, so the branch is made in the main tree and every
+"scratch worktree" below is a scratch clone; see the execution entry "R31 ruled and the worktree correction".)*
+
+Every heavy run goes through `run-heavy` (this macOS machine) or `run-on-host` (`pick-host`'s host), one per host at a
+time. Git commands use `git -c core.fsmonitor=false`. No built binary is run beside the live service (R19, R36).
+
+1. **Re-ground (read-only).** `git rev-parse v0.28.0^{commit}` prints `19b91e6f2a4759b730161ff76aced80eaad1959c`;
+   `git ls-remote --tags origin 'v0.28.1*'` and `git ls-remote --heads origin hotfix/v0.28.1` print nothing (either one
+   existing is a stop); master's tree is clean (the record edits of this pass are committed first, because `git switch`
+   would carry uncommitted ones onto the branch; an unclean tree is a stop). `go version` prints go1.27.5 on the three gate hosts.
+2. **Before (R35).** In a scratch directory: download v0.28.0's `mcremote` and `mcrelay` release archives for this
+   machine's platform with `gh release download v0.28.0`, extract them, never run them; `go version -m` of each shows
+   `go1.27.4`; `govulncheck -mode=binary` of each, exit status taken before any filter, names GO-2026-7037, -7038,
+   -7039, -7049, -7051 and -7052. In a scratch clone checked out at `19b91e6f`: `govulncheck -show verbose ./...` names
+   GO-2026-7051 (called), GO-2026-7052 and GO-2026-5932 (required). Both logs are kept and cited.
+3. **The branch.** ~~`git worktree add <scratch>/mcr-hotfix -b hotfix/v0.28.1 19b91e6f`~~ (struck 2026-12-24: no git
+   worktrees) `git switch -c hotfix/v0.28.1 19b91e6f` in the main tree (clean, step 1); step 8's push and the
+   tag's CI come after, and after step 7 the main tree returns to master with `git switch master`. In the branch,
+   `git cherry-pick --no-commit e5bbbaee` (so the branch carries every path of `e5bbbaee` except the two records,
+   R31). The two 0258 records do not exist at `19b91e6f`: their
+   modify/delete conflicts resolve as deleted (`git rm` of those two paths). `CHANGELOG.md`, if it conflicts, is
+   resolved by step 4's text. A conflict in any other path is a stop. Then `git diff --cached --stat 19b91e6f` names
+   exactly the 23 non-record paths of `e5bbbaee` (`git show --stat e5bbbaee`), and for each path but `CHANGELOG.md` the
+   added and removed lines equal `e5bbbaee`'s for that path (a stdlib Python comparison in the scratch directory, which
+   is first seen to fail on a copy with one line changed).
+4. **The changelog (R32).** `## [Unreleased]` empty; `## [v0.28.1] - <tag date>` holding master's Go 1.27.5 `### Fixed`
+   entry word for word; `## [v0.28.0] - 2026-12-08` copied from master's file (`333735e0`); the older sections
+   unchanged; compare links for `v0.28.1` (from `v0.28.0`) and `v0.28.0`. The Python comparison of R32 passes, and is
+   first seen to fail on a planted copy with the entry left under `[Unreleased]`.
+5. **Local checks on the branch (main tree).** `go mod tidy -diff` exit 0; `go list -m golang.org/x/net golang.org/x/crypto
+   github.com/maccavelli/go-selfupdate-lib` prints v0.64.0, v0.60.0, v1.26.4; `git grep -n '^toolchain' -- go.mod`
+   empty; `make vulncheck` exit 0, "vulncheck: clear."; `make test-scripts` exit 0; R34's `git diff` empty; scratch
+   builds `go build -o <scratch>/mcremote ./cmd/mcremote` and `./cmd/mcrelay`, `go version -m` of each shows `go1.27.5`
+   and `golang.org/x/net v0.64.0`, `govulncheck -mode=binary` of each "No vulnerabilities found" (R35, after);
+   `make pre-add-check` over the staged Go and script files exit 0; `make check-records` and `make markdownlint-docs`
+   exit 0.
+6. **The three gates, one heavy run per host, each with its exit code and log path recorded here:**
+   `run-heavy -- make preflight` on this macOS machine on the branch in the main tree; `run-on-host --need linux --race -- make
+   preflight` on the Linux machine in a scratch checkout of the branch (never WSL, never a tree the service uses);
+   `run-on-host --need windows -- make ci-windows` on the Windows laptop. Any non-zero exit is a stop.
+7. **Stage and commit.** Stage by path (the 23 paths and nothing else); `git diff --cached --stat` equals step 3's list.
+   The owner commits with `git commit --no-edit` on `hotfix/v0.28.1`; the main tree then returns to master
+   (`git switch master`) and stays there, with steps 8 to 11 run from refs, not from a checkout of the branch. Before asking for the push,
+   `python3 scripts/prepush_guard.py` (the disclosure guard) passes over the branch's one commit.
+8. **Push, on the owner's word in that turn.** `git push origin hotfix/v0.28.1` (an unprotected branch). It runs no CI
+   (R33).
+9. **CI (R33).** `gh workflow run ci.yml --ref hotfix/v0.28.1`; read the run to its end. Every job's conclusion is
+   `success`, including `Go (darwin/arm64)` and every other macOS job, and the build job's rehearsal; publish is
+   skipped. A macOS job that did not run (no runner) is retried, not waived. Any failure is a stop, recorded here.
+10. **The tag, on the owner's word in that turn,** only after step 9 is green: the owner tags `v0.28.1` on the branch's
+    commit and pushes the tag. The tag's CI run builds and publishes; its build job's "Set up Go" log shows go 1.27.5
+    and the publish job's archive check go 1.27.5 or newer (R25's checks, applied to this tag).
+11. **After (R35, R36).** Download v0.28.1's `mcremote` and `mcrelay` archives into a scratch directory, never run them:
+    `go version -m` shows `go1.27.5` and `golang.org/x/net v0.64.0`; `govulncheck -mode=binary` of each says "No
+    vulnerabilities found". A failure: the owner is told not to update the installed binary. After the owner's update,
+    `govulncheck -mode=binary` of the installed binary is clean (read-only).
+12. **Master's changelog (R32, R37).** On master, the Go 1.27.5 `### Fixed` entry moves from `## [Unreleased]` into
+    `## [v0.28.1] - <tag date>` above `## [v0.28.0]`, with its compare link; P10's entry stays under `[Unreleased]`. A
+    docs-only commit by the owner. The branch is not merged.
+
+Exit criterion: no blocker; R30 and R32 to R37 each checked as written; R35's before and after logs both recorded; the
+two Python comparisons seen failing on their planted copies; the tag cut only after a green dispatch run with every macOS
+job passed.
 
 ## Verification
 
@@ -373,3 +443,25 @@ v0.29.0, and holding everything: "Hold everything". Recorded as the MADR's R29 (
 * This PLAN stays `in-progress`, waiting on that release.
 * The review's three minors (M1 to M3) are follow-ups of 0251 P10, recorded in the report, not work for this PLAN.
 * Nothing is committed, tagged or pushed by this entry.
+
+### Amendment C recorded, 2026-12-24: the v0.28.1 hotfix (records only)
+
+The owner ruled **"Keep hold + v0.28.1 hotfix (Recommended)"** on 2026-12-24. This reverses the 2026-12-12 decline of
+the hotfix option and keeps the rest of R29's hold (MADR Amendment C, R30). Phase 4 above holds the steps. Its premise,
+"only 0258's pins", fails CI's vulncheck step on its own (MADR R31, open then; ruled in the entry below), so Phase 4 waited for that ruling. Phase 3
+stays blocked. The 0251 P10 delta review's minors are now 0251-PLAN's step P10f, not work for this PLAN. Nothing is
+built, staged, committed, tagged or pushed by this entry.
+
+### R31 ruled and the worktree correction, 2026-12-24 (records only)
+
+* **R31 (decided).** The owner ruled **"All of e5bbbaee but its records (Recommended)"**. The branch carries the pins, the
+  Python vulncheck gate, go-selfupdate-lib v1.26.4 and the docs: every change of `e5bbbaee` except the two 0258 records
+  (23 paths, about 900 lines, already gated and CI-green on master; it also ships go-selfupdate-lib v1.26.4's library
+  code). Phase 4's steps 3 to 7 were already written for this option; the premise sentence is updated and the MADR is
+  `accepted` again. Phase 4 is not run: it waits for the owner's word.
+* **Correction (standing rule, not a new ruling).** Phase 4 step 3 created the branch with `git worktree add`, and git
+  worktrees are not allowed in this fleet. Step 3 now creates it in the main tree, `git switch -c hotfix/v0.28.1
+  19b91e6f`, and step 7 returns the tree to master after the commit. Step 2's scratch worktree is a scratch clone, and
+  steps 5 and 6 run on the branch in the main tree. Step 1 adds a clean-tree stop, since the record edits of this pass
+  must be committed before the switch.
+* Nothing is built, staged, committed, tagged or pushed by this entry.

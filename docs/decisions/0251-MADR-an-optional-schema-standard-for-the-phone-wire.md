@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-05
+date: 2026-12-24
 decision-makers: Project Owner
 consulted: "0250-REPORT-markdown-path-and-an-optional-schema-standard-for-the-phone-wire.md, read in full; this repository at 5ace3995 (master) with the uncommitted 0249 work, read-only; (Amendment A, 2026-11-29) 0252-REPORT-jsonl-streams-and-a-canonical-event-schema-across-providers.md, read in full, and the coordinator's summary of the missing-cases review (verdict NOT YET; the review's own text was not available)"
 informed: "the cross-repository coordinator, which relayed the owner's ruling"
@@ -2701,3 +2701,49 @@ here: the rows below pin behaviour AD142 and AD143 already describe.
 | SD7 | The backup name is taken by a 0-byte file (a crash between the claim and the rename), and, separately, by a file with content | The empty file is renamed over and its name used; a file with content is never replaced and the next free `<n>` is taken (SD3) | `TestEmptyBackupNameIsReused` (new, `internal/session`) | treat any existing backup as free |
 
 Rows now: 257 live (251, plus K8f, SD5, SD6, FG3, FG4 and SD7), by `scripts/count_record_rows.py`. Open: none.
+
+### Amendment AN, 2026-12-24: P11's missing-case review (one open row)
+
+**Status.** This record went back to `proposed` on this date because row SC5b was open. The owner ruled SC5b the same
+day (row SC5b below), so it is `accepted` again. Every earlier decision stands, and phases P0 to P10 are unaffected. The owner's ruling of
+2026-12-24, "Close P10, fix M1-M3, then P11 (Recommended)", is recorded in the PLAN (P10 close-out, P10f, and P11's
+re-ground). It adds no row: M1 and M2 are tests of rows SD7 and K8f, and M3 corrects two cited lines.
+
+**What was found.** P11's re-ground at `ec5d6b6a` (the PLAN's entry "P11 re-ground and missing-case review") holds every
+cited line, with moves only. One case that the rows do not decide:
+
+* AD28 says a nil config-option list "emits nothing and changes nothing", and SC5a pins that for the keyed state. The
+  ACP provider also keeps its own copy of the list, which its model, thinking and mode reads use
+  (`selectOption(s.configOptions, …)`, `internal/provider/acpagent/session_meta.go:101-112` and
+  `internal/provider/acpagent/session.go:2177-2179`). `recordConfigOptions` (`session_meta.go:98-99`) assigns the list it
+  is given, so a `session/set_config_option` answer without the list (`session.go:1190`) or a `config_option_update`
+  without one (`session.go:2178`) empties that copy, while the keyed state and the phone keep the list. ACP says both
+  messages carry the complete list (the spec page quoted under "The amended decisions" above), so only an agent that
+  breaks the spec sends a nil one; AD28 already decides how the bridge treats it.
+
+**Decided readings, no new decision** (the PLAN's R-a to R-e): `x-mcr-key` leaves `variant.session_config` with AD107's
+`replace` (AD143 refuses a key path that is not one field); the merged list is what the ring and `history.json` store
+(SC1); a merged partial keeps held options in place and appends a new id (SC2, the reducer's present rule); `/clear`
+empties the list with the keyed state and the relaunched agent sends a new one (CL1); the rev judgment is P11's
+reviewer's, under the PLAN's rev rule.
+
+#### Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| --- | --- | --- | --- | --- |
+| SC5b | A nil list reaches the ACP provider's own copy (`recordConfigOptions`, `session_meta.go:98-99`, from a `session/set_config_option` answer or a `config_option_update` without the list) | decided (owner, 2026-12-24: "Nil leaves the provider copy (Recommended)"): AD28 extends to the provider's copy. `recordConfigOptions` returns without assigning when the list is nil, so `s.configOptions` keeps its value; a non-nil empty list still replaces it; the set path still fails as today ("the answer carries no … option") | `TestNilConfigOptionsKeepProviderCopy` (new, `internal/provider/acpagent`): records a list, records nil through both callers' path (set answer and `config_option_update`), asserts the copy and `selectOption` reads unchanged, and that a non-nil empty list replaces it | plant: `recordConfigOptions` assigns the nil list again (`s.configOptions = opts` unguarded); the test must fail |
+
+**The owner's options for SC5b** (recommended first; the owner chose option 1, 2026-12-24: "Nil leaves the provider copy
+(Recommended)". Options 2 and 3 are not taken):
+
+1. **Extend AD28 to the provider's copy.** `recordConfigOptions` keeps `s.configOptions` when the list is nil; the set
+   path still fails as it does today ("the answer carries no … option"). Test `TestNilConfigOptionsKeepProviderCopy`
+   (new, `internal/provider/acpagent`); plant: record the nil list. Cost: one guard, one test and one plant inside P11.
+2. **Out of scope for 0251; a follow-up.** Cost: after a nil answer or update, the daemon's model, thinking and mode reads
+   see no option while the phone shows the list, and P11 ships with that disagreement.
+3. **Treat nil as empty everywhere (reverses AD28 and SC5a).** A nil list empties the keyed state, the phone's list and
+   the provider's copy alike. Cost: reverses an owner-decided row; an agent that omits the list in a set answer blanks
+   the phone's options until its next complete list.
+
+Rows now: 258 live (257, plus SC5b). Open: none. AD28 now reads: a nil list changes nothing in the keyed state, the
+phone's list or the ACP provider's own copy (2026-12-24 extension, row SC5b).

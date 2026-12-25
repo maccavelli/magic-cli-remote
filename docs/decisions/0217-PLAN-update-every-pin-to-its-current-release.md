@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-06
+date: 2026-12-24
 associated-madr: "0217-MADR-update-every-pin-to-its-current-release.md"
 ---
 <!-- markdownlint-disable MD004 MD013 MD024 MD060 -->
@@ -3080,6 +3080,94 @@ The gates ran on the tree as it stands, with this phase's own files modified.
 
 * **Not done in P3k:** the owner's commit, the push and the push's CI run id; the committed-`HEAD`
   `make check-libs` that prints "pinned v1.35.2". No live agent ran and no quota was spent (C9).
+
+### P3l — `go-llmprovider-sdk` v1.36.0 and `go-tui-lib/v2` v2.13.0 (added 2026-12-24)
+
+#### Deviation 31 (2026-12-24): three sibling libraries tagged after the current pins
+
+**Found** at `ec5d6b6a`. `go.mod` requires `acp-go-sdk2 v1.38.0` (`:11`), `go-llmprovider-sdk v1.35.2` (`:12`),
+`go-llmprovider-sdk/authcontract v0.1.0` (`:13`) and `go-tui-lib/v2 v2.12.1` (`:15`). `git ls-remote --tags` on each
+library: `go-llmprovider-sdk` v1.36.0 (tag `5c6766a8…`, peeled `7b1b3dc1…`), `go-tui-lib` v2.13.0 (tag `24db6bfb…`,
+peeled `78ab2201…`), `acp-go-sdk2` v1.39.0 and v1.39.1 (v1.39.1 peeled `a3153635…`). `authcontract` has no tag after
+v0.1.0. No record planned these moves.
+
+**Decision (owner, 2026-12-24): "SDK + tui now; acp with gobble (Recommended)".** Declined: all three now (widens the
+acp-go-sdk2 skew with gobble), and deferring all three to the held release. Pin raises are allowed under 0258's release
+hold (0258-MADR R29); this phase cuts no release.
+
+**What the two releases change, read from each library at its tag, read-only.**
+
+* **`go-llmprovider-sdk` v1.36.0** (its `CHANGELOG.md`, `## [v1.36.0] - 2026-12-24`). Added: the public package
+  `llmprovider/ownerperm`. Changed: `auth.FileTokenStore` keeps its directory and files private through `ownerperm`
+  (Unix: a group- or other-readable token directory becomes `0o700`, and one on a `chmod`-refusing volume is refused;
+  Windows: a linked or foreign-owned token directory or `.oslock` is refused). Security: the module requires Go 1.27.5.
+  No existing exported name changes.
+  * `git diff --stat v1.35.2 v1.36.0` over `authcontract`, `llmprovider/catalog`, the `llmprovider` package's own
+    `.go` files and `go.mod` lists only `authcontract/go.mod` and `go.mod`, each `go 1.27.4` becoming `go 1.27.5`: the
+    packages Magic calls are byte-identical, and `authcontract` stays at v0.1.0, so `make wiregen`'s import of it is
+    unchanged.
+  * **The token-store migration, for this repository: nothing to do.** Magic never builds a token store: `git grep -n
+    -e FileTokenStore -e ownerperm -- '*.go'` is empty, `TestSDKIsImportedOnlyByGrok`
+    (`internal/provider/grok/sdk_boundary_test.go`) holds the library's calls to `catalog.Static`, `catalog.SortByRank`,
+    `catalog.LabelName` and `llmprovider.ProviderGrok`, and none of those builds one. `llmprovider/auth` is linked into
+    `mcremote` (`go list -deps ./cmd/mcremote ./cmd/mcrelay` lists it, through `catalog/discovery.go`'s import), but no
+    `NewFileTokenStore` runs. The migration's steps (fix a linked, foreign-owned or `chmod`-refusing token directory;
+    upgrade every process that shares one) belong to the programs that keep a token store, not to Magic. Magic is on
+    `go 1.27.5` already (0258), so the Security entry asks nothing more.
+* **`go-tui-lib/v2` v2.13.0** (the library has no `CHANGELOG.md`; read from `git log v2.12.1..v2.13.0` and the diff).
+  New: the `card` package (prompt cards), `glyph` additions, an internal `textwrap`. Magic imports `safetext`, `termcap`
+  and `termsvc` (from `internal/auth/store.go`, `internal/cli/pair.go`, `internal/cli/termtext.go` and two test files).
+  Their non-test diff is doc comments only (`termcap/report.go`, `termcap/termcaptea/prober.go`, `termsvc/notify.go`,
+  `termsvc/termsvc.go`); `safetext` is unchanged; the library's `go.mod` changes only its `go` line to 1.27.5, and its
+  `go.sum` does not change.
+
+**Not in P3l: `acp-go-sdk2` v1.39.1.** acp-go-sdk2 moves in lockstep with gobble:
+[0179-MADR-gobble-native-acp-provider.md](0179-MADR-gobble-native-acp-provider.md) D14 gate 3 ("Both repositories on one
+acp-go-sdk2 tag"; a later bump on either side is 0184 D12's lockstep), already unmet (0246-MADR OPEN-2). gobble's own
+raise waits on its 0089 P5c. Magic's raise is a later dated phase here, together with gobble's, and its tag is read again
+then.
+
+**Steps** (one commit for the owner to make; the ruling decides the move, and the phase runs on the owner's word to run
+it):
+
+1. **P0.** `git -c core.fsmonitor=false status --porcelain` is empty; record `HEAD`. `git ls-remote --tags` on both
+   libraries: the newest must still be `go-llmprovider-sdk` `v1.36.0^{}` (`7b1b3dc1…`) and `go-tui-lib` `v2.13.0^{}`
+   (`78ab2201…`); a newer tag is a stop. Copy `go.mod` and `go.sum` aside.
+2. **The pins.** `go get github.com/maccavelli/go-llmprovider-sdk@v1.36.0 github.com/maccavelli/go-tui-lib/v2@v2.13.0`,
+   then `go mod tidy`. `go.mod` changes those two lines; `go 1.27.5` stays, no `toolchain` line appears, and
+   `authcontract v0.1.0` stays. `go.sum` changes those two modules' lines and no other. Any other moved line is a stop.
+3. **Docs.** `CHANGELOG.md` gains one `### Changed` entry under `## [Unreleased]`: built with go-llmprovider-sdk
+   v1.36.0 and go-tui-lib v2.13.0, linking this PLAN's P3l (the "Built with the current sibling libraries" entry at
+   `CHANGELOG.md:186` is in a released section and stays).
+   No README or guide names either version (re-checked with `git grep -n -e 'v1\.35\.2' -e 'v2\.12\.1'` outside
+   `docs/decisions/`, `docs/reports/` and `CHANGELOG.md`; a hit is a row to fix here).
+4. **Gates,** each a log with its exit status taken before any filter:
+   * **Tidy:** `go mod tidy -diff`, exit 0.
+   * **Build, three GOOS:** `GOOS=linux go build ./...`, `GOOS=darwin go build ./...`, `GOOS=windows go build ./...`,
+     each exit 0.
+   * **Lint, three GOOS:** `make lint` (`scripts/lint.py`: golangci-lint v2.15.0 for linux, darwin and windows, and
+     with every opt-in tag), exit 0.
+   * **Generated code:** `make wiregen-check-go`, exit 0 (the `authcontract` import is unchanged).
+   * **Vulnerabilities:** `make vulncheck`, exit 0, "vulncheck: clear.".
+   * **Libraries:** `make check-libs GO_SHARED=<go-shared checkout>` for `go-llmprovider-sdk`, "0 failing checks".
+     `go-tui-lib/v2` by hand, as F3f says (`check_libs.py` refuses a `/v2` path): `go vet` and `go test -count=1` of
+     `./internal/auth/... ./internal/cli/...` and of the root `internal` package (`internal/modguard_test.go`), each with
+     `GOOS` linux, darwin and windows for `go vet`, exit 0.
+   * **Test, and CI's steps on each OS:** `run-heavy -- make preflight` on this macOS machine (`timeout -k 60 5400`);
+     `run-on-host --need linux --race -- make preflight` on the Linux machine (never WSL); `run-on-host --need windows --
+     make ci-windows` on the Windows laptop. Each exit 0; the named grok tests (`TestStaticModelsFloor`,
+     `TestTheFloorIsInTheKnownGoodCapture`, `TestSDKIsImportedOnlyByGrok`) pass in the Mac run's output.
+   * `make check-records`, `make markdownlint-docs`, exit 0.
+   A failing gate stops the phase: it is not fixed under it.
+5. **Stage.** None. The owner stages and commits with `git commit --no-edit` (C1). Nothing is pushed or tagged.
+
+**Acceptance.** `go list -m` prints go-llmprovider-sdk v1.36.0 and go-tui-lib/v2 v2.13.0; acp-go-sdk2 stays v1.38.0;
+no other module moved; every gate of step 4 exits 0; no file under any `testdata` changed; no quota was spent (C9).
+
+**Scope.** `go.mod`, `go.sum`, `CHANGELOG.md`, this PLAN and the 0217 MADR's D4 note. No source, test, fixture or
+workflow change.
+
+**Rollback.** Restore `go.mod` and `go.sum` from step 1's copy, or revert the phase's commit.
 
 ## Status note — 2026-11-08
 

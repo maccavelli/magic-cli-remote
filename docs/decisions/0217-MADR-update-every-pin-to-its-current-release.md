@@ -1086,6 +1086,11 @@ Chosen option: **"B — Tiered by risk"**, because:
     Then `go-llmprovider-sdk` to v1.35.2 (P3k), after the v1.35.2 tag and after 0251 P9's commit. Magic
     imports only `llmprovider` and `llmprovider/catalog`, and neither's API nor the grok list it
     reads changed; the PLAN's P3k records what v1.35.1 and v1.35.2 change and the tests that cover it.
+    *Amended again 2026-12-24 (PLAN Deviation 31), by the owner: "SDK + tui now; acp with gobble (Recommended)".*
+    Then `go-llmprovider-sdk` to v1.36.0 and `go-tui-lib/v2` to v2.13.0 (P3l). Neither changes a package Magic calls,
+    and v1.36.0's token-store migration asks nothing of Magic, which builds no token store; the PLAN's P3l records the
+    evidence. `acp-go-sdk2` v1.39.1 waits for gobble's own move, by
+    [0179-MADR-gobble-native-acp-provider.md](0179-MADR-gobble-native-acp-provider.md) D14 gate 3.
   * `make vulncheck` must stay "clear" apart from `GO-2026-5932`.
 * **D5 — `go-selfupdate-lib` ~~v1.23.0~~ v1.23.1, as an amendment to 0207 (F3, F3a).**
   *Amended 2026-10-30 by the owner, before phase 3: "pin go-selfupdate-lib to current v1.23.1".*
