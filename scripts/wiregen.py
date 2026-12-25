@@ -1257,8 +1257,10 @@ def check_rev(parent: bytes, current: bytes) -> list:
 # --- formatters --------------------------------------------------------------------------------------------------
 
 def run_formatter(tool: str, argv: list, text: str, run) -> str:
+    # UTF-8 both ways, named: without it Popen uses the locale's encoding, the ANSI code page on Windows, and gofmt
+    # and dart format refuse the non-ASCII text the generated files carry.
     try:
-        proc = run(argv, input=text, capture_output=True, text=True, check=False)
+        proc = run(argv, input=text, capture_output=True, text=True, encoding="utf-8", check=False)
     except OSError as exc:
         raise GenError(f"{tool} could not be run: {exc}") from exc
     if proc.returncode != 0:

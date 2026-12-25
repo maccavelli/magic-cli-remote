@@ -721,9 +721,10 @@ wiregen-check-go:
 wiregen-check-dart:
 	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/wiregen.py --check --dart
 
-# govulncheck at every level, with scripts/vulncheck-allow.txt (MADR 0174 D3, D4).
+# govulncheck at every level, with scripts/vulncheck-allow.txt (MADR 0174 D3, D4), by
+# scripts/vulncheck.py (0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md, Amendment A).
 vulncheck:
-	@./scripts/vulncheck.sh
+	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/vulncheck.py
 
 # The pre-add rule (AGENTS.md): gofmt, golangci-lint and govulncheck must be clean
 # before Go files are staged. This script is the one implementation; the agent

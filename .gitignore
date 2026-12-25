@@ -18,6 +18,7 @@ coverage.out
 *~
 .idea/
 .vscode/
+.gobble/
 
 # Flutter
 apps/mobile/.dart_tool/

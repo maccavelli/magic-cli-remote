@@ -9,6 +9,25 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [v0.28.1] - 2026-12-25
+
+### Changed
+
+- Built with go-llmprovider-sdk v1.36.0 and go-tui-lib v2.13.0. The parts of both libraries that `mcremote` and
+  `mcrelay` use are unchanged by these releases. See
+  [0217-PLAN-update-every-pin-to-its-current-release.md](docs/decisions/0217-PLAN-update-every-pin-to-its-current-release.md)
+  (P3l).
+
+### Fixed
+
+- The binaries build with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 (GO-2026-7051 was reachable from the daemon's HTTP server
+  and the ACME cache); `golang.org/x/crypto` moves to v0.60.0, which clears GO-2026-5932. The release build and
+  publish workflows move to go-selfupdate-lib v1.26.4. See
+  [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](docs/decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md).
+
+## [v0.28.0] - 2026-12-08
+
 ### Added
 
 - The daemon checks each request it receives against the wire schema. A request that does not match is still handled
@@ -313,6 +332,8 @@ This file starts at v0.26.0. For earlier releases, see this repository's
 [tags](https://github.com/maccavelli/magic-cli-remote/tags), and its records, indexed in
 [docs/README.md](docs/README.md).
 
-[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/maccavelli/magic-cli-remote/compare/v0.28.1...HEAD
+[v0.28.1]: https://github.com/maccavelli/magic-cli-remote/compare/v0.28.0...v0.28.1
+[v0.28.0]: https://github.com/maccavelli/magic-cli-remote/compare/v0.27.0...v0.28.0
 [v0.27.0]: https://github.com/maccavelli/magic-cli-remote/compare/v0.26.0...v0.27.0
 [v0.26.0]: https://github.com/maccavelli/magic-cli-remote/releases/tag/v0.26.0

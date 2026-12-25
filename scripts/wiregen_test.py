@@ -102,7 +102,7 @@ def tearDownModule():
     _GOROOT.cleanup()
 
 
-def go_version_run(version="go1.27.4"):
+def go_version_run(version="go1.27.5"):
     def run(argv, input=None, capture_output=True, text=True, check=False, **kw):  # noqa: A002
         if argv[1:] == ["version"]:
             return subprocess.CompletedProcess(argv, 0, f"go version {version} darwin/arm64\n", "")
@@ -112,10 +112,28 @@ def go_version_run(version="go1.27.4"):
     return run
 
 
+def cp1252_host_run(encodings):
+    """A stand-in for subprocess.run on a Windows host whose ANSI code page is cp1252: text crosses the pipe in the
+    encoding the call names, else in that code page, as Popen does there. The formatter it stands for reads its
+    stdin as UTF-8 and refuses anything else, as gofmt ("illegal UTF-8 encoding") and dart format do. Records the
+    encoding each formatter call named."""
+    def run(argv, input=None, capture_output=True, text=False, check=False, encoding=None, **kw):  # noqa: A002
+        if argv[1:] == ["env", "GOROOT"]:
+            return subprocess.CompletedProcess(argv, 0, str(GOROOT) + "\n", "")
+        encodings.append(encoding)
+        codec = encoding or "cp1252"
+        try:
+            received = input.encode(codec).decode("utf-8")
+        except UnicodeDecodeError:
+            return subprocess.CompletedProcess(argv, 2, "", "<standard input>:1:1: illegal UTF-8 encoding")
+        return subprocess.CompletedProcess(argv, 0, received.encode("utf-8").decode(codec), "")
+    return run
+
+
 class Tree:
     """A temporary repository root holding a schema and a go.mod."""
 
-    def __init__(self, schema=None, gomod="module x\n\ngo 1.27.4\n"):
+    def __init__(self, schema=None, gomod="module x\n\ngo 1.27.5\n"):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
         (self.root / "schema").mkdir()
@@ -848,6 +866,20 @@ class Formatters(unittest.TestCase):
                             run=fake_formatter(calls))
         self.assertEqual(calls[0][:4], [bat, "format", "--language-version", "3.12"])
 
+    def test_gofmt_text_is_utf8_on_a_non_utf8_host(self):
+        """gofmt gets and returns UTF-8 whatever the host's locale encoding: Windows' ANSI code page broke it."""
+        src = "package x\n\n// Café — “quoted”.\nvar s = \"naïve\"\n"
+        encodings = []
+        self.assertEqual(wiregen.format_go(src, which=which_all, run=cp1252_host_run(encodings)), src)
+        self.assertEqual(encodings, ["utf-8"])
+
+    def test_dart_format_text_is_utf8_on_a_non_utf8_host(self):
+        """dart format gets and returns UTF-8 whatever the host's locale encoding."""
+        src = "// Café — “quoted”.\nconst s = 'naïve';\n"
+        encodings = []
+        self.assertEqual(wiregen.format_dart(src, "3.12", which=which_all, run=cp1252_host_run(encodings)), src)
+        self.assertEqual(encodings, ["utf-8"])
+
     def test_output_is_lf_on_a_crlf_host(self):
         # write_outputs writes bytes, so no text layer translates "\n". The plant for
         # this row converts to os.linesep, which this case sets to CRLF.
@@ -922,7 +954,7 @@ class Check(unittest.TestCase):
         self.tree.main("--go", run=go_version_run())
         rc, _, err = self.tree.main("--check", "--go", run=go_version_run("go1.26.3"))
         self.assertEqual(rc, 1)
-        self.assertIn("go version go1.26.3 differs from go.mod's go 1.27.4", err)
+        self.assertIn("go version go1.26.3 differs from go.mod's go 1.27.5", err)
 
     def test_unreadable_schema_exits_one(self):
         (self.tree.root / "schema/mcremote-wire.schema.json").write_text("{not json")
@@ -942,8 +974,8 @@ class Check(unittest.TestCase):
         self.assertIn("go not found on PATH", err)
 
     def test_go_patch_difference_is_allowed(self):
-        self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.4"))
-        self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.4"))
+        self.assertIsNone(wiregen.go_version_problem("go version go1.27.9 linux/amd64", "go 1.27.5"))
+        self.assertIsNotNone(wiregen.go_version_problem("go version go1.28.0 linux/amd64", "go 1.27.5"))
 
 
 def envelope_schema():
