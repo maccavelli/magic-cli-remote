@@ -598,3 +598,48 @@ skipped. That run is superseded: R33 needs a new dispatch on the new commit.
      ci-windows`.
 6. `git switch master`. The owner then runs the force-push, leased on `7cdb6a2c`. Steps 8 to 12 of Phase 4 follow
    as written, on the new commit.
+
+**Executed (2026-12-25).** The steps above were recorded in `92822209` before the switch. Logs and the comparison
+scripts are in the session's scratch directory, written `<scratch>`.
+
+* **Steps 1 to 4.** `git reset --soft 19b91e6f` left the 26 paths staged, and `git diff --cached --stat 7cdb6a2c` was
+  empty. `go get` printed "upgraded github.com/maccavelli/go-llmprovider-sdk v1.35.2 => v1.36.0" and "upgraded
+  github.com/maccavelli/go-tui-lib/v2 v2.12.1 => v2.13.0", and `go mod tidy` exited 0. `git diff --quiet eff48732 --
+  go.mod go.sum` exits 0. `make pre-add-check` exited 0: "1126 file(s) clean (gofmt, golangci-lint, govulncheck)".
+  The commit is **`a938bcb0`**, whose parent is `19b91e6f` (`git rev-list --count 19b91e6f..a938bcb0` prints 1). It
+  changes 26 paths, +721 −364. The hook wrote the message from the staged diff, and it does not name R38's wiregen fix.
+* **R31, amended (`compare_r31_e.py`).** "paths: e5bbbaee 25 (23 non-record), branch 26 (expected 26); lines compared
+  for 22; 0 failure(s)". `go.mod` carries `e5bbbaee`'s 14 lines and `eff48732`'s 4, and `go.sum` 28 and 8, each in
+  order. Seven plants are each caught with exit 1 and a FAIL line:
+  * pass 1's four: an extra path, a wrong encoding, a lost test line, and an extra `.gitignore` line;
+  * `7cdb6a2c`'s patch, which has no pins ("missing … go-llmprovider-sdk v1.36.0");
+  * the llmprovider pin line lost;
+  * an extra `go.sum` line.
+* **R32, amended (`changelog_r32_e.py`).** 17 checks, 0 failures. Four plants are each caught with exit 1:
+  `7cdb6a2c`'s file (no pins entry), the entry placed after `### Fixed`, the entry reworded, and the entry left
+  under `[Unreleased]`.
+* **R34.** `git diff --quiet 19b91e6f a938bcb0 -- schema/ internal/event/semantics_gen.go internal/wire/
+  apps/mobile/lib/` exits 0.
+* **R30.** `git merge-base --is-ancestor b1815e31 a938bcb0` exits 1, and neither 0258 record is in the tree.
+* **Local checks.** `go mod tidy -diff` exited 0. `make vulncheck` exited 0 with "vulncheck: clear.".
+* **R35, after.** Scratch builds of `mcremote` and `mcrelay` show `go1.27.5`, `golang.org/x/net v0.64.0` and
+  `golang.org/x/crypto v0.60.0` in `go version -m`. `mcremote` also shows go-llmprovider-sdk v1.36.0 and go-tui-lib/v2
+  v2.13.0. `govulncheck -mode=binary` of each exited 0 with "No vulnerabilities found.". Neither binary was run.
+* **Disclosure guard.** `python3 scripts/prepush_guard.py hotfix/v0.28.1`, run on the branch, exited 0.
+* **The three gates on `a938bcb0`.**
+
+  | Host | Command | Result |
+  | :--- | :--- | :--- |
+  | This macOS machine | `run-heavy --timeout 5400 -- make preflight` | exit 0, "preflight passed", 486 s; 54 `ok` package lines, no FAIL; `flutter test` "+2199 ~3: All tests passed!" |
+  | The Linux machine | `run-on-host --host <Linux machine> --race --with-git -- make preflight` | exit 0, "preflight passed", 994 s; `go test -race`, 54 `ok` lines, no FAIL, no `DATA RACE`; `flutter test` "+2202: All tests passed!" |
+  | The Windows laptop | `run-on-host --host <Windows laptop> --with-git -- make ci-windows` | exit 0, "ci-windows-local: ALL SELECTED CHECKS PASSED"; A2, A3, A4, A5, A5b, A5c and A6 PASS; 54 `ok` lines, no FAIL |
+
+* **Step 6.** The main tree is back on master. `hotfix/v0.28.1` is `a938bcb0` locally and `7cdb6a2c` on origin, one
+  ahead and one behind.
+* **Waiting for the owner.**
+  * The force-push: `git push --force-with-lease=hotfix/v0.28.1:7cdb6a2cd69a7179d19c96c2497f839c26dcc53a origin
+    hotfix/v0.28.1`.
+  * Then Phase 4 steps 9 to 12 on `a938bcb0`: a new `workflow_dispatch` run (R33), the tag, the after scans, and
+    master's changelog move, which now also takes the pins entry (R32).
+  * The pass 1 follow-ups still open: the tag date in the `[v0.28.1]` heading, and the branch's dead link to the 0258
+    MADR.
