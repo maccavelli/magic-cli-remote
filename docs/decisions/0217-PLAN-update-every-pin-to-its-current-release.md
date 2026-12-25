@@ -3321,6 +3321,10 @@ exit status was taken before any filter. The gates ran on the tree with this pha
 * **Deviation, recorded here.** Step 5 lists `make check-libs` before the commit, but that gate can only pass on the
   committed change. It runs after step 6, and its result is recorded in a docs commit after this one. No file and no
   check changes.
+* **Step 6, the commit** is `bb14444e`. After it, `run-heavy -- make check-libs` exited 0 with "toolchain: go1.27.5"
+  and "0 failing checks; scratch removed". `go-selfupdate-lib` reported "pinned v1.27.0, checking v1.27.0", and every
+  check passed, `test` among them. `go-llmprovider-sdk` reported "pinned v1.36.0, checking v1.36.0", and `acp-go-sdk2`
+  "pinned v1.38.0, checking v1.39.1", which is held for gobble's lockstep (P3l). Every check of both passed.
 * **Not done in P3m:** the Linux and Windows runs and the push's CI run, which happen once before the owner's push.
 
 ## Status note — 2026-11-08
