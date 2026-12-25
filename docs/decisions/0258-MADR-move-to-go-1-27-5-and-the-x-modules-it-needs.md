@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-24
+date: 2026-12-25
 decision-makers: Project Owner
 consulted: "0169-MADR-standardize-toolchains-on-current-supported-advisory-free-releases.md (D1); 0217-MADR-update-every-pin-to-its-current-release.md (F1); 0174-MADR-keep-dependencies-free-of-known-advisories.md; the coordinator's measurements of 2026-12-11"
 informed: none
@@ -327,11 +327,11 @@ P9r commit." `19b91e6f2a4759b730161ff76aced80eaad1959c` is the commit the annota
 | Row | Input or condition | Status | Outcome and pinning check |
 | --- | --- | --- | --- |
 | R30 | The release hold and a hotfix (Amendment C) | decided | Owner ruling 2026-12-24, quoted above. R29 stands for master and for 0251's P10 work; `v0.28.1` is cut from branch `hotfix/v0.28.1` (created in the main tree with `git switch -c`, never a git worktree: 2026-12-24 correction, standing fleet rule) off `19b91e6f` and carries none of `b1815e31`. Check: `git merge-base --is-ancestor b1815e31 v0.28.1` exits 1; the tag's commit has `19b91e6f` as its parent. |
-| R31 | What rides with the pins on the hotfix branch | decided | Owner ruling 2026-12-24: **"All of e5bbbaee but its records (Recommended)"** (option 1 below). The branch carries every change of `e5bbbaee` except this pair's two records: the Go and x-module pins (R1, R3, R12, R13), go-selfupdate-lib v1.26.4 and its two workflow lines (R24), the Python vulncheck gate (R28), the allowlist line (R14), `README.md` and the nine guides (R8, R9) and `scripts/wiregen_test.py` (R11): 23 paths, about 900 lines, already gated and green in CI on master; it also ships go-selfupdate-lib v1.26.4's library code. Check: PLAN Phase 4 step 3's path-and-line comparison against `git show --stat e5bbbaee`, seen failing on a planted copy; `make vulncheck` on the branch exits 0. |
+| R31 | What rides with the pins on the hotfix branch | decided | Owner ruling 2026-12-24: **"All of e5bbbaee but its records (Recommended)"** (option 1 below). The branch carries every change of `e5bbbaee` except this pair's two records: the Go and x-module pins (R1, R3, R12, R13), go-selfupdate-lib v1.26.4 and its two workflow lines (R24), the Python vulncheck gate (R28), the allowlist line (R14), `README.md` and the nine guides (R8, R9) and `scripts/wiregen_test.py` (R11): 23 paths, about 900 lines, already gated and green in CI on master; it also ships go-selfupdate-lib v1.26.4's library code. Check: PLAN Phase 4 step 3's path-and-line comparison against `git show --stat e5bbbaee`, seen failing on a planted copy; `make vulncheck` on the branch exits 0. *(Amended 2026-12-25, Amendment D: two more owner rulings add `scripts/wiregen.py`'s formatter encoding with its test in `scripts/wiregen_test.py`, and the untracking of `.gobble/settings.yaml` with master's `.gitignore` line; 26 paths in all. The comparison expects exactly those additions.)* |
 | R32 | The changelog | decided | Branch: `## [Unreleased]` empty, `## [v0.28.1] - <tag date>` with master's Go 1.27.5 `### Fixed` entry (R16's text), then `## [v0.28.0] - 2026-12-08` exactly as master has it, then the older sections, with compare links for `v0.28.1` and `v0.28.0`. Master, after the tag: the same `### Fixed` entry moves from `## [Unreleased]` into `## [v0.28.1] - <tag date>` above `## [v0.28.0]`, with its compare link; P10's entry stays under `[Unreleased]`. Check: a stdlib Python comparison shows the `[v0.28.0]` section identical in both files and the `Fixed` entry once in each; a planted copy with the entry left under `[Unreleased]` fails it. |
 | R33 | CI before the tag | decided | A `workflow_dispatch` run of `ci.yml` on `hotfix/v0.28.1` (every job, rehearsal build, no publish). The owner tags only after every job of that run passes, `Go (darwin/arm64)` and the other macOS jobs included; a macOS job that did not run or did not pass blocks the tag. The tag's own CI run then builds and publishes. Check: the run id and each job's conclusion in the PLAN. |
 | R34 | The wire | decided | The hotfix changes no schema or generated wire code, so v0.28.1's daemon and a v0.28.0 phone share `SchemaSHA256` and match, and no saved transcript is set aside. Check: `git diff 19b91e6f hotfix/v0.28.1 -- schema/ internal/event/semantics_gen.go internal/wire/ apps/mobile/lib/` is empty. |
-| R35 | The six advisories | decided | Before: `govulncheck -mode=binary` of v0.28.0's release assets `mcremote` and `mcrelay` (downloaded, never run) reports GO-2026-7037, -7038, -7039, -7049, -7051 and -7052; `govulncheck -show verbose ./...` at `19b91e6f` reports GO-2026-7051 called and GO-2026-7052 and -5932 required. After: the branch's scratch builds and v0.28.1's release assets show `go1.27.5` and `golang.org/x/net v0.64.0` in `go version -m`, and `govulncheck -mode=binary` of each says "No vulnerabilities found"; `make vulncheck` on the branch says "vulncheck: clear.". |
+| R35 | The six advisories | decided | Before: `govulncheck -mode=binary` of v0.28.0's release assets `mcremote` and `mcrelay` (downloaded, never run) reports GO-2026-7037, -7038, -7039, -7049, -7051 and -7052; `govulncheck -show verbose ./...` at `19b91e6f` reports GO-2026-7051 called and GO-2026-7052 and -5932 required. After: the branch's scratch builds and v0.28.1's release assets show `go1.27.5` and `golang.org/x/net v0.64.0` in `go version -m`, and `govulncheck -mode=binary` of each says "No vulnerabilities found"; `make vulncheck` on the branch says "vulncheck: clear.". *(Amended 2026-12-25, Amendment D: binary mode of both v0.28.0 assets names a seventh, GO-2026-5932 in `golang.org/x/crypto` v0.58.0, which source mode at `19b91e6f` lists only as required; the branch's x/crypto v0.60.0 closes it, and the after scans are clean of all seven.)* |
 | R36 | The installed binaries and the live service | decided | R19 holds on the branch: no built binary is run beside the service; the gates' only binary calls are `make preflight`'s two `version` calls in a scratch checkout. After the owner's update to v0.28.1, `govulncheck -mode=binary` of the installed binary is clean (read-only). |
 | R37 | Merging back | decided | The branch is not merged into master, which has carried `e5bbbaee` since 2026-12-12; only R32's changelog move lands on master. The tag keeps the commit; the branch stays until the owner removes it. |
 
@@ -350,6 +350,42 @@ P9r commit." `19b91e6f2a4759b730161ff76aced80eaad1959c` is the commit the annota
 3. **The pins only, with the shell gate taught the clean report on the branch.** Cost: a new gate change that exists
    only on the branch, with its own test and plant, unlike master's gate; the shell gate's two false-negative paths
    (G20, G21) stay on the branch.
+
+### Amendment D (2026-12-25): two ruled additions to the hotfix branch, and a seventh advisory
+
+**Status.** The record stays `accepted`. Both additions below are owner rulings made while PLAN Phase 4 ran, and
+both are recorded as rows. R31 and R35 are annotated in place, and rows R38 to R40 are added.
+
+**What was observed while Phase 4 ran.**
+
+* **Windows wire generator (R38).** On the Windows laptop, `make ci-windows` on the branch failed A5b with
+  `wiregen: gofmt failed (exit 2): <standard input>:131:48: illegal UTF-8 encoding` (and four more positions), and A5c
+  with dart format's `FormatException: Unexpected extension byte (at offset 55621)`. On the same laptop, master's
+  `make wiregen-check-go` fails the same way (`<standard input>:140:48: illegal UTF-8 encoding`), so the failure
+  predates the hotfix. Cause: `scripts/wiregen.py`'s `run_formatter` pipes text to the formatter with
+  `run(argv, input=text, capture_output=True, text=True, check=False)` and names no encoding. On Windows, Popen then
+  encodes with the ANSI code page, and the formatters read their input as UTF-8. That call is `wiregen.py:1261` at
+  `19b91e6f` and `:1487` on master. It is the only `run` call that sends text to a formatter (gofmt, dart format) or
+  reads text back. The other text-mode calls (`go mod download -json`, `go env GOROOT`, `flutter --version` and
+  `go version`) send no text in.
+* **The pre-commit hook (R39).** The branch's commit was refused with `pre-commit: .gobble/settings.yaml is in the
+  Git index. Remove it with git rm --cached to keep the local file.` The refusal comes from the global pre-commit hook.
+  `19b91e6f` still tracks `.gobble/settings.yaml`. Master stopped tracking it in `9e26d284` (2026-12-13), which also
+  added the line `.gobble/` to `.gitignore`. No commit could be made on the branch until this was resolved.
+* **A seventh advisory (R40).** `govulncheck -mode=binary` of v0.28.0's `mcremote-darwin-arm64` and
+  `mcrelay-darwin-arm64` assets reports seven advisories, not six. The seventh is GO-2026-5932, found in
+  `golang.org/x/crypto@v0.58.0` and fixed in a later pseudo-version ("Your code is affected by 7 vulnerabilities from
+  1 module and the Go standard library."). Source mode at `19b91e6f` lists it only among the required modules. The
+  evidence is `<scratch>/before/vuln-mcremote.txt` and `<scratch>/before/vuln-mcrelay.txt` (binary mode) and
+  `<scratch>/before/vuln-source.txt` (source mode), all kept in the session's scratch directory.
+
+#### Rows (Amendment D)
+
+| Row | Input or condition | Status | Outcome and pinning check |
+| --- | --- | --- | --- |
+| R38 | The wire generator's formatters on a host whose locale encoding is not UTF-8 | decided | Owner ruling 2026-12-25: **"Include the wiregen fix in the hotfix"**. On the branch, `run_formatter` passes `encoding="utf-8"`, so gofmt and dart format get and return UTF-8 on every host. The fix lands outside R31's "e5bbbaee only" rule. Check: `Formatters.test_gofmt_text_is_utf8_on_a_non_utf8_host` and `test_dart_format_text_is_utf8_on_a_non_utf8_host` in `scripts/wiregen_test.py` use a stand-in `run` that encodes as Popen does on a cp1252 host. Both fail with `illegal UTF-8 encoding` when the encoding is removed in a scratch copy. `make ci-windows` passes A5b and A5c on the Windows laptop. Master does not have the fix yet (PLAN follow-up). |
+| R39 | `.gobble/settings.yaml` tracked at `19b91e6f` | decided | Owner ruling 2026-12-25: **"Untrack it + .gitignore line (Recommended)"**. In the branch's one commit, `git rm --cached .gobble/settings.yaml` removes the file from the index and leaves the local file in place. `.gitignore` gains `9e26d284`'s line `.gobble/`, so its blob equals master's at `9e26d284`. Check: the amended R31 comparison accepts exactly that `.gitignore` line and a whole-file removal. A planted extra `.gitignore` line fails it. |
+| R40 | GO-2026-5932, seen only in binary mode | decided | It is counted among the advisories the hotfix closes. `golang.org/x/crypto` v0.60.0 (R13, in `e5bbbaee`) closes it, and the after scans of the branch's scratch builds say "No vulnerabilities found." This is R35's after check, unchanged. |
 
 ## Consequences
 

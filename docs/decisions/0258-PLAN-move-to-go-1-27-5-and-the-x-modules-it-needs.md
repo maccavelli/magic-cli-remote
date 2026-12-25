@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-12-24
+date: 2026-12-25
 associated-madr: "0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md"
 ---
 <!-- markdownlint-disable MD013 MD024 MD060 -->
@@ -202,6 +202,10 @@ time. Git commands use `git -c core.fsmonitor=false`. No built binary is run bes
    preflight` on the Linux machine in a scratch checkout of the branch (never WSL, never a tree the service uses);
    `run-on-host --need windows -- make ci-windows` on the Windows laptop. Any non-zero exit is a stop.
 7. **Stage and commit.** Stage by path (the 23 paths and nothing else); `git diff --cached --stat` equals step 3's list.
+   *(2026-12-25, MADR Amendment D, rows R38 and R39: the one commit holds 26 paths. These are the 23, plus
+   `scripts/wiregen.py`, `.gitignore`, and the removal of `.gobble/settings.yaml` from the index. `scripts/wiregen_test.py`
+   gains R38's two tests on top of `e5bbbaee`'s lines. The commit stays one commit, so R30's check, that the tag's commit
+   has `19b91e6f` as its parent, holds. See the execution entry "Phase 4, pass 1".)*
    The owner commits with `git commit --no-edit` on `hotfix/v0.28.1`; the main tree then returns to master
    (`git switch master`) and stays there, with steps 8 to 11 run from refs, not from a checkout of the branch. Before asking for the push,
    `python3 scripts/prepush_guard.py` (the disclosure guard) passes over the branch's one commit.
@@ -465,3 +469,92 @@ built, staged, committed, tagged or pushed by this entry.
   steps 5 and 6 run on the branch in the main tree. Step 1 adds a clean-tree stop, since the record edits of this pass
   must be committed before the switch.
 * Nothing is built, staged, committed, tagged or pushed by this entry.
+
+### Phase 4, pass 1 (2026-12-24 to 2026-12-25): steps 1 to 7; steps 8 to 12 wait for the owner
+
+Run on the owner's word. Two owner rulings were made during the pass (MADR Amendment D, rows R38 and R39). Evidence
+paths below are in the session's scratch directory, written `<scratch>`.
+
+* **Step 2, before (R35, R40).** v0.28.0's `mcremote-darwin-arm64` and `mcrelay-darwin-arm64` were downloaded and
+  never run. `go version -m` of each shows `go1.27.4`, `golang.org/x/net v0.62.0` and `golang.org/x/crypto v0.58.0`
+  (`<scratch>/before/versions.txt`). `govulncheck -mode=binary` of each names GO-2026-7052, -7051, -7049, -7039, -7038,
+  -7037 and **GO-2026-5932**: "Your code is affected by 7 vulnerabilities from 1 module and the Go standard library."
+  (`<scratch>/before/vuln-mcremote.txt`, `<scratch>/before/vuln-mcrelay.txt`). Source mode at `19b91e6f`
+  (`<scratch>/before/vuln-source.txt`) names GO-2026-7051 as affecting, and GO-2026-7052 and -5932 among the
+  required modules only. The seventh advisory is row R40.
+* **Step 3, the branch.** `git switch -c hotfix/v0.28.1 19b91e6f`, then `git cherry-pick --no-commit e5bbbaee`, with
+  the two 0258 records resolved as deleted. The R31 comparison of the staged change against `e5bbbaee`'s patch reported
+  23 paths, lines compared for 22 (all but `CHANGELOG.md`), and 0 failures.
+* **Step 4, the changelog (R32).** The R32 comparison of the committed branch's `CHANGELOG.md` against master's reports
+  0 failures. On a planted copy that leaves the entry under `[Unreleased]` it exits 1 with 2 FAIL lines (re-run
+  2026-12-25).
+* **Step 5, after (R35).** The branch's scratch builds show `go1.27.5`, `golang.org/x/net v0.64.0` and
+  `golang.org/x/crypto v0.60.0` (`<scratch>/after/versions.txt`). `govulncheck -mode=binary` of each says "No
+  vulnerabilities found." (`<scratch>/after/vuln-mcremote.txt`, `<scratch>/after/vuln-mcrelay.txt`). `make vulncheck`
+  says "vulncheck: clear.". `make test-scripts` ran 276 tests, OK. `make markdownlint-docs` found 0 issues in 64 files.
+* **Step 6, the gates, first run.**
+  * This macOS machine, `run-heavy -- make preflight`: exit 0, "preflight passed", 651 s.
+  * The Linux machine, `run-on-host --need linux --race -- make preflight`: exit 0, 996 s.
+  * The Windows laptop, `make ci-windows`: exit 2. A5b failed with `wiregen: gofmt failed (exit 2): <standard
+    input>:131:48: illegal UTF-8 encoding`, and A5c failed with dart format's `FormatException: Unexpected extension
+    byte (at offset 55621)` ("2 CHECK(S) FAILED").
+  * Master's `make wiregen-check-go` on the same laptop fails the same way (`<standard input>:140:48: illegal UTF-8
+    encoding`, exit 2), so the failure predates the hotfix.
+  * The stop was put to the owner, who ruled **"Include the wiregen fix in the hotfix"** (R38).
+* **The fix (R38).** In `scripts/wiregen.py`, `run_formatter` now calls `run(argv, input=text, capture_output=True,
+  text=True, encoding="utf-8", check=False)`. It is the file's only `run` call that passes text to or from gofmt or
+  dart format. `scripts/wiregen_test.py` gains `cp1252_host_run`, a stand-in that encodes as Popen does on a cp1252
+  host, and two tests: `test_gofmt_text_is_utf8_on_a_non_utf8_host` and `test_dart_format_text_is_utf8_on_a_non_utf8_host`.
+  * The plant: in a scratch copy of `scripts/` without the encoding, both tests fail ("FAILED (errors=2)",
+    `GenError: gofmt failed (exit 2): <standard input>:1:1: illegal UTF-8 encoding`, and the same for dart format).
+  * `make test-scripts` ran 278 tests, OK. `make pre-add-check` on the changed files exited 0.
+* **Step 6, the gates after the fix.**
+  * The Windows laptop, `run-on-host --host <windows laptop> --with-git -- make ci-windows`: exit 0. A2, A3, A4, A5,
+    A5b ("compared 50 file(s)"), A5c ("compared 48 file(s)") and A6 PASS: "ci-windows-local: ALL SELECTED CHECKS PASSED".
+  * This macOS machine, `run-heavy -- make wiregen-check-go`: exit 0 (50 files). `run-heavy -- make wiregen-check-dart`:
+    exit 0 (48 files).
+  * The macOS and Linux preflights above were not re-run. The fix changes only a script, and the commands that run it
+    (`make test-scripts` and the two wiregen checks) were re-run.
+* **Step 7, the commit, refused.** `git commit --no-edit` exited 1: "pre-commit: .gobble/settings.yaml is in the Git
+  index. Remove it with git rm --cached to keep the local file." This is the global pre-commit hook. `19b91e6f` tracks
+  that file, and master stopped tracking it in `9e26d284`. The stop was put to the owner, who ruled **"Untrack it +
+  .gitignore line (Recommended)"** (R39). `git rm --cached .gobble/settings.yaml` (the local file stays), and
+  `.gitignore` gains `.gobble/`. The staged `.gitignore` blob equals `9e26d284:.gitignore` (`a6310129`).
+* **R31, amended.** The comparison now expects 26 paths:
+  * `e5bbbaee`'s 23;
+  * `scripts/wiregen.py`, the one encoding line plus comment lines only;
+  * `.gitignore`, the one line `+.gobble/`;
+  * `.gobble/settings.yaml`, removed whole.
+
+  `scripts/wiregen_test.py` must carry `e5bbbaee`'s 10 changed lines in order, with additions only besides them. On the
+  staged change: 26 paths, lines compared for 22, 0 failures. Four plants are each caught (exit 1 with a FAIL line): an
+  extra path, a wrong encoding, one of `e5bbbaee`'s test lines lost, and an extra `.gitignore` line. `make test-scripts`
+  was re-run: 278 tests, OK. `make pre-add-check` on the changed files exited 0.
+* **Step 7, the commit.** One commit, made by the agent on the unprotected branch: `76f0c967`, parent `19b91e6f`
+  (R30), 26 paths changed from `19b91e6f`.
+  * `git merge-base --is-ancestor b1815e31 hotfix/v0.28.1` exits 1 (R30).
+  * R34's `git diff --quiet 19b91e6f hotfix/v0.28.1 -- schema/ internal/event/semantics_gen.go internal/wire/
+    apps/mobile/lib/` exits 0.
+  * The main tree is back on master, and its tree is clean.
+  * The hook took the commit message from the cherry-pick: it is `e5bbbaee`'s, with git's `# Conflicts:` lines kept. It
+    names neither R38 nor R39, and it says the commit adds MADR 0258, which the branch does not carry. It is not pushed.
+    Whether it is rewritten before the push is the owner's call.
+* **Not done; waiting for the owner.**
+  * Step 7's `python3 scripts/prepush_guard.py` over the branch's commit.
+  * Step 8, the push of `hotfix/v0.28.1`.
+  * Step 9, the `workflow_dispatch` CI run (R33).
+  * Step 10, the tag.
+  * Step 11, the after scans of the published assets.
+  * Step 12, master's changelog move.
+* **Follow-ups.**
+  * Master still has the bug R38 fixes: `scripts/wiregen.py:1487` names no encoding, so `make wiregen-check-go`
+    fails on the Windows laptop. Master needs the same fix and test. It is not done here, because the branch is not
+    merged (R37).
+  * The branch's `CHANGELOG.md` heading reads `## [v0.28.1] - 2026-12-25`, a placeholder for the tag date. It must
+    match the real tag date before the tag (R32), and master's step 12 uses the same date.
+  * The branch's `CHANGELOG.md` entry links
+    `docs/decisions/0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md`, which the branch does not carry (R31
+    leaves the records out). The link resolves on master only, so it is dead in the branch's tree and in the v0.28.1
+    source archive. The branch's macOS and Linux preflights (which run `check-records` and `markdownlint-docs`)
+    passed with the link in place. Whether to keep it, point it at master's copy, or drop it is the owner's call
+    before the tag.
