@@ -205,7 +205,10 @@ time. Git commands use `git -c core.fsmonitor=false`. No built binary is run bes
    *(2026-12-25, MADR Amendment D, rows R38 and R39: the one commit holds 26 paths. These are the 23, plus
    `scripts/wiregen.py`, `.gitignore`, and the removal of `.gobble/settings.yaml` from the index. `scripts/wiregen_test.py`
    gains R38's two tests on top of `e5bbbaee`'s lines. The commit stays one commit, so R30's check, that the tag's commit
-   has `19b91e6f` as its parent, holds. See the execution entry "Phase 4, pass 1".)*
+   has `19b91e6f` as its parent, holds. See the execution entry "Phase 4, pass 1".)* *(2026-12-25, MADR Amendment E,
+   row R41: the one commit also carries go-llmprovider-sdk v1.36.0 and go-tui-lib/v2 v2.13.0 in `go.mod` and `go.sum`,
+   and the pins entry in `CHANGELOG.md`. It is rebuilt with `git reset --soft 19b91e6f` and a new `git commit
+   --no-edit`, and the owner force-pushes it over `7cdb6a2c`. See the execution entry "Phase 4, pass 2".)*
    The owner commits with `git commit --no-edit` on `hotfix/v0.28.1`; the main tree then returns to master
    (`git switch master`) and stays there, with steps 8 to 11 run from refs, not from a checkout of the branch. Before asking for the push,
    `python3 scripts/prepush_guard.py` (the disclosure guard) passes over the branch's one commit.
@@ -561,3 +564,37 @@ paths below are in the session's scratch directory, written `<scratch>`.
     source archive. The branch's macOS and Linux preflights (which run `check-records` and `markdownlint-docs`)
     passed with the link in place. Whether to keep it, point it at master's copy, or drop it is the owner's call
     before the tag.
+
+### Phase 4, pass 2 (2026-12-25): R41, the two sibling pins folded into the one commit
+
+Run on the owner's rulings **"Add the SDK/tui pins to v0.28.1"** and **"Fold into one commit (force-push)"** (MADR
+Amendment E, row R41). R30 is unchanged.
+
+**State before the pass.** `hotfix/v0.28.1` is `7cdb6a2c`, pushed. It is one commit on `19b91e6f` and changes 26 paths.
+Its tree equals that of pass 1's `76f0c967`; only the message was rewritten. `workflow_dispatch` run 51803520018 on
+`7cdb6a2c` concluded `failure`. Every Go, Flutter, APK and supervisor job passed, as did the build and five of the six
+identity jobs. `Build self-update release / identity (mcrelay, darwin/arm64)` was `cancelled`, and publish was
+skipped. That run is superseded: R33 needs a new dispatch on the new commit.
+
+**Steps.**
+
+1. `git switch hotfix/v0.28.1` (master clean, with this entry committed first).
+2. `git reset --soft 19b91e6f`. The 26 paths stay staged, and the commit is rebuilt without `--amend`.
+3. `go get github.com/maccavelli/go-llmprovider-sdk@v1.36.0 github.com/maccavelli/go-tui-lib/v2@v2.13.0` and `go mod
+   tidy`. Then `git diff --quiet eff48732 -- go.mod go.sum` exits 0. `CHANGELOG.md`'s `## [v0.28.1]` gains `### Changed`
+   above `### Fixed`, holding master's pins entry word for word.
+4. Stage `go.mod`, `go.sum` and `CHANGELOG.md` by path; `git commit --no-edit`. The new commit's parent is `19b91e6f`,
+   and `git rev-list --count 19b91e6f..HEAD` is 1.
+5. Checks on the new commit:
+   * the R31 comparison, amended for `eff48732`'s lines;
+   * the R32 check, amended for the pins entry;
+   * each of the two seen failing on planted copies;
+   * R34's `git diff --quiet`;
+   * `git merge-base --is-ancestor b1815e31 HEAD` exits 1;
+   * `go mod tidy -diff` and `make vulncheck`;
+   * scratch builds of both binaries, with `go version -m` and `govulncheck -mode=binary` (R35, after);
+   * the three gates, one heavy run per host: `run-heavy -- make preflight` on this macOS machine, `run-on-host --host
+     <Linux machine> --race --with-git -- make preflight`, and `run-on-host --host <Windows laptop> --with-git -- make
+     ci-windows`.
+6. `git switch master`. The owner then runs the force-push, leased on `7cdb6a2c`. Steps 8 to 12 of Phase 4 follow
+   as written, on the new commit.
