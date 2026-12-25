@@ -3219,10 +3219,76 @@ for commits on master: the agent commits the phase; nothing is pushed or tagged.
   other module moved; no file under any `testdata` changed; no live agent ran and no quota was spent (C9).
 * **Follow-ups (not done here).**
   * `go-selfupdate-lib` v1.27.0 is tagged after the v1.26.4 pin (`make check-libs` above). Moving it is a pin raise with
-    its two release-workflow lines, for a later dated phase on the owner's ruling.
+    its two release-workflow lines, for a later dated phase on the owner's ruling. *(2026-12-25: ruled "Raise it on
+    master now"; phase P3m below.)*
   * The v0.28.1 hotfix carries the same two pins by the owner's ruling "Add the SDK/tui pins to v0.28.1"; that change belongs to
     [0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md](0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md),
     not to this PLAN.
+
+### P3m — `go-selfupdate-lib` v1.27.0 (added 2026-12-25)
+
+#### Deviation 32 (2026-12-25): `go-selfupdate-lib` v1.27.0 is tagged after the v1.26.4 pin
+
+**Found** by P3l's `make check-libs` (exit 2, "1 failing checks"). Every `go-selfupdate-lib` check passed at v1.27.0
+except `test`, where `TestWorkflowPinsMatchGoMod` (`internal/updateclient/spec_test.go:172`) wants both release-workflow
+comments to name the release `go.mod` requires. So `make check-libs` on master fails until the pin moves. `go.mod:14`
+requires `go-selfupdate-lib v1.26.4`. That pin, and `ci.yml:797` and `:818` (`@70358cb2… # go-selfupdate-lib v1.26.4`),
+came from `0258-MADR-move-to-go-1-27-5-and-the-x-modules-it-needs.md` R24. `git ls-remote --tags --sort=-v:refname`
+gives v1.27.0 as the newest tag (tag object `9771c5ea…`, peeled `3bc0f45a663c5b2b0a476de0c707054725a09640`).
+
+**Decision (owner, 2026-12-25): "Raise it on master now".** The pin moves on master only. The v0.28.1 hotfix branch
+keeps v1.26.4 (0258 R31, R41), and no release is cut by this phase.
+
+**What v1.27.0 changes, read from the library at its tag (local clone, `git diff v1.26.4 v1.27.0`), read-only.**
+
+* No `.go` file, `go.mod` or `go.sum` changes (`git diff --stat v1.26.4 v1.27.0 -- '*.go' go.mod go.sum` is empty).
+  The library code Magic links is byte-identical. `go.sum` changes the module's `h1:` line only, and its `/go.mod`
+  hash stays as it is.
+* Its `CHANGELOG.md`, `## v1.27.0 - 2026-12-19`, Added: "`publish-selfupdate-release.yml` takes an optional
+  `release-notes-file` … A caller that sets nothing gets the release it gets today." Unchanged: "The module still
+  requires Go 1.26.12, and is built and tested with Go 1.27.5, as in v1.26.4."
+* `publish-selfupdate-release.yml` gains that input, with a checkout of the notes file and a check step. Both run only
+  `if: inputs.release-notes-file != ''`, and `--notes-file` is added only when the checked path is set.
+  `build-selfupdate-release.yml` is unchanged. Magic's `ci.yml` passes no `release-notes-file`, so its build and
+  publish jobs run as they do at v1.26.4.
+* The migration guide's "From v1.26.4 to v1.27.0": "**Move your workflow pins to the commit of `v1.27.0`** to use the
+  new input; a caller that does not need it may stay on its pin. Nothing else is required." **For Magic: nothing to do
+  beyond the pin.** Adopting `release-notes-file` is not a pin, and would need its own record (D5).
+
+**Steps** (one commit; the agent commits on master under the owner's session grant; nothing is pushed or tagged):
+
+1. **P0.** `git -c core.fsmonitor=false status --porcelain` is empty; record `HEAD`. The newest tag is still
+   `v1.27.0^{}` (`3bc0f45a…`); a newer one is a stop. Copy `go.mod` and `go.sum` aside.
+2. **The pin.** `go get github.com/maccavelli/go-selfupdate-lib@v1.27.0`, then `go mod tidy`. `go.mod` changes that one
+   line; `go 1.27.5` stays and no `toolchain` line appears. `go.sum` changes the module's `h1:` line only. Any other
+   moved line is a stop.
+3. **`ci.yml:797` and `:818`** become `@3bc0f45a663c5b2b0a476de0c707054725a09640 # go-selfupdate-lib v1.27.0`. A
+   scratch script asserts that the old pin occurs exactly twice before the edit, and the new pin exactly twice after it.
+4. **Docs.** `CHANGELOG.md` `## [Unreleased]` `### Changed` gains one entry: the release build and publish workflows
+   move to go-selfupdate-lib v1.27.0, which changes nothing Magic's release uses, linking this phase. The Go 1.27.5
+   `### Fixed` entry names v1.26.4 and stays word for word, because it moves to `[v0.28.1]` at that tag (0258 R32).
+   `git grep -n 'v1\.26\.4'` outside `docs/decisions/`, `docs/reports/`, `CHANGELOG.md` and `go.sum` must be empty.
+5. **Gates,** each a log with its exit status taken before any filter:
+   * `TestWorkflowPinsMatchGoMod` (`go test -run TestWorkflowPinsMatchGoMod -v ./internal/updateclient/`) passes. Its
+     plant runs in a scratch copy: one `ci.yml` comment left at v1.26.4 makes it fail.
+   * `make check-libs`, exit 0, "0 failing checks", with `go-selfupdate-lib` "checking v1.27.0".
+   * `go mod tidy -diff`, exit 0.
+   * `make lint` (golangci-lint for linux, darwin and windows, and with every opt-in tag), exit 0.
+   * `make vulncheck`, exit 0, "vulncheck: clear.".
+   * `run-heavy -- make preflight` on this macOS machine, exit 0.
+   * `make check-records` and `make markdownlint-docs`, exit 0.
+   A failing gate stops the phase; it is not fixed under it.
+6. **Commit** `go.mod`, `go.sum`, `.github/workflows/ci.yml`, `CHANGELOG.md` and this PLAN by path with `git commit
+   --no-edit`.
+
+**Acceptance.** `go list -m github.com/maccavelli/go-selfupdate-lib` prints v1.27.0; both workflow pins name
+`3bc0f45a…` and the comment `# go-selfupdate-lib v1.27.0`; no other module moved; every gate of step 5 exits 0.
+
+**Scope.** `go.mod`, `go.sum`, `.github/workflows/ci.yml`, `CHANGELOG.md`, this PLAN and the 0217 MADR's D4 note. No
+source, test or fixture change. The Linux and Windows runs happen once before the push, and the push is the owner's
+(the fleet rule on host runs).
+
+**Rollback.** Restore `go.mod`, `go.sum` and the two `ci.yml` lines from step 1's copy, or revert the phase's commit.
 
 ## Status note — 2026-11-08
 

@@ -1091,6 +1091,9 @@ Chosen option: **"B — Tiered by risk"**, because:
     and v1.36.0's token-store migration asks nothing of Magic, which builds no token store; the PLAN's P3l records the
     evidence. `acp-go-sdk2` v1.39.1 waits for gobble's own move, by
     [0179-MADR-gobble-native-acp-provider.md](0179-MADR-gobble-native-acp-provider.md) D14 gate 3.
+    *Amended again 2026-12-25 (PLAN Deviation 32), by the owner: "Raise it on master now".* Then `go-selfupdate-lib`
+    to v1.27.0 on master (P3m), with both `ci.yml` pins. Its only change is an optional `release-notes-file` input to
+    the publish workflow, which Magic does not pass; no Go code changes. The v0.28.1 hotfix branch keeps v1.26.4.
   * `make vulncheck` must stay "clear" apart from `GO-2026-5932`.
 * **D5 — `go-selfupdate-lib` ~~v1.23.0~~ v1.23.1, as an amendment to 0207 (F3, F3a).**
   *Amended 2026-10-30 by the owner, before phase 3: "pin go-selfupdate-lib to current v1.23.1".*
